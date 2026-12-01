@@ -27,6 +27,8 @@ def closest_point_on_line_with_margin(point, line, margin):
 import time
 import random
 import math
+
+import cv2
 from adb import tap, tap_raw, tap_batch_small
 from attack.threeside_coords import THREE_SIDES
 
@@ -607,11 +609,85 @@ def sweep_leftover_troops(vision):
         return
     tabs = vision.detect_tabs()
     names = [n for n in tabs if n.startswith(('troop_', 'event_'))]
-    if not names:
-        return
     th_pos = vision.last_th_pos or BASE_CENTRE
     side = THREE_SIDES[closest_side_index(th_pos, THREE_SIDES)]
-    redeploy_missing(vision, tabs, names, side, closest_point_on_line_with_margin(th_pos, side, 160), 320)
+    if names:
+        redeploy_missing(vision, tabs, names, side, closest_point_on_line_with_margin(th_pos, side, 160), 320)
+    sweep_unknown_cards(vision, tabs, th_pos)
+    sweep_heroes(vision, tabs, th_pos, side)
+
+
+def hero_not_deployed(screen, pos):
+    """A hero card in colour with no health bar above it: the hero is still in the bar. (A deployed
+    hero gets a green bar; a fallen one goes grey.) Measured 1 Dec: 0.86-0.90 colour and 0.00-0.02 bar
+    before the drop, 0.40 bar after."""
+    x, y = int(pos[0]), int(pos[1])
+    bar = cv2.cvtColor(screen[max(0, y - 99):max(1, y - 79), max(0, x - 45):x + 45], cv2.COLOR_BGR2HSV)
+    card = cv2.cvtColor(screen[y - 10:y + 45, max(0, x - 40):x + 40], cv2.COLOR_BGR2HSV)
+    if bar.size == 0 or card.size == 0:
+        return False
+    green = ((bar[..., 0] >= 35) & (bar[..., 0] <= 85) & (bar[..., 1] > 120) & (bar[..., 2] > 120)).mean()
+    red = (((bar[..., 0] <= 8) | (bar[..., 0] >= 170)) & (bar[..., 1] > 120) & (bar[..., 2] > 120)).mean()
+    return float((card[..., 1] > 80).mean()) > 0.5 and float(green + red) < 0.1
+
+
+def sweep_heroes(vision, tabs, th_pos, side):
+    """FIX (1 Dec): seen with the Electro Dragon strategy, the King and Queen stayed in the bar for a
+    whole battle. Every hero still in the bar goes in on the side nearest the Town Hall."""
+    heroes = [n for n in tabs if n.startswith('hero_')]
+    if not heroes:
+        return
+    screen = vision.grab()
+    left = [h for h in heroes if hero_not_deployed(screen, tabs[h])]
+    if not left:
+        return
+    spot = closest_point_on_line_with_margin(th_pos, side, 160)
+    others = [s for s in THREE_SIDES if s is not side]
+    for h in left:
+        for i, s in enumerate([side] + others):
+            p = spot if i == 0 else closest_point_on_line_with_margin(th_pos, s, 160)
+            if not tap_is_safe(p):
+                continue
+            print(f'[DEPLOY] {h.replace("hero_", "")} was still in the bar - dropping it')
+            tap(*tabs[h])
+            wait(0.25)
+            tap_raw(int(p[0]), int(p[1]))
+            wait(0.8)
+            if not hero_not_deployed(vision.grab(), tabs[h]):
+                break
+
+
+def sweep_unknown_cards(vision, tabs, th_pos):
+    """FIX (1 Dec): a card the bot has no picture for (a new or event troop, Clan Castle troops) was
+    never played by the strategies that only know their own troops (seen: an x8 card left all battle
+    with the Electro Dragon strategy). Every card that still shows a count is played: troops on the
+    sides, spells on the Town Hall. Each card is checked again after its drop."""
+    try:
+        from attack.lootmax import find_unknown_cards
+        unknown = find_unknown_cards(vision, tabs, vision.grab())
+    except Exception as e:
+        print(f'[DEPLOY] Unknown-card check failed: {e.__class__.__name__}: {e}')
+        return
+    sides = [THREE_SIDES[closest_side_index(th_pos, THREE_SIDES)]] + list(THREE_SIDES)
+    for x, y, n, kind in unknown:
+        if kind == 'spell':
+            print(f'[DEPLOY] {n}x spell card without a picture (x={x}) on the Town Hall')
+            tap(x, y)
+            wait(0.25)
+            for _ in range(min(int(n), 11)):
+                tap(int(th_pos[0]), int(th_pos[1]))
+                wait(0.2)
+            continue
+        for s in sides:
+            left = vision.read_troop_count((x, y))
+            if not left or left <= 0:
+                break
+            pts = _safe_points(s, closest_point_on_line_with_margin(th_pos, s, 160), 320, min(int(left), 40))
+            if not pts:
+                continue
+            print(f'[DEPLOY] {left}x troop card without a picture (x={x}) still in the bar - dropping it')
+            deploy_troop((x, y), pts)
+            wait(0.5)
 
 
 

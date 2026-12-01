@@ -145,6 +145,17 @@ def _hero_spots(heroes, human=True):
 # Squads, siege machine, heroes, spells, so a card right of a hero is a spell, the rest are troops.
 COUNT_LABEL_MIN_W, COUNT_LABEL_MAX_W = 16, 78
 UNKNOWN_CARD_MAX = 6
+BAR_CARD_Y = 811                     # card centre height in the 1600x900 battle bar
+LABEL_TO_CARD_X = 45                 # a count label's middle sits this far right of its card's centre
+
+
+def _card_is_grey(frame, x, y):
+    """A used card (x0) is grey; a card that still has troops is in colour."""
+    import cv2
+    roi = frame[max(0, int(y) - 10):int(y) + 45, max(0, int(x) - 40):int(x) + 40]
+    if roi.size == 0:
+        return True
+    return float((cv2.cvtColor(roi, cv2.COLOR_BGR2HSV)[..., 1] > 80).mean()) < 0.15
 
 
 def _count_label_runs(vision, frame, tab_y):
@@ -187,23 +198,24 @@ def find_unknown_cards(vision, tabs, frame):
         for p in getattr(vision, 'tab_matches', {}).get(name, [pos]):
             known.append((name, int(p[0]), int(p[1])))
     cards = [k for k in known if k[0].startswith(('troop_', 'spell_', 'event_', 'squad_'))]
-    if not cards:
-        return []
-    ys = sorted(k[2] for k in cards)
-    tab_y = ys[len(ys) // 2]
+    ys = sorted(k[2] for k in (cards or known))
+    tab_y = ys[len(ys) // 2] if ys else BAR_CARD_Y
     runs = [r for r in _count_label_runs(vision, frame, tab_y)
             if COUNT_LABEL_MIN_W <= r[1] - r[0] <= COUNT_LABEL_MAX_W]
     # where a label ends relative to its card's centre, learnt from the recognised cards
     offsets = [r[1] - x for _n, x, _y in cards for r in runs if x + 5 <= (r[0] + r[1]) / 2 <= x + 85]
-    if not offsets:
-        return []
-    offsets.sort()
-    right_off = offsets[len(offsets) // 2]
+    # FIX (1 Dec): when every recognised card was already used up (x0 labels are grey, not white),
+    # nothing could be learnt and the unknown cards were never looked for: an x8 card stayed in the
+    # bar for the whole battle. The label's middle then gives the card (its fixed place on the card).
+    right_off = sorted(offsets)[len(offsets) // 2] if offsets else None
     heroes = [x for n, x, _y in known if n.startswith('hero_')]
     spells = [x for n, x, _y in known if n.startswith('spell_')]
+    sieges = [x for n, x, _y in known if n.startswith('siege_')]
     found = []
-    for _left, right in runs:
-        x = right - right_off
+    for left, right in runs:
+        x = right - right_off if right_off is not None else int((left + right) / 2 - LABEL_TO_CARD_X)
+        if _card_is_grey(frame, x, tab_y):
+            continue                             # a used card, or a hero card that shows something else
         if any(abs(x - kx) < 58 for n, kx, _y in known if not n.startswith('siege_')):
             continue
         if any(abs(x - fx) < 58 for fx, _fy, _c, _k in found):
@@ -211,10 +223,18 @@ def find_unknown_cards(vision, tabs, frame):
         count = vision.read_troop_count((x, tab_y), frame)
         if not count or count <= 0 or count > 300:
             continue
-        if heroes:
-            kind = 'spell' if x > max(heroes) else 'troop'
-        else:
-            kind = 'spell' if (spells and x > min(spells)) else 'troop'
+        if spells:
+            kind = 'spell' if x > min(spells) else 'troop'
+            if kind == 'troop' and heroes and x > min(heroes) - 40:
+                continue                         # a hero card: tapping it would fire its ability
+        elif heroes:
+            if x > min(heroes) - 40:
+                continue                         # hero card, or a spell the bot cannot tell from one
+            kind = 'troop'
+        elif sieges and x > max(sieges):
+            continue                             # heroes not recognised: right of the siege may be a hero
+        else:                                    # card, and tapping it would fire its ability
+            kind = 'troop'
         found.append((int(x), int(tab_y), int(count), kind))
     return found[:UNKNOWN_CARD_MAX]
 
