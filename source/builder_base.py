@@ -337,12 +337,21 @@ def run_only(adb, vision, cfg, stats=None, pause_if_needed=None):
         _log(f'Builder Base only: battle {i + 1}/{attacks}')
         if not attack_once(vision, pause_if_needed):
             return 'RECOVERY'
+        _notify_battle(cfg, i + 1, attacks)
         if stats is not None:
             stats.total_attacks += 1      # end conditions count these battles
         if not _wait(lambda: _on_bb(vision), 15):
             return 'RECOVERY'
     _bb_collect_after(vision, cfg)
     return 'done'
+
+
+def _notify_battle(cfg, number, total):
+    try:
+        from smart import remote
+        remote.notify_bb_battle(cfg, number, total)
+    except Exception as e:                       # a message never stops the bot
+        _log(f'battle message not sent: {e.__class__.__name__}: {e}')
 
 
 def run(adb, vision, cfg, pause_if_needed=None):
@@ -361,6 +370,7 @@ def run(adb, vision, cfg, pause_if_needed=None):
         _log(f'Builder Base battle {i + 1}/{attacks}')
         if not attack_once(vision, pause_if_needed):
             return 'RECOVERY'
+        _notify_battle(cfg, i + 1, attacks)
         if not _wait(lambda: _on_bb(vision), 15):
             return 'RECOVERY'
     _bb_collect_after(vision, cfg)

@@ -52,6 +52,26 @@ SCROLL_UP = (1133, 187, 1152, 773)
 SCROLL_DOWN = (1152, 773, 1133, 187)
 
 
+# FIX (GitHub issue 3, 22 Nov): a copy started from the zip (no installer) has no tesseract.exe, and
+# the first account name read crashed the bot six times in a row. Names are only labels: without
+# Tesseract every account gets "account1", "account2"... (rename them on the Accounts page); finding
+# and switching accounts works from the card pictures and does not need it.
+_ocr_state = {'missing': False}
+
+
+def _read_name(gray, config='--psm 7'):
+    """Tesseract's reading of `gray`, or '' when Tesseract is not installed."""
+    if _ocr_state['missing']:
+        return ''
+    try:
+        return pytesseract.image_to_string(gray, config=config)
+    except pytesseract.TesseractNotFoundError:
+        _ocr_state['missing'] = True
+        print('[PROFILES] Tesseract OCR is not installed, so account names cannot be read: the accounts '
+              'are named account1, account2... Rename them on the Accounts page. Switching works the same.')
+        return ''
+
+
 def sanitize_name(text):
     s = text
     s = s.lower().strip()
@@ -126,14 +146,28 @@ class ProfileManager:
             results.append((int(x), int(y), w, h))
         return results
 
-    def _is_login_card(self, card):
-        """The "Log in to Supercell ID" card under the accounts looks like an account card."""
-        try:
-            gray = cv2.cvtColor(cv2.resize(card, None, fx=2, fy=2, interpolation=cv2.INTER_CUBIC), cv2.COLOR_BGR2GRAY)
-            text = pytesseract.image_to_string(gray, config='--psm 6').lower()
-        except Exception:
+    def _is_login_card(self, card, frame=None, box=None):
+        """The "Log in to Supercell ID" card under the accounts looks like an account card. Read its
+        words; without Tesseract, look for the league badge that every account card has on its right
+        (purple / blue shield on a grey box, x 1440-1555) and the login card has not."""
+        if not _ocr_state['missing']:
+            try:
+                gray = cv2.cvtColor(cv2.resize(card, None, fx=2, fy=2, interpolation=cv2.INTER_CUBIC),
+                                    cv2.COLOR_BGR2GRAY)
+                text = _read_name(gray, '--psm 6').lower()
+                if not _ocr_state['missing']:
+                    return 'log in' in text or 'supercell' in text
+            except Exception:
+                return False
+        if frame is None or box is None:
             return False
-        return 'log in' in text or 'supercell' in text
+        x, y, w, h = box
+        badge = frame[max(0, y + 10):y + h + 10, 1440:1555]
+        if badge.size == 0:
+            return False
+        hsv = cv2.cvtColor(badge, cv2.COLOR_BGR2HSV)
+        coloured = (hsv[..., 1] > 90) & (hsv[..., 2] > 70)
+        return float(coloured.mean()) < 0.04
 
     def _decode_profile_image(self, path):
         try:
@@ -189,8 +223,9 @@ class ProfileManager:
 
     def _make_unknown_profile_name(self, seen_names):
         idx = 1
+        base = 'account' if _ocr_state['missing'] else 'unknown'
         while True:
-            name = f'unknown{idx}'
+            name = f'{base}{idx}'
             if name not in seen_names:
                 return name
             idx += 1
@@ -344,7 +379,7 @@ class ProfileManager:
                 card = frame[y1:y2, x1:x2]
                 if not self.is_valid_profile_card(card):
                     continue
-                if self._is_login_card(card):
+                if self._is_login_card(card, frame, (x, y, w, h)):
                     continue
                 name_region = self.extract_profile_name_region(card)
                 is_unknown = False
@@ -358,7 +393,7 @@ class ProfileManager:
                     crop = name_region.copy()
                     big = cv2.resize(name_region, None, fx=2, fy=2, interpolation=cv2.INTER_CUBIC)
                     gray = cv2.cvtColor(big, cv2.COLOR_BGR2GRAY)
-                    text = pytesseract.image_to_string(gray, config='--psm 7')
+                    text = _read_name(gray, '--psm 7')
                     name = sanitize_name(text)
                     if name == 'unknown':
                         name = self._make_unknown_profile_name(seen_names)

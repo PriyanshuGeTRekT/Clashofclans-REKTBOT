@@ -728,7 +728,7 @@ class MainWindow(QMainWindow):
                 row.control.blockSignals(False)
         cfg = self.store.load()
         self._refresh_dependencies(cfg)
-        if key.startswith(('SMART_TELEGRAM_', 'SMART_WEB_')):
+        if key.startswith(('SMART_TELEGRAM_', 'SMART_WEB_', 'SMART_DISCORD_WEBHOOK')):
             self._smart_services(cfg, key)
         if key == 'SELECTED_ATTACK_STRATEGY':
             self._refresh_strategy_info(cfg)
@@ -1093,6 +1093,8 @@ class MainWindow(QMainWindow):
         try:
             if key is None or key.startswith('SMART_TELEGRAM_'):
                 remote.restart(cfg)
+            if key == 'SMART_DISCORD_WEBHOOK':
+                remote.discord_test(cfg)
             if key is None or key.startswith('SMART_WEB_'):
                 webdash.restart(cfg, force=bool(os.environ.get('CRB_HEADLESS')))
         except Exception as exc:

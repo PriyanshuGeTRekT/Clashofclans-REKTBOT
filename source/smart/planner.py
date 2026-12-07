@@ -21,7 +21,10 @@ def _ocr(image, config='--psm 6'):
     import cv2
     import pytesseract
     big = cv2.resize(image, None, fx=2, fy=2, interpolation=cv2.INTER_CUBIC)
-    return pytesseract.image_to_string(big, config=config)
+    try:
+        return pytesseract.image_to_string(big, config=config)
+    except pytesseract.TesseractNotFoundError:     # no Tesseract (a zip install): read nothing
+        return ''
 
 
 def interval(cfg, default):

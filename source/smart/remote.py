@@ -164,6 +164,35 @@ def discord_send(cfg, text):
         return False
 
 
+_tested = {}
+
+
+def discord_test(cfg):
+    """FIX (GitHub issue 4, 3 Dec: "webhook doesn't work"): nothing showed whether the address was
+    right until an attack ended, and only with "Discord message after every attack" on. A test message
+    now goes out as soon as an address is saved, and the log says whether Discord took it."""
+    url = str((cfg or {}).get('SMART_DISCORD_WEBHOOK', '') or '').strip()
+    if not url or url == _tested.get('url'):
+        return                           # empty, or this address was already tested (field left again)
+    _tested['url'] = url
+
+    def go():
+        if discord_send(cfg, 'Clash Rekt Bot is connected to this channel.'):
+            _log('Discord test message sent: check the channel')
+            if not (cfg or {}).get('SMART_DISCORD_NOTIFY_ATTACKS'):
+                _log('Turn on "Discord message after every attack" to get a message after each battle')
+    threading.Thread(target=go, daemon=True).start()
+
+
+def notify_bb_battle(cfg, number, total):
+    """A short message after each Builder Base battle (the home-village message never covered them)."""
+    if (cfg or {}).get('SMART_DISCORD_NOTIFY_ATTACKS'):
+        threading.Thread(target=discord_send, args=(cfg, f'Builder Base battle {number}/{total} done.'),
+                         daemon=True).start()
+    if (cfg or {}).get('SMART_TELEGRAM_NOTIFY_ATTACKS'):
+        notify(f'Builder Base battle {number}/{total} done.')
+
+
 def notify_attack(cfg, entry):
     text = (f"Attack done: {entry['stars']} star(s), {entry['gold']:,} gold, {entry['elixir']:,} elixir, "
             f"{entry['dark']:,} dark ({entry.get('strategy') or '?'}).")

@@ -45,7 +45,10 @@ def ocr_words(image):
     big = cv2.resize(image, None, fx=2, fy=2, interpolation=cv2.INTER_CUBIC)
     words = []
     for psm in ('11', '6'):
-        data = pytesseract.image_to_data(big, config=f'--psm {psm}', output_type=pytesseract.Output.DICT)
+        try:
+            data = pytesseract.image_to_data(big, config=f'--psm {psm}', output_type=pytesseract.Output.DICT)
+        except pytesseract.TesseractNotFoundError:   # no Tesseract (a zip install): no words
+            return []
         for i, text in enumerate(data['text']):
             text = ''.join(ch for ch in text.lower() if ch.isalnum())
             if len(text) >= 3:
