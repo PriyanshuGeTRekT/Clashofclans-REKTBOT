@@ -38,6 +38,10 @@ RECHECK_SECONDS = 4 * 3600
 RETRY_SECONDS = 10 * 60              # the trip to the capital failed: try again soon...
 MAX_FAILED_TRIPS = 3                 # ...but after this many in a row wait RECHECK_SECONDS
 AIRSHIP_THRESHOLD = 0.7
+AIRSHIP_KEYS = ('capital_airship', 'capital_airship_dark')
+# home village buttons (x1, y1, x2, y2): the same zones as builder_base.HOME_UI_ZONES
+HUD_ZONES = ((0, 0, 400, 320), (1230, 0, 1600, 330), (0, 380, 160, 660), (0, 700, 340, 900),
+             (340, 780, 820, 900), (1270, 380, 1600, 900))
 AIRSHIP_SCALES = (1.0, 1.05, 1.1, 0.95, 0.9, 1.15, 1.2, 0.85, 0.8, 0.7, 0.6, 0.5)
 
 _state = {'next_run': 0.0, 'failed_trips': 0}
@@ -81,23 +85,33 @@ def _find_airship(vision, looks=3):
     FIX (20 Nov): one look right after the map drag missed it (the map still glides for a moment, and
     at this zoom the picture fits best at 105 %, a size that was not tried: 0.64 at 100 %, 0.89 at
     105 %). Now several sizes and up to `looks` frames."""
-    tpl = vision.templates.get('capital_airship')
-    if not tpl:
+    # UPDATE (9 Dec): sceneries reskin the airship; the dark scenery's is a small grey one (0.53 with
+    # the usual picture, 0.81 with its own, tested live). Every airship picture is tried.
+    imgs = []
+    for key in AIRSHIP_KEYS:
+        tpl = vision.templates.get(key)
+        if tpl:
+            img = tpl['img']
+            imgs.append(cv2.cvtColor(img, cv2.COLOR_BGR2GRAY) if img.ndim == 3 else img)
+    if not imgs:
         return None, 0.0
-    img = tpl['img']
-    if img.ndim == 3:
-        img = cv2.cvtColor(img, cv2.COLOR_BGR2GRAY)
     best, best_score = None, 0.0
     for look in range(looks):
         if look:
             time.sleep(0.8)
         gray = cv2.cvtColor(vision.grab(), cv2.COLOR_BGR2GRAY)
-        for s in AIRSHIP_SCALES:
-            t = img if s == 1.0 else cv2.resize(img, None, fx=s, fy=s,
-                                                interpolation=cv2.INTER_AREA if s < 1 else cv2.INTER_LINEAR)
-            _mn, score, _ml, loc = cv2.minMaxLoc(cv2.matchTemplate(gray, t, cv2.TM_CCOEFF_NORMED))
-            if score > best_score:
-                best, best_score = (loc[0] + t.shape[1] // 2, loc[1] + t.shape[0] // 2), score
+        for img in imgs:
+            for s in AIRSHIP_SCALES:
+                t = img if s == 1.0 else cv2.resize(img, None, fx=s, fy=s,
+                                                    interpolation=cv2.INTER_AREA if s < 1 else cv2.INTER_LINEAR)
+                res = cv2.matchTemplate(gray, t, cv2.TM_CCOEFF_NORMED)
+                th, tw = t.shape[:2]
+                for x1, y1, x2, y2 in HUD_ZONES:     # never a button: the small grey airship scored
+                    res[max(0, y1 - th // 2):max(0, y2 - th // 2),   # 0.87 on the "<" of the bottom bar
+                        max(0, x1 - tw // 2):max(0, x2 - tw // 2)] = -1
+                _mn, score, _ml, loc = cv2.minMaxLoc(res)
+                if score > best_score:
+                    best, best_score = (loc[0] + tw // 2, loc[1] + th // 2), score
         if best_score >= AIRSHIP_THRESHOLD:
             return best, best_score
     return None, best_score

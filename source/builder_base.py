@@ -38,6 +38,14 @@ STAGE_LINES = {
     1: ((360, 285), (590, 136)),
     2: ((1290, 530), (1465, 390)),
 }
+# FIX (GitHub issue 4, 8 Dec: "sometimes the camera zooms in very close when the battle starts and the
+# bot doesn't zoom back out"): the lines above only fit the game's own starting zoom. Each stage now
+# zooms fully out first and uses the same ground seen fully zoomed out (measured live 9 Dec: stage 1
+# x0.742, stage 2 x0.912 against the starting view). The lines above stay for a failed zoom gesture.
+STAGE_LINES_ZOOMED_OUT = {
+    1: ((386, 327), (556, 216)),
+    2: ((1238, 523), (1397, 395)),
+}
 ABILITY_TAP_SECONDS = 5
 BATTLE_TIMEOUT_SECONDS = 420     # two 3-minute stages plus loading
 
@@ -96,7 +104,14 @@ def _line_points(line, n):
 
 
 def _deploy_stage(stage):
-    line = STAGE_LINES.get(stage, STAGE_LINES[1])
+    zoomed = False
+    try:
+        zoomed = bool(zoom_out())
+        time.sleep(0.6)
+    except Exception as e:
+        _log(f'zoom out before stage {stage} failed: {e.__class__.__name__}: {e}')
+    lines = STAGE_LINES_ZOOMED_OUT if zoomed else STAGE_LINES
+    line = lines.get(stage, lines[1])
     points = _line_points(line, len(CARD_XS) + 1)
     _log(f'Deploying stage {stage}')
     tap(*MACHINE_CARD)
@@ -203,7 +218,16 @@ def _close_dialogs(vision, attempts=3):
         time.sleep(1.0)
 
 
+def _back_on_bb(vision):
+    """On the Builder Base after a battle. FIX (9 Dec, seen live): the Star Bonus window can open more
+    than 4 s after "Return Home", over the village, and nothing closed it: the bot then looked for the
+    boat behind it and gave up. It is closed here, each time the bot looks."""
+    _dismiss_bonus(vision)
+    return _on_bb(vision)
+
+
 def go_home(vision):
+    _dismiss_bonus(vision)
     if not _on_bb(vision):
         return vision.is_home_village()
     _close_dialogs(vision)
@@ -340,7 +364,7 @@ def run_only(adb, vision, cfg, stats=None, pause_if_needed=None):
         _notify_battle(cfg, i + 1, attacks)
         if stats is not None:
             stats.total_attacks += 1      # end conditions count these battles
-        if not _wait(lambda: _on_bb(vision), 15):
+        if not _wait(lambda: _back_on_bb(vision), 20):
             return 'RECOVERY'
     _bb_collect_after(vision, cfg)
     return 'done'
@@ -371,7 +395,7 @@ def run(adb, vision, cfg, pause_if_needed=None):
         if not attack_once(vision, pause_if_needed):
             return 'RECOVERY'
         _notify_battle(cfg, i + 1, attacks)
-        if not _wait(lambda: _on_bb(vision), 15):
+        if not _wait(lambda: _back_on_bb(vision), 20):
             return 'RECOVERY'
     _bb_collect_after(vision, cfg)
     return 'done' if go_home(vision) else 'RECOVERY'

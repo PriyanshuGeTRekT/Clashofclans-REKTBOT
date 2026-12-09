@@ -154,7 +154,11 @@ def _green_button(screen):
     if not best:
         return None
     _area, cx, cy, w, h = best
-    cost = screen[cy - h // 2:cy + h // 2, cx - w // 2:cx + w // 2].astype(int)
+    # FIX (GitHub issue 4, 8 Dec): the gold bar icon at the right end of the button has orange-red
+    # edges (34 "red" pixels on a 1,000,000 Builder Base button, the limit is 25), so every Builder
+    # Base upgrade read as unaffordable. Only the digits (the left 68 % of the button) are checked.
+    left = cx - w // 2
+    cost = screen[cy - h // 2:cy + h // 2, left + 6:left + int(w * 0.68)].astype(int)
     red = ((cost[..., 2] > 200) & (cost[..., 1] < 140) & (cost[..., 0] < 140)).sum()
     return None if red >= RED_PIXELS_UNAFFORDABLE else (cx, cy)
 
