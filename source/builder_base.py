@@ -112,6 +112,7 @@ def _deploy_stage(stage):
         _log(f'zoom out before stage {stage} failed: {e.__class__.__name__}: {e}')
     lines = STAGE_LINES_ZOOMED_OUT if zoomed else STAGE_LINES
     line = lines.get(stage, lines[1])
+    _battle['line'] = line
     points = _line_points(line, len(CARD_XS) + 1)
     _log(f'Deploying stage {stage}')
     tap(*MACHINE_CARD)
@@ -125,6 +126,44 @@ def _deploy_stage(stage):
         time.sleep(0.3)
 
 
+# FIX (GitHub issue 4, 10 Dec: "Reinforcement Troops are sometimes not deployed in Phase 2"): a card
+# that is still in the bar carries a green swap badge at its bottom right (0.26-0.28 of that spot is
+# bright green on six recorded battle frames; played or dead cards 0.00-0.07). The battle loop now
+# drops every such card, whenever it shows up, on the line of the current stage.
+_battle = {'line': STAGE_LINES[1]}
+UNPLAYED_BADGE = (8, 52, 842, 878)          # x offsets from the card centre, y range
+UNPLAYED_SHARE = 0.18
+LEFTOVER_CHECK_SECONDS = 6
+LEFTOVER_ROUNDS = 4                          # per stage
+
+
+def unplayed_cards(screen):
+    """x positions of the battle bar cards that were never played."""
+    hsv = cv2.cvtColor(screen, cv2.COLOR_BGR2HSV)
+    dx1, dx2, y1, y2 = UNPLAYED_BADGE
+    out = []
+    for x in CARD_XS:
+        b = hsv[y1:y2, x + dx1:x + dx2]
+        share = ((b[..., 0] >= 35) & (b[..., 0] <= 85) & (b[..., 1] > 120) & (b[..., 2] > 150)).mean()
+        if share >= UNPLAYED_SHARE:
+            out.append(x)
+    return out
+
+
+def _drop_unplayed(screen):
+    cards = unplayed_cards(screen)
+    if not cards:
+        return 0
+    points = _line_points(_battle['line'], len(cards))
+    _log(f'{len(cards)} card(s) still in the bar, dropping them')
+    for x, point in zip(cards, points):
+        tap(x, CARD_Y)
+        time.sleep(0.25)
+        tap(*point)
+        time.sleep(0.3)
+    return len(cards)
+
+
 BOAT_SCALES = (1.0, 0.9, 0.8, 0.7, 0.6, 0.5, 0.4, 1.1, 1.2)
 # Fully zoomed out, the home village boat sits below the bottom-left corner of the view: drag the
 # map up and to the right to bring that shore into view.
@@ -132,9 +171,12 @@ HOME_BOAT_PANS = ((400, 450, 800, 150), (400, 450, 800, 150))
 # On the Builder Base the boat sits top-right, partly under the resource bars: drag the map down-left.
 BB_BOAT_PANS = ((1000, 350, 750, 600), (600, 600, 1100, 250))
 # The Builder Base boat sits on the shore above-right of the base. After battles / upgrades the
-# camera can be anywhere, so first drag the world to its top-right limit (the map clamps there),
-# which puts the boat in view at a predictable place.
-BB_CORNER_PANS = ((1400, 150, 500, 750),) * 3
+# camera can be anywhere, so it is put in a known place first.
+# FIX (11 Dec, seen live): the old drag started at (1400, 150), on the gem counter, so the game
+# ignored it; after an upgrade on O.T.T.O's island the boat was never found. Now: drag to the map's
+# bottom-right limit (repeats to 0.5 of 255), then one drag down: the main island is centred, the
+# boat top right (~1350, 260) and the Elixir Cart top centre (~1007, 157). Checked twice live.
+BB_CORNER_PANS = ((1100, 650, 400, 200),) * 4 + ((800, 250, 800, 500),)
 SAFE_TAP = (1544, 578)
 # Home village HUD (x1, y1, x2, y2): the Gold Pass / Battle buttons scored 0.82 against the boat badge.
 HOME_UI_ZONES = ((0, 0, 400, 320), (1230, 0, 1600, 330), (0, 380, 160, 660), (0, 700, 340, 900),
@@ -289,6 +331,8 @@ def attack_once(vision, pause_if_needed=None):
     seen_live_after_stage1 = False
     start = time.time()
     next_ability = time.time() + ABILITY_TAP_SECONDS
+    next_leftover = time.time() + LEFTOVER_CHECK_SECONDS
+    leftover_rounds = 0
     frozen = _FreezeCheck()
     while time.time() - start < BATTLE_TIMEOUT_SECONDS:
         if callable(pause_if_needed):
@@ -312,7 +356,13 @@ def attack_once(vision, pause_if_needed=None):
             stage = 2
             _deploy_stage(2)
             next_ability = time.time() + ABILITY_TAP_SECONDS
+            next_leftover = time.time() + LEFTOVER_CHECK_SECONDS
+            leftover_rounds = 0
             continue
+        if time.time() >= next_leftover and leftover_rounds < LEFTOVER_ROUNDS:
+            next_leftover = time.time() + LEFTOVER_CHECK_SECONDS
+            if _drop_unplayed(screen):
+                leftover_rounds += 1
         if time.time() >= next_ability:
             tap(*MACHINE_CARD)
             next_ability = time.time() + ABILITY_TAP_SECONDS
@@ -340,10 +390,13 @@ def _bb_collect_after(vision, cfg):
     _close_dialogs(vision)
     zoom_out()
     time.sleep(0.5)
-    # No Elixir Cart here: Builder Base 2.0 pays battles (Star Bonus) straight into the storages
-    # (measured 27 Oct: +401,000 gold / +255,000 elixir with no collect in between), and a full
-    # title scan of the base found no cart. Only the collectors need emptying.
     collect.run_bb(vision)
+    # FIX (GitHub issue 4): the Elixir Cart does exist (top edge of the map, filled by a Defense
+    # Reward per attack); it was never collected.
+    try:
+        collect.collect_bb_cart(vision)
+    except Exception as e:
+        _log(f'Elixir Cart check failed: {e.__class__.__name__}: {e}')
 
 
 def run_only(adb, vision, cfg, stats=None, pause_if_needed=None):

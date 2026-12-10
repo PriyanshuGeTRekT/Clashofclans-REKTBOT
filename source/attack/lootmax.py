@@ -214,6 +214,8 @@ def find_unknown_cards(vision, tabs, frame):
     found = []
     for left, right in runs:
         x = right - right_off if right_off is not None else int((left + right) / 2 - LABEL_TO_CARD_X)
+        if x < 30 or x > 1570:
+            continue                             # a label cut by the screen edge (scrolled bar)
         if _card_is_grey(frame, x, tab_y):
             continue                             # a used card, or a hero card that shows something else
         if any(abs(x - kx) < 58 for n, kx, _y in known if not n.startswith('siege_')):

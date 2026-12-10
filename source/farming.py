@@ -38,6 +38,7 @@ BATTLE_END_KEYS = ('return_home', 'claim_reward', 'card_claim')
 SEARCH_UNABLE_REGION = (420, 440, 1180, 550)
 SEARCH_UNABLE_RETURN_HOME = (105, 800)
 SEARCH_UNABLE_WAIT_SECONDS = 60
+LEFTOVER_SWEEP_SECONDS = 12          # while waiting for the battle end: play cards that appeared later
 SEARCH_CLOUD_REGION = (0, 700, 300, 900)       # "Return Home" on the "Searching for opponents..." screen
 _state_cloud = {'count': 0}
 
@@ -719,6 +720,7 @@ def run_farming(adb, vision, stats, active_config, pause_if_needed,
         # ------------------------------------------------------------ IN_BATTLE
         elif state == IN_BATTLE:
             battle_start = time.time()
+            next_sweep = time.time() + LEFTOVER_SWEEP_SECONDS
             battle_end.reset()
             frozen = builder_base._FreezeCheck()   # new: a hung game (dimmed, clock stopped) -> recover now
             while True:
@@ -767,6 +769,18 @@ def run_farming(adb, vision, stats, active_config, pause_if_needed,
                         print('[BATTLE] Claiming In-Battle rewards')
                         time.sleep(2)
                         tap(*(fp.PICK_BATTLE_REWARD_TAP if pick else fp.PICK_END_BATTLE_REWARD_TAP))
+                        # FIX (11 Dec, seen live): a reward can be troops (an x21 card appeared at the
+                        # start of the bar after the attack had finished) and they were never used.
+                        time.sleep(3)
+                        next_sweep = 0.0
+                # every LEFTOVER_SWEEP_SECONDS, and right after a reward pick: play what is new in the bar
+                if time.time() >= next_sweep:
+                    next_sweep = time.time() + LEFTOVER_SWEEP_SECONDS
+                    try:
+                        from attack.attacklogic import sweep_leftover_troops
+                        sweep_leftover_troops(vision)
+                    except Exception as e:                # BotStopped is not an Exception: it passes
+                        print(f'[DEPLOY] Leftover check failed: {e.__class__.__name__}: {e}')
                 time.sleep(1.5)
             continue
 

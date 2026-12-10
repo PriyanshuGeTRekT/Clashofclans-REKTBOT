@@ -53,6 +53,7 @@ TITLES = {
     'BB_INTERVAL_MINUTES': 'Visit every (minutes)',
     'BB_ONLY': 'Builder Base ONLY mode',
     'BB_AUTO_UPGRADE': 'Upgrade Builder Base buildings',
+    'BB_KEEP_BUILDERS': 'Keep Builder Base builders free',
     'BB_AUTO_LAB': 'Star Laboratory research',
     'REQUEST_DONATIONS': 'Request troops from the clan',
     'DONATE_ENABLED': 'Donate to clan requests',
@@ -119,7 +120,7 @@ PAGES = [
     ]),
     ('builder', 'Builder Base', 'Builder Base battles and upgrades.', [
         ('Battles', '', 'attack', ['BB_ATTACKS_ENABLED', 'BB_ATTACKS_PER_VISIT', 'BB_INTERVAL_MINUTES', 'BB_ONLY']),
-        ('Upgrades', 'Spend Builder Base resources on visits.', 'builder', ['BB_AUTO_UPGRADE', 'BB_AUTO_LAB']),
+        ('Upgrades', 'Spend Builder Base resources on visits.', 'builder', ['BB_AUTO_UPGRADE', 'BB_KEEP_BUILDERS', 'BB_AUTO_LAB']),
     ]),
     ('clan', 'Clan & Events', 'Donations, Clan Games and the Clan Capital.', [
         ('Donations', '', 'clan', ['REQUEST_DONATIONS', 'DONATE_ENABLED', 'DONATE_REQUESTED', 'DONATE_TROOPS', 'DONATE_ONLY',

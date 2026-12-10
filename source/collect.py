@@ -11,7 +11,7 @@ import time
 
 import cv2
 
-from adb import tap
+from adb import swipe, tap
 
 BUBBLES = ('collect_bubble_gold', 'collect_bubble_elixir', 'collect_bubble_dark', 'collect_bubble_gem')
 BUBBLE_THRESHOLD = 0.78
@@ -110,46 +110,82 @@ def run_bb(vision):
     return taps
 
 
-BB_CART_SEARCH = (300, 60, 1300, 500)      # the cart sits above the base, under the resource bars
-BB_CART_BUTTON_REGION = (300, 600, 1300, 800)
+# Builder Base Elixir Cart (GitHub issue 4, 10 Dec; checked live 11 Dec). A small wooden cart on the
+# top edge of the map. It fills with a "Defense Reward" for every attack started; tapping it opens an
+# "Elixir Cart" window whose Collect button is green when there is something in it and grey when not.
+# The bot's zoom-out plus corner drags (builder_base.BB_CORNER_PANS) always put the map in the same
+# place (two runs differed by 0.9 of 255), with the cart at BB_CART_POINT.
+BB_CART_POINT = (1007, 157)
+BB_CART_TITLE_REGION = (560, 50, 1040, 140)
+BB_CART_COLLECT = (1078, 722, 1276, 796)     # the Collect button of the cart window
+BB_CART_CLOSE = (1340, 88)
+BB_CART_HUD = ((0, 0, 400, 320), (1230, 0, 1600, 330), (0, 380, 160, 660), (0, 650, 340, 900),
+               (340, 780, 820, 900), (1270, 380, 1600, 900))
+
+
+def _cart_window_open(vision, screen=None):
+    screen = vision.grab() if screen is None else screen
+    return bool(vision.match_template(screen, 'bb_cart_title', 0.8, region=BB_CART_TITLE_REGION))
+
+
+def _cart_collect_green(screen):
+    x1, y1, x2, y2 = BB_CART_COLLECT
+    hsv = cv2.cvtColor(screen[y1:y2, x1:x2], cv2.COLOR_BGR2HSV)
+    return float(((hsv[..., 0] >= 35) & (hsv[..., 0] <= 85) & (hsv[..., 1] > 110)).mean()) > 0.35
+
+
+def _find_bb_cart(vision, screen):
+    tpl = vision.templates.get('bb_elixir_cart')
+    if not tpl:
+        return None
+    img = tpl['img']
+    gray = cv2.cvtColor(screen, cv2.COLOR_BGR2GRAY)
+    if img.ndim == 3:
+        img = cv2.cvtColor(img, cv2.COLOR_BGR2GRAY)
+    res = cv2.matchTemplate(gray, img, cv2.TM_CCOEFF_NORMED)
+    th, tw = img.shape[:2]
+    for x1, y1, x2, y2 in BB_CART_HUD:
+        res[max(0, y1 - th // 2):max(0, y2 - th // 2), max(0, x1 - tw // 2):max(0, x2 - tw // 2)] = -1
+    _mn, score, _ml, loc = cv2.minMaxLoc(res)
+    return (loc[0] + tw // 2, loc[1] + th // 2) if score >= 0.75 else None
 
 
 def collect_bb_cart(vision):
-    """Builder Base Elixir Cart: the elixir won in battles lands here and is only banked when the
-    cart is tapped and its "Collect" button pressed (MyBot PHMOD Collect.au3, elixir cart).
-    Template: templates/collect/collect_bb_cart.png. Until it exists the screen is saved once per
-    run to logs/bb_cart_<time>.png so the cart can be cut from a live frame."""
+    """Open the Builder Base Elixir Cart and collect it. Returns True when something was collected."""
+    import builder_base
+    from ui2_zoom import zoom_out
+    zoom_out()
+    time.sleep(0.5)
+    for pan in builder_base.BB_CORNER_PANS:
+        swipe(*pan, duration=350)
+        time.sleep(0.5)
+    time.sleep(0.6)
     screen = vision.grab()
-    cart = _find_all(vision, screen, 'collect_bb_cart', 0.75)
-    if not cart:
-        if not _state.get('bb_cart_saved'):
-            _state['bb_cart_saved'] = True
-            os.makedirs('logs', exist_ok=True)
-            path = os.path.join('logs', f"bb_cart_{time.strftime('%H-%M-%S')}.png")
-            cv2.imwrite(path, screen)
-            _log(f'Builder Base elixir cart not found (template missing or cart empty), saved {path}')
-        return False
-    x, y = cart[0]
-    tap(x, y)
-    time.sleep(1.2)
-    bar = vision.grab()
-    # The info bar has a green "Collect" button (same look as the home loot cart's).
-    button = vision.match_template(bar, 'collect_cart_button', 0.75, region=BB_CART_BUTTON_REGION)
-    if not button:
-        from upgrades import _green_button
-        button = _green_button(bar)
-    if not button:
+    spot = _find_bb_cart(vision, screen) or BB_CART_POINT
+    tap(*spot)
+    time.sleep(1.5)
+    window = vision.grab()
+    if not _cart_window_open(vision, window):
         os.makedirs('logs', exist_ok=True)
-        path = os.path.join('logs', f"bb_cart_bar_{time.strftime('%H-%M-%S')}.png")
-        cv2.imwrite(path, bar)
-        _log(f'Elixir cart bar not recognised, saved {path}')
+        path = os.path.join('logs', f"bb_cart_{time.strftime('%H-%M-%S')}.png")
+        cv2.imwrite(path, window)
+        _log(f'Builder Base Elixir Cart did not open, saved {path}')
         _deselect(vision)
         return False
-    tap(*button)
-    time.sleep(1.0)
-    _log('Builder Base elixir cart collected')
-    _deselect(vision)
-    return True
+    collected = False
+    if _cart_collect_green(window):
+        x1, y1, x2, y2 = BB_CART_COLLECT
+        tap((x1 + x2) // 2, (y1 + y2) // 2)
+        time.sleep(1.5)
+        collected = True
+        _log('Builder Base Elixir Cart collected')
+    else:
+        _log('Builder Base Elixir Cart is empty')
+    if _cart_window_open(vision):
+        tap(*BB_CART_CLOSE)
+        time.sleep(1.0)
+    return collected
+
 
 
 def run(vision, cfg):

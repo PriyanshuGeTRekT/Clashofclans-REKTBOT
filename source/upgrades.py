@@ -348,6 +348,8 @@ def run_bb(vision, cfg, dry_run=False):
     total = 0
     if due(cfg, 'bb_builders'):
         free = vision.read_builders_free()
+        reserve = int(cfg.get('BB_KEEP_BUILDERS', 0) or 0)       # GitHub issue 4: keep some free
+        free = None if free is None else max(0, free - reserve)
         if free:
             total += run_tab(vision, cfg, 'bb_builders', free, dry_run)
         else:

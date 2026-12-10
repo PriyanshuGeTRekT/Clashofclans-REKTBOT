@@ -16,7 +16,10 @@ import cv2
 
 from adb import swipe, tap
 
-AIRSHIP_PANS = ((400, 600, 1100, 300),)
+# FIX (11 Dec): one up-right drag only covered one scenery. These are tried in turn until the airship
+# shows (classic scenery: found after an upward drag, live 11 Dec; dark scenery: no drag needed).
+AIRSHIP_PANS = ((400, 600, 1100, 300), (800, 650, 800, 250), (800, 650, 800, 250), (1100, 450, 400, 450),
+                (1100, 450, 400, 450), (800, 250, 800, 650), (800, 250, 800, 650))
 TITLE_REGION = (640, 25, 960, 100)
 RAID_MAP_BUTTON = (1495, 815)
 RETURN_HOME_BUTTON = (105, 800)
