@@ -7,8 +7,11 @@
 **Free Clash of Clans bot that farms, upgrades and plays for you on any Android emulator, on Windows, macOS and Linux.**<br>
 The only Clash of Clans bot you will ever need! One click to start, no setup knowledge needed.
 
-**[Download](https://github.com/PriyanshuGeTRekT/Clashofclans-REKTBOT/releases/latest)** · [Video guide](https://youtu.be/NoyzI1imq4M) · [FAQ](#faq) · [Report a bug](https://github.com/PriyanshuGeTRekT/Clashofclans-REKTBOT/issues/new?template=bug_report.yml)
+<a href="https://discord.gg/AA4f52nqcj"><img src="docs/discord.png" width="100%" alt="Join the Clash Rekt Bot Discord server: setup help, new versions first, giveaways and votes"></a>
 
+**[Download](https://github.com/PriyanshuGeTRekT/Clashofclans-REKTBOT/releases/latest)** · **[Discord](https://discord.gg/AA4f52nqcj)** · [Video guide](https://youtu.be/NoyzI1imq4M) · [FAQ](#faq) · [Report a bug](https://github.com/PriyanshuGeTRekT/Clashofclans-REKTBOT/issues/new?template=bug_report.yml)
+
+[![Discord](https://img.shields.io/badge/Discord-join%20us-5865F2?style=flat-square&logo=discord&logoColor=white)](https://discord.gg/AA4f52nqcj)
 [![Latest release](https://img.shields.io/github/v/release/PriyanshuGeTRekT/Clashofclans-REKTBOT?style=flat-square&color=FF3B5C)](https://github.com/PriyanshuGeTRekT/Clashofclans-REKTBOT/releases/latest)
 [![Downloads](https://img.shields.io/github/downloads/PriyanshuGeTRekT/Clashofclans-REKTBOT/total?style=flat-square&color=FF3B5C)](https://github.com/PriyanshuGeTRekT/Clashofclans-REKTBOT/releases)
 [![Stars](https://img.shields.io/github/stars/PriyanshuGeTRekT/Clashofclans-REKTBOT?style=flat-square&color=FF3B5C)](https://github.com/PriyanshuGeTRekT/Clashofclans-REKTBOT)
@@ -350,6 +353,8 @@ No. After the first-start download, only the update check and the optional Teleg
 
 ## Troubleshooting
 
+Not in the list? Ask in the help forum on [our Discord server](https://discord.gg/AA4f52nqcj), or [report a bug](https://github.com/PriyanshuGeTRekT/Clashofclans-REKTBOT/issues/new?template=bug_report.yml).
+
 | Problem | Fix |
 |---|---|
 | *"No emulator answered at 127.0.0.1:…"* | Start the emulator first and check ADB is on. Use **Emulator → Find running emulators** to get the right port. |
@@ -374,7 +379,7 @@ All paths are inside the app's folder (see [First start](#first-start) for where
 - **Logs and screenshots:** `runtime/logs/`. Each session's log is kept for 7 days.
 - **Updates:** `.crb/updates/` (the previous version for **Go back**, and `updater.log`).
 
-Nothing is sent anywhere unless you switch on a [Smart feature](#smart-features-all-optional) that says so (Telegram, Discord): by default the bot only talks to your emulator, plus the update check, which downloads release information from GitHub (turn it off in Appearance & Help → Updates).
+Nothing is sent anywhere unless you switch on a [Smart feature](#smart-features-all-optional) that says so (Telegram, Discord): by default the bot only talks to your emulator, plus the update check, which downloads release information from GitHub (turn it off in Appearance & Help → Updates). **Join our Discord** only opens the invite in your browser.
 
 **Uninstall:**
 - **Windows:** **Settings → Apps → Clash Rekt Bot → Uninstall**. Your settings and logs stay in the install folder until you delete it.

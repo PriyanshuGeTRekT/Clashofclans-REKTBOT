@@ -182,6 +182,9 @@ QPushButton:focus {{ border: {focus_w}px solid {c['focus']}; }}
 QPushButton#Primary {{ background: {c['primary']}; color: {c['primary_text']}; border: 1px solid {c['primary']}; }}
 QPushButton#Primary:hover {{ background: {c['primary_hover']}; }}
 QPushButton#Primary:disabled {{ background: {c['surface3']}; color: {c['faint']}; border-color: {c['border']}; }}
+QPushButton#Discord {{ background: #5865F2; color: #FFFFFF; border: 1px solid {'#FFFFFF' if scheme == 'contrast' else '#5865F2'}; font-weight: 700; }}
+QPushButton#Discord:hover {{ background: #4752C4; }}
+QPushButton#Discord:focus {{ border: {focus_w}px solid {c['focus']}; }}
 QPushButton#Big {{ font-size: {pt(14)}; font-weight: 800; padding: 14px 18px; border-radius: 14px; }}
 QPushButton#Danger {{ color: {c['danger']}; border-color: {c['danger']}; }}
 QPushButton#Ghost {{ background: transparent; border: 1px solid transparent; }}

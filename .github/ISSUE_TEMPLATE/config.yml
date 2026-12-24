@@ -1,5 +1,8 @@
 blank_issues_enabled: false
 contact_links:
+  - name: Quick help on Discord
+    url: https://discord.gg/AA4f52nqcj
+    about: Ask other players and the maintainer in the help forum, and hear about new versions first.
   - name: Questions and ideas (Discussions)
     url: https://github.com/PriyanshuGeTRekT/Clashofclans-REKTBOT/discussions
     about: Ask a question or share your setup, strategy or results.
