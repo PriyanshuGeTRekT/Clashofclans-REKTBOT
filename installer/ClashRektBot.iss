@@ -60,6 +60,7 @@ Name: "{autodesktop}\{#AppName}"; Filename: "{app}\Start Clash Rekt Bot.bat"; Wo
 
 [Run]
 Filename: "{app}\Start Clash Rekt Bot.bat"; WorkingDir: "{app}"; Description: "Set up and start {#AppName} now"; Flags: postinstall nowait shellexec skipifsilent
+Filename: "https://discord.gg/AA4f52nqcj"; Description: "Join our Discord server (help, news, giveaways)"; Flags: postinstall nowait shellexec skipifsilent
 
 [UninstallRun]
 ; .crb holds Python's deep folders (paths can pass Windows' 260-character limit): remove it with an

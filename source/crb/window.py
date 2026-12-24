@@ -130,12 +130,15 @@ class MainWindow(QMainWindow):
         from crb.updates_ui import UpdateController
         self.updates = UpdateController(self)     # before _build: the Updates card lives on a page
         self.updating = False
+        from crb.community import Community
+        self.community = Community(self)          # the Discord button and question
         self._build()
         self.apply_theme()
         self.store.apply_emulator()
         self.reload_values()
         self._smart_init()
         self.updates.start()
+        self.community.start()
         self.go(self.prefs.get('last_page', 'dashboard') if self.prefs.get('last_page') in dict(
             (k, 1) for k, _t, _i in NAV) else 'dashboard')
 
@@ -177,7 +180,13 @@ class MainWindow(QMainWindow):
         head.addLayout(tl, 1)
         self.editing_label = QLabel()
         self.editing_label.setObjectName('Help')
-        head.addWidget(self.editing_label, 0, Qt.AlignRight | Qt.AlignTop)
+        head_right = QVBoxLayout()
+        head_right.setSpacing(6)
+        self.btn_discord = self.community.build_button()
+        head_right.addWidget(self.btn_discord, 0, Qt.AlignRight | Qt.AlignTop)
+        head_right.addWidget(self.editing_label, 0, Qt.AlignRight | Qt.AlignTop)
+        head_right.addStretch(1)
+        head.addLayout(head_right)
         rl.addLayout(head)
         self.lock_banner = QLabel(tr('The bot is running: settings are locked. Stop the bot to change them.'))
         self.lock_banner.setObjectName('Help')
@@ -683,6 +692,7 @@ class MainWindow(QMainWindow):
         readme = QPushButton(tr('  Open README'))
         readme.clicked.connect(self._open_readme)
         ab.addWidget(readme)
+        ab.addWidget(self.community.build_button())
         ab.addStretch(1)
         about.body.addLayout(ab)
         lay.addWidget(about)

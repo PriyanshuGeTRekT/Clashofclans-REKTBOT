@@ -1,6 +1,7 @@
 # Contributing to Clash Rekt Bot
 
 Thanks for helping out. Bug reports, ideas, translations and pull requests are all welcome.
+To talk something over first, join [our Discord server](https://discord.gg/AA4f52nqcj).
 
 Before you start, please read [Fair play](README.md#fair-play): bots are against Supercell's Terms of Service, and accounts
 that use them can be banned. Test on an account you can afford to lose.

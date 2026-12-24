@@ -47,7 +47,18 @@ PATHS = {
 }
 
 
+# shapes that are filled, not drawn as lines
+FILLED = {
+    'discord': '<path fill-rule="evenodd" d="M19.6 5.3A17.4 17.4 0 0 0 15.3 4l-.55 1.1a16 16 0 0 0-5.5 0L8.7 4a17.4 17.4 0 0 0-4.3 1.3C1.7 '
+               '9.3 1 13.2 1.3 17a17.5 17.5 0 0 0 5.3 2.7l1.15-1.85a11 11 0 0 1-1.8-.87l.45-.35a12.4 12.4 0 0 0 11.2 0l.45.35'
+               'a11 11 0 0 1-1.8.87l1.15 1.85A17.5 17.5 0 0 0 22.7 17c.4-4.4-.75-8.25-3.1-11.7ZM8.6 14.7a2 2.15 0 1 1 0-4.3 2 2.15 '
+               '0 0 1 0 4.3Zm6.8 0a2 2.15 0 1 1 0-4.3 2 2.15 0 0 1 0 4.3Z"/>',
+}
+
+
 def svg(name, color):
+    if name in FILLED:
+        return f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><g fill="{color}">{FILLED[name]}</g></svg>'
     body = PATHS.get(name, PATHS['info'])
     return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><g {_STROKE.format(c=color)}>'
             f'{body}</g></svg>')
