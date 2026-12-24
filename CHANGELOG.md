@@ -14,8 +14,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - **Deploy in waves** (Attack → 50% Loot Maxxing): the troops go in as 2 to 4 waves with a pause in between. You can choose who goes first and keep up to 30 % of the troops for the end.
 - **Town Halls attacked** on the Dashboard: how many bases of each Town Hall level were attacked since the start.
 - The side menu can be made narrow, with the button next to the version or Ctrl+B.
+- **Join our Discord** button at the top of every page. After installing or updating, the app asks once if you want to join; "Don't ask again" turns that off for good.
+- The Windows installer offers to open the Discord invite on its last page.
 
-The first version of these ideas came from a user who sent in a modified copy of the bot. Thank you!
+Choosing upgrades and wall levels, waves, Town Hall counts and the narrow menu started as ideas from a user who sent in a modified copy of the bot. Thank you!
 
 ### Changed
 - All of the new options are off until you use them.
