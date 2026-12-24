@@ -108,6 +108,7 @@ class MainWindow(QMainWindow):
         self._loading = False
         self._stopping = False
         self.user_stop = False
+        self.is_extra_bot = bool(os.environ.get('CRB_INSTANCE_DIR'))     # started by a farm (smart/farm.py)
 
         self.setWindowTitle(theme.APP_NAME)
         self.setMinimumSize(1000, 660)
@@ -148,6 +149,13 @@ class MainWindow(QMainWindow):
         self.stats_timer = QTimer(self)
         self.stats_timer.timeout.connect(self._refresh_stats)
         self.stats_timer.start(1000)
+        self._farm_word = None
+        if self.is_extra_bot:
+            # The main window leaves START / STOP here. Looked at only after run_bot.py's --autostart (3 s),
+            # so a STOP that came in before it counts.
+            self.farm_timer = QTimer(self)
+            self.farm_timer.timeout.connect(self._farm_tick)
+            QTimer.singleShot(4500, lambda: self.farm_timer.start(1000))
         self._shortcuts()
         print(f'[CRB] {theme.APP_NAME} {theme.APP_VERSION} ready')
 
@@ -302,7 +310,7 @@ class MainWindow(QMainWindow):
         self.btn_start.setProperty('class', 'Big')
         self.btn_start.setMinimumHeight(48)
         self.btn_start.setToolTip(tr('Start the bot (F5)'))
-        self.btn_start.clicked.connect(self.start_bot)
+        self.btn_start.clicked.connect(self.start_all)
         lay.addWidget(self.btn_start)
         row = QHBoxLayout()
         self.control_row = row               # side by side, or stacked for long words (_fit_control_row)
@@ -313,7 +321,7 @@ class MainWindow(QMainWindow):
         self.btn_stop.setAccessibleName(tr('  Stop').strip())
         self.btn_stop.setObjectName('Danger')
         self.btn_stop.setToolTip(tr('Stop the bot (F7)'))
-        self.btn_stop.clicked.connect(self.stop_bot)
+        self.btn_stop.clicked.connect(self.stop_all)
         for b in (self.btn_pause, self.btn_stop):
             b.setStyleSheet('QPushButton { padding-left: 6px; padding-right: 6px; }')   # room for longer words
         row.addWidget(self.btn_pause)
@@ -866,9 +874,9 @@ class MainWindow(QMainWindow):
         for i, (key, _l, _i) in enumerate(NAV[:10]):        # Ctrl+1..Ctrl+0: the first ten pages
             QShortcut(QKeySequence(f'Ctrl+{(i + 1) % 10}'), self, activated=lambda k=key: self.go(k))
         QShortcut(QKeySequence('Ctrl+B'), self, activated=self._toggle_sidebar)
-        QShortcut(QKeySequence('F5'), self, activated=self.start_bot)
+        QShortcut(QKeySequence('F5'), self, activated=self.start_all)
         QShortcut(QKeySequence('F6'), self, activated=self.toggle_pause)
-        QShortcut(QKeySequence('F7'), self, activated=self.stop_bot)
+        QShortcut(QKeySequence('F7'), self, activated=self.stop_all)
         for seq in ('Ctrl++', 'Ctrl+='):
             QShortcut(QKeySequence(seq), self, activated=lambda: self._set_scale(self.scale + 0.1))
         QShortcut(QKeySequence('Ctrl+-'), self, activated=lambda: self._set_scale(self.scale - 0.1))
@@ -972,9 +980,42 @@ class MainWindow(QMainWindow):
     # ================================================================== bot control
     def _hero_clicked(self):
         if self.running:
-            self.stop_bot()
+            self.stop_all()
         else:
-            self.start_bot()
+            self.start_all()
+
+    def start_all(self):
+        """The START button: this bot, and the extra emulators listed under Smart > Farm."""
+        if self._stopping:
+            return
+        self.start_bot()
+        if not self.is_extra_bot:
+            self._launch_farm(with_main=True)
+
+    def stop_all(self):
+        """The STOP button: this bot and the extra ones. Their windows stay open."""
+        if not self.is_extra_bot:
+            try:
+                from smart import farm
+                farm.stop_all()
+            except Exception as exc:
+                print(f'[FARM] Could not stop the extra bots: {exc}')
+        self.stop_bot()
+
+    def _farm_tick(self):
+        """An extra bot does what the main window asks for."""
+        from smart import farm
+        word = farm.take_command() or self._farm_word
+        self._farm_word = None
+        if word == 'start':
+            if self._stopping:
+                self._farm_word = word                    # still busy stopping: again in a second
+            else:
+                self.start_bot()
+        elif word == 'stop':
+            self.stop_bot()
+        elif word == 'close':
+            self.close()
 
     def start_bot(self):
         if self._stopping:
@@ -1352,9 +1393,9 @@ class MainWindow(QMainWindow):
 
     def _smart_action(self, name):
         if name == 'start':
-            self.start_bot()
+            self.start_all()
         elif name == 'stop':
-            self.stop_bot()
+            self.stop_all()
         elif name == 'pause' and self.worker.isRunning() and not control.BotControl.paused:
             self.toggle_pause()
         elif name == 'resume' and self.worker.isRunning() and control.BotControl.paused:
@@ -1458,15 +1499,34 @@ class MainWindow(QMainWindow):
         self._smart_say(tr('Dashboard: {0}').format(address))
 
     def _smart_farm(self):
+        if not self._launch_farm(with_main=self.worker.isRunning()):
+            self._smart_say(tr('List the extra emulators first, for example: second=5565, third=5575'))
+
+    def _launch_farm(self, with_main):
+        """Start the extra bots listed on the Smart page. False when there are none.
+
+        with_main: this window's own bot plays too, so its emulator is left out of the list."""
         from smart import farm
-        cfg = self.store.load()
-        spec = farm.parse(cfg.get('SMART_FARM_INSTANCES', ''))
-        if not spec:
-            return self._smart_say(tr('List the extra emulators first, for example: second=5565, third=5575'))
-        results = farm.launch(cfg.get('SMART_FARM_INSTANCES', ''), base_cfg=cfg,
-                              headless=bool(cfg.get('SMART_FARM_HEADLESS')))
-        self._smart_say(tr('Farm: ') + '; '.join(tr('{0} on port {1}: {2}').format(n, p, tr('started') if isinstance(r, int) else r)
-                                             for n, p, r in results))
+        main = self.store.cm.load()
+        cfg = main if farm.parse(main.get('SMART_FARM_INSTANCES', ''), quiet=True) else self.store.load()
+        spec = cfg.get('SMART_FARM_INSTANCES', '')
+        if not farm.parse(spec):
+            return False
+        _key, ip, port = self.store.emulator_address()
+        if not with_main or ip.lower() not in ('127.0.0.1', 'localhost'):
+            port = None
+
+        def done(results):
+            if isinstance(results, Exception):
+                print(f'[FARM] Could not start the extra bots: {results}')
+            elif results:
+                self._smart_say(tr('Farm: ') + '; '.join(
+                    tr('{0} on port {1}: {2}').format(n, p, tr('started') if isinstance(r, int) else r)
+                    for n, p, r in results))
+        # Off the window's thread: the first start of an extra bot copies its pictures and tools.
+        self._run_in_thread(lambda: farm.launch(spec, base_cfg=main, headless=bool(cfg.get('SMART_FARM_HEADLESS')),
+                                                main_port=port), done)
+        return True
 
     def _smart_economy(self):
         from smart import economy, ledger, spend
@@ -1474,8 +1534,7 @@ class MainWindow(QMainWindow):
 
     def _smart_farm_stop(self):
         from smart import farm
-        farm.stop_all()
-        self._smart_say(tr('Extra bots stopped.'))
+        self._run_in_thread(farm.close_all, lambda _r: self._smart_say(tr('Extra bots stopped.')))
 
     def _run_in_thread(self, fn, done):
         """Run fn() off the GUI thread; done(result) runs on the GUI thread."""
@@ -1629,6 +1688,13 @@ class MainWindow(QMainWindow):
         g = self.geometry()
         self.store.save_ui_prefs(window={'x': g.x(), 'y': g.y(), 'width': g.width(), 'height': g.height()})
         self.user_stop = True
+        if not self.is_extra_bot and not getattr(self, '_farm_closing', False):
+            self._farm_closing = True             # the extra bots stop meanwhile; cleanup_children() waits
+            try:
+                from smart import farm
+                farm.close_soon()
+            except Exception as exc:
+                print(f'[FARM] Could not close the extra bots: {exc}')
         if self.worker.isRunning():
             # Stop first (the bot unwinds in a second or two), then close: never block the window.
             event.ignore()

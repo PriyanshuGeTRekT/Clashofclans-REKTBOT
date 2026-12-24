@@ -48,6 +48,12 @@ def create_app():
 
 def cleanup_children():
     """End helper processes the bot started (adb readers, popup watcher) but never the emulator."""
+    if not os.environ.get('CRB_INSTANCE_DIR'):
+        try:                                              # extra bots of a farm: let them stop properly
+            from smart import farm
+            farm.close_all()
+        except Exception:
+            pass
     try:
         import psutil
         import startup

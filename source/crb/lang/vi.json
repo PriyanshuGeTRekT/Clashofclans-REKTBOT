@@ -502,7 +502,7 @@
  "Record a session replay": "Ghi bản phát lại phiên",
  "Save a timeline of every attack and recovery with a thumbnail, the result and what the bot was doing (logs/replay/<session>/index.html).": "Lưu dòng thời gian của mọi trận tấn công và lần khôi phục, kèm ảnh thu nhỏ, kết quả và việc bot đang làm (logs/replay/<session>/index.html).",
  "Extra emulators, e.g. second=5565, third=5575": "Giả lập phụ, ví dụ second=5565, third=5575",
- "One extra bot per emulator instance: name=ADB port, separated by commas. Each gets its own settings and logs in runtime/instances/<name>.": "Mỗi phiên bản giả lập một bot phụ: tên=cổng ADB, cách nhau bằng dấu phẩy. Mỗi bot có cài đặt và nhật ký riêng trong runtime/instances/<name>.",
+ "One extra bot per emulator instance: name=ADB port, separated by commas. Each gets its own settings and logs in runtime/instances/<name>. START and STOP work for these bots too, and closing the app closes them.": "Mỗi phiên bản giả lập một bot phụ: tên=cổng ADB, cách nhau bằng dấu phẩy. Mỗi bot có cài đặt và nhật ký riêng trong runtime/instances/<name>. BẮT ĐẦU và DỪNG cũng áp dụng cho các bot này, và khi đóng ứng dụng thì chúng cũng đóng theo.",
  "Run the extra bots without a window": "Chạy bot phụ không có cửa sổ",
  "Each extra bot then shows as a web page instead (ports 8766, 8767, ...).": "Khi đó mỗi bot phụ hiện dưới dạng trang web (cổng 8766, 8767, ...).",
  "Web dashboard": "Bảng điều khiển web",

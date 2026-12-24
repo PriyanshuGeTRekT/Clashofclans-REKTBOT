@@ -502,7 +502,7 @@
  "Record a session replay": "Записывать повтор сессии",
  "Save a timeline of every attack and recovery with a thumbnail, the result and what the bot was doing (logs/replay/<session>/index.html).": "Сохранять хронологию каждой атаки и восстановления с миниатюрой, результатом и тем, что делал бот (logs/replay/<session>/index.html).",
  "Extra emulators, e.g. second=5565, third=5575": "Доп. эмуляторы, например second=5565, third=5575",
- "One extra bot per emulator instance: name=ADB port, separated by commas. Each gets its own settings and logs in runtime/instances/<name>.": "Один дополнительный бот на каждый экземпляр эмулятора: имя=порт ADB, через запятую. У каждого свои настройки и журналы в runtime/instances/<name>.",
+ "One extra bot per emulator instance: name=ADB port, separated by commas. Each gets its own settings and logs in runtime/instances/<name>. START and STOP work for these bots too, and closing the app closes them.": "Один дополнительный бот на каждый экземпляр эмулятора: имя=порт ADB, через запятую. У каждого свои настройки и журналы в runtime/instances/<name>. СТАРТ и СТОП действуют и на этих ботов, а при закрытии приложения закрываются и они.",
  "Run the extra bots without a window": "Запускать доп. ботов без окна",
  "Each extra bot then shows as a web page instead (ports 8766, 8767, ...).": "Тогда каждый дополнительный бот показывается как веб-страница (порты 8766, 8767, ...).",
  "Web dashboard": "Веб-панель",

@@ -491,7 +491,7 @@ SETTINGS = [
     _s('SMART_REPLAY', 'Record a session replay', 'bool', False, P, 'Smart: Session replay',
        'Save a timeline of every attack and recovery with a thumbnail, the result and what the bot was doing (logs/replay/<session>/index.html).'),
     _s('SMART_FARM_INSTANCES', 'Extra emulators, e.g. second=5565, third=5575', 'text', '', P, 'Smart: Farm',
-       'One extra bot per emulator instance: name=ADB port, separated by commas. Each gets its own settings and logs in runtime/instances/<name>.'),
+       'One extra bot per emulator instance: name=ADB port, separated by commas. Each gets its own settings and logs in runtime/instances/<name>. START and STOP work for these bots too, and closing the app closes them.'),
     _s('SMART_FARM_HEADLESS', 'Run the extra bots without a window', 'bool', False, P, 'Smart: Farm',
        'Each extra bot then shows as a web page instead (ports 8766, 8767, ...).'),
     _s('SMART_WEB_ENABLED', 'Web dashboard', 'bool', False, P, 'Smart: Web dashboard',

@@ -276,7 +276,7 @@ The **Smart** page adds extra brains. Every switch is **off** until you turn it 
 | **Discord messages** | Paste a channel webhook address to get the attack messages in Discord. A webhook only receives messages, so commands stay in Telegram. |
 | **Session replay** | A timeline of every attack and recovery with a thumbnail, the result and what the bot was doing: `runtime/logs/replay/<session>/index.html`. |
 | **Web dashboard / headless** | Status, the emulator screen, the log and Start / Pause / Stop as a web page (`http://127.0.0.1:8765/`). Opening it to your network needs a password. `runtime/run_bot.py --headless` runs the bot with no window. |
-| **Farm** | One extra bot per emulator instance (`name=port, name=port`; a name may contain spaces, for example `MuMu Player 12=16416`), each with its own settings, accounts and logs in `runtime/instances/<name>/` (spaces become `_` in the folder name). |
+| **Farm** | One extra bot per emulator instance (`name=port, name=port`; a name may contain spaces, for example `MuMu Player 12=16416`), each with its own settings, accounts and logs in `runtime/instances/<name>/` (spaces become `_` in the folder name). **START** and **STOP** work for all of them, and closing the app closes them too. |
 
 The Telegram remote sends status and screenshots to Telegram, and the Discord option sends attack results to your webhook. Nothing else leaves your computer.
 

@@ -502,7 +502,7 @@
  "Record a session replay": "Registra replay sessione",
  "Save a timeline of every attack and recovery with a thumbnail, the result and what the bot was doing (logs/replay/<session>/index.html).": "Salva una cronologia di ogni attacco e recupero con miniatura, risultato e cosa stava facendo il bot (logs/replay/<session>/index.html).",
  "Extra emulators, e.g. second=5565, third=5575": "Emulatori extra, es. second=5565, third=5575",
- "One extra bot per emulator instance: name=ADB port, separated by commas. Each gets its own settings and logs in runtime/instances/<name>.": "Un bot extra per ogni istanza dell'emulatore: nome=porta ADB, separati da virgole. Ognuno ha impostazioni e log propri in runtime/instances/<name>.",
+ "One extra bot per emulator instance: name=ADB port, separated by commas. Each gets its own settings and logs in runtime/instances/<name>. START and STOP work for these bots too, and closing the app closes them.": "Un bot extra per ogni istanza dell'emulatore: nome=porta ADB, separati da virgole. Ognuno ha impostazioni e log propri in runtime/instances/<name>. AVVIA e FERMA valgono anche per questi bot, e chiudendo l’app si chiudono anche loro.",
  "Run the extra bots without a window": "Avvia i bot extra senza finestra",
  "Each extra bot then shows as a web page instead (ports 8766, 8767, ...).": "Ogni bot extra appare allora come pagina web (porte 8766, 8767, ...).",
  "Web dashboard": "Dashboard web",

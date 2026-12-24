@@ -66,15 +66,20 @@ class SettingsStore:
         return value
 
     # ---------------------------------------------------------------- emulator (Q6, Q16)
-    def apply_emulator(self):
-        import adb
+    def emulator_address(self):
+        """(emulator, ip, port) of the main settings."""
         import startup
         cfg = self.cm.load()
         key = str(cfg.get('EMULATOR_SELECTION') or 'bluestacks').strip().lower()
         if key not in startup.get_supported_emulators():
             key = 'bluestacks'
         ip = str(cfg.get('EMULATOR_IP') or '127.0.0.1').strip() or '127.0.0.1'
-        port = str(cfg.get('EMULATOR_PORT') or startup.get_default_adb_port(key)).strip()
+        return key, ip, str(cfg.get('EMULATOR_PORT') or startup.get_default_adb_port(key)).strip()
+
+    def apply_emulator(self):
+        import adb
+        import startup
+        key, ip, port = self.emulator_address()
         startup.set_selected_emulator(key)
         adb.set_emulator(key)
         adb.set_host(ip)

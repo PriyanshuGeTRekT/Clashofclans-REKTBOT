@@ -4,32 +4,48 @@
 # instance, each with its own settings, logs and (optionally) its own web dashboard. Instances are
 # listed on the Smart page as "name=port", for example:  second=5565, third=5575
 # Each copy keeps its files in runtime/instances/<name>/ and shares the templates and tools.
+#
+# The main window's START and STOP work for the extra bots too (24 Dec, GitHub discussion 33: only the
+# "Start the farm" button started them, which was easy to miss). The main app leaves one word in
+# runtime/instances/<name>/command (start, stop or close); the extra bot looks there every second. So it
+# stops the way its own Stop button does, not in the middle of a tap. runtime/instances/<name>/running
+# says which process plays there: a main app that was closed hard and opened again still knows it, and
+# never puts a second bot on the same emulator.
 import json
 import os
 import re
 import subprocess
 import sys
+import threading
+import time
 from pathlib import Path
 
 SHARED = ('templates', 'assets', 'Tools', 'CSV')
+CLOSE_SECONDS = 12            # an extra bot needs up to about 8 s to stop and close
 _procs = {}
+_lock = threading.Lock()      # one launch at a time
+_stops = 0                    # counts the stops: a launch that is still copying files gives up
 
 
 def _log(msg):
     print(f'[FARM] {msg}')
 
 
-def parse(spec):
+def parse(spec, quiet=False):
     """'a=5565, b=5575' -> [('a', '5565'), ('b', '5575')]. Bad entries are dropped."""
-    out = []
+    out, names = [], set()
     for part in re.split(r'[,\n;]+', spec or ''):
         # FIX (21 Dec, GitHub issue 10): "Mumu Player 12=16416" was dropped without a word (spaces in
         # the name). Any name works now; it is turned into a folder name (Mumu_Player_12).
         m = re.fullmatch(r'\s*([^=]{1,40}?)\s*=\s*(\d{2,5})\s*', part)
         if m:
             name = re.sub(r'[^A-Za-z0-9_-]+', '_', m.group(1).strip()).strip('_')[:24] or f'emulator{len(out) + 2}'
+            base, n = name, 2
+            while name.lower() in names:                 # "LDPlayer=5557, LDPlayer=5559": a folder each
+                name, n = f'{base}_{n}', n + 1
+            names.add(name.lower())
             out.append((name, m.group(2)))
-        elif part.strip():
+        elif part.strip() and not quiet:
             _log(f'"{part.strip()}" is not name=port, left out')
     return out
 
@@ -97,16 +113,139 @@ def prepare(name, port, base_cfg=None):
     return inst
 
 
-def launch(spec, base_cfg=None, headless=False, autostart=True):
-    """Start one bot per listed instance. Returns [(name, port, pid or error text)]."""
+def _folder(name):
+    return runtime_root() / 'instances' / name
+
+
+def _alive(name):
+    """(pid, port, headless) of the extra bot that is running in this folder, or None."""
+    try:
+        import psutil
+        info = json.loads((_folder(name) / 'running').read_text(encoding='utf-8'))
+        proc = psutil.Process(int(info['pid']))
+        # Windows gives the number of an ended process to a new one: the start time tells them apart
+        if abs(proc.create_time() - float(info['created'])) < 2 and proc.status() != psutil.STATUS_ZOMBIE:
+            return proc.pid, str(info['port']), bool(info.get('headless'))
+    except Exception:
+        pass
+    return None
+
+
+def running():
+    """Names of the extra bots that are open (playing or not)."""
+    if os.environ.get('CRB_INSTANCE_DIR'):               # an extra bot is not in charge of the others
+        return [n for n in list(_procs) if _alive(n)]
+    try:
+        names = sorted(p.parent.name for p in (runtime_root() / 'instances').glob('*/running'))
+    except OSError:
+        names = []
+    return [n for n in names if _alive(n)]
+
+
+def _note_running(name, port, headless, pid):
+    import psutil
+    try:
+        created = psutil.Process(pid).create_time()
+    except psutil.Error:                                 # ended at once
+        return
+    (_folder(name) / 'running').write_text(json.dumps(
+        {'pid': pid, 'port': str(port), 'headless': bool(headless), 'created': created}), encoding='utf-8')
+
+
+def tell(name, word):
+    """Leave a word for an extra bot: 'start', 'stop' or 'close'. The last word counts."""
+    path = _folder(name) / 'command'
+    new = path.with_name('command.new')
+    for _ in range(5):
+        try:
+            new.write_text(word, encoding='utf-8')
+            os.replace(new, path)
+            return True
+        except OSError:                                  # the bot is reading it right now (Windows)
+            time.sleep(0.05)
+    _log(f'{name} could not be told to {word}')
+    return False
+
+
+def take_command():
+    """For the extra bot itself: the word the main app left, or None."""
+    inst = os.environ.get('CRB_INSTANCE_DIR')
+    if not inst:
+        return None
+    path = Path(inst) / 'command'
+    taken = path.with_name('command.taken')
+    try:
+        os.replace(path, taken)                          # taken first, read second: no word gets lost
+        return taken.read_text(encoding='utf-8').strip() or None
+    except OSError:
+        return None
+
+
+def _end(names, seconds=CLOSE_SECONDS):
+    """Close these extra bots; one that does not listen is ended after `seconds`."""
+    import psutil
+    procs = []
+    for name in names:
+        found = _alive(name)
+        if found:
+            try:
+                procs.append((name, psutil.Process(found[0])))
+            except psutil.Error:
+                continue
+            tell(name, 'close')
+    _gone, left = psutil.wait_procs([p for _n, p in procs], timeout=seconds)
+    for proc in left:
+        try:
+            for child in proc.children(recursive=True):
+                if 'python' in (child.name() or '').lower():      # venv: the bot is a child of a starter
+                    child.kill()
+            proc.kill()
+        except psutil.Error:
+            pass
+    for name, _proc in procs:
+        _procs.pop(name, None)
+        _log(f'{name} closed')
+
+
+def launch(spec, base_cfg=None, headless=False, autostart=True, main_port=None):
+    """Start one bot per listed instance. Returns [(name, port, pid or error text)].
+
+    main_port: the port the main bot plays on. An entry with the same port is left out."""
+    with_stops = _stops
+    with _lock:
+        return _launch(spec, base_cfg, headless, autostart, main_port, with_stops)
+
+
+def _launch(spec, base_cfg, headless, autostart, main_port, with_stops):
     root = runtime_root()
     results = []
-    for index, (name, port) in enumerate(parse(spec)):
-        old = _procs.get(name)
-        if old is not None and old.poll() is None:
-            results.append((name, port, f'already running (pid {old.pid})'))
+    taken = {str(main_port): 'the main bot'} if main_port else {}
+    for index, (name, port) in enumerate(parse(spec, quiet=True)):
+        if _stops != with_stops:
+            break                                        # STOP was pressed meanwhile
+        old = _alive(name)
+        if port in taken:                                # two bots on one emulator would fight
+            _log(f'{name}: {taken[port]} already plays on port {port}, left out')
+            if old and old[1] == port:
+                tell(name, 'stop')
+            results.append((name, port, f'left out, {taken[port]} plays there'))
             continue
+        taken[port] = name
+        if old and old[1:] == (port, bool(headless)):
+            if autostart:
+                tell(name, 'start')
+            results.append((name, port, f'already running (pid {old[0]})'))
+            continue
+        if old:                                          # its port or "without a window" was changed
+            _end([name])
         inst = prepare(name, port, base_cfg)
+        for left in ('command', 'command.taken'):
+            try:
+                (inst / left).unlink()
+            except OSError:
+                pass
+        if _stops != with_stops:
+            break
         env = dict(os.environ, CRB_INSTANCE_DIR=str(inst), CRB_MAIN_RUNTIME=str(root))
         cmd = [sys.executable, str(root / 'run_bot.py')]
         if autostart:
@@ -120,6 +259,9 @@ def launch(spec, base_cfg=None, headless=False, autostart=True):
             results.append((name, port, f'could not start: {e}'))
             continue
         _procs[name] = proc
+        _note_running(name, port, headless, proc.pid)
+        if _stops != with_stops:
+            tell(name, 'stop')
         _log(f'{name} started on port {port} (pid {proc.pid})'
              + (f', dashboard http://127.0.0.1:{8766 + index}/' if headless else ''))
         results.append((name, port, proc.pid))
@@ -127,8 +269,30 @@ def launch(spec, base_cfg=None, headless=False, autostart=True):
 
 
 def stop_all():
-    for name, proc in list(_procs.items()):
-        if proc.poll() is None:
-            proc.terminate()
-            _log(f'{name} stopped')
-        _procs.pop(name, None)
+    """STOP: every extra bot stops playing. Its window stays open."""
+    global _stops
+    _stops += 1
+    names = running()
+    for name in names:
+        tell(name, 'stop')
+    return names
+
+
+def close_soon():
+    """The main window is closing: the extra bots start to stop now, close_all() waits for them."""
+    global _stops
+    _stops += 1
+    for name in running():
+        tell(name, 'close')
+
+
+def close_all(seconds=CLOSE_SECONDS):
+    """Stop and close every extra bot. Waits until they are gone (not for the window's own thread)."""
+    global _stops
+    _stops += 1
+    mine = _lock.acquire(timeout=seconds)                # a START right after this waits, then starts new ones
+    try:
+        _end(running(), seconds)
+    finally:
+        if mine:
+            _lock.release()

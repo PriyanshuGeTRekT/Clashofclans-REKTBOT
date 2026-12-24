@@ -6,6 +6,16 @@ Under *Fixed*, an entry usually names the problem that was fixed. The newest ver
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [Unreleased]
+
+### Changed
+- **START** starts the extra emulators listed under Smart → Farm too, and **STOP** stops them. Until now only the **Start the farm** button did, which was easy to miss. Their windows stay open after STOP, and closing the app closes them.
+- Extra bots stop properly instead of being cut off, also with **Stop the farm** and when the app closes.
+
+### Fixed
+- Two bots can no longer end up on the same emulator: an entry with the main bot's port is left out, and extra bots that are still open after a crash of the app are recognised.
+- Extra emulators with the same name (`LDPlayer=5557, LDPlayer=5559`) each get their own bot. Only the first one started before.
+
 ## [2.1.30] - 2026-12-24
 
 ### Added

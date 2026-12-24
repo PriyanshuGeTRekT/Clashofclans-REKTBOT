@@ -264,7 +264,7 @@ def _run_crb(opts):
         win.worker.finished.connect(on_finished)
         if opts.autostart:
             diag("BOT", "autostart in 3 s")
-            QTimer.singleShot(3000, win.start_bot)
+            QTimer.singleShot(3000, win.start_all)
 
     crb.app.run(hook)
 

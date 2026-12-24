@@ -502,7 +502,7 @@
  "Record a session replay": "ضبط بازپخش نشست",
  "Save a timeline of every attack and recovery with a thumbnail, the result and what the bot was doing (logs/replay/<session>/index.html).": "خط زمانی هر حمله و بازیابی را با تصویر کوچک، نتیجه و کاری که ربات می‌کرد ذخیره می‌کند (logs/replay/<session>/index.html).",
  "Extra emulators, e.g. second=5565, third=5575": "شبیه‌سازهای اضافی، مثلاً second=5565, third=5575",
- "One extra bot per emulator instance: name=ADB port, separated by commas. Each gets its own settings and logs in runtime/instances/<name>.": "برای هر نمونه شبیه‌ساز یک ربات اضافی: name=پورت ADB، جداشده با ویرگول. هر کدام تنظیمات و گزارش‌های خودش را در runtime/instances/<name> دارد.",
+ "One extra bot per emulator instance: name=ADB port, separated by commas. Each gets its own settings and logs in runtime/instances/<name>. START and STOP work for these bots too, and closing the app closes them.": "برای هر نمونه شبیه‌ساز یک ربات اضافی: name=پورت ADB، جداشده با ویرگول. هر کدام تنظیمات و گزارش‌های خودش را در runtime/instances/<name> دارد. دکمه‌های «شروع» و «توقف» برای این ربات‌ها هم کار می‌کنند و با بستن برنامه آن‌ها هم بسته می‌شوند.",
  "Run the extra bots without a window": "اجرای ربات‌های اضافی بدون پنجره",
  "Each extra bot then shows as a web page instead (ports 8766, 8767, ...).": "در این حالت هر ربات اضافی به شکل صفحه وب نمایش داده می‌شود (پورت‌های 8766، 8767، ...).",
  "Web dashboard": "داشبورد وب",
