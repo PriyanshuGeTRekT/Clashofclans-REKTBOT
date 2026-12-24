@@ -28,6 +28,7 @@ import forge
 import supertroop
 import helperhut
 import smart
+from smart import builder_timers
 
 from attack import scripted as attack_scripted
 from attack import lootmax as attack_lootmax
@@ -355,8 +356,9 @@ def run_farming(adb, vision, stats, active_config, pause_if_needed,
                 rewards.run(vision, cfg)
             if donate.due(cfg):                   # new: donate to clan requests
                 donate.run(vision, cfg, stats)
+            started = 0
             if any(upgrades.due(cfg, k) for k in ('builders', 'lab', 'pets', 'equipment')):
-                upgrades.run(vision, cfg)         # new: builder / lab / pet / equipment upgrades
+                started = upgrades.run(vision, cfg)   # new: builder / lab / pet / equipment upgrades
                 zoom_out()
                 time.sleep(0.5)
             if cfg.get('UPGRADE_WALLS', False):
@@ -364,6 +366,8 @@ def run_farming(adb, vision, stats, active_config, pause_if_needed,
                 # after Clan Games, war, the Clan Capital and a whole Builder Base visit, and each of those
                 # starts the round again. Now it is one of the chores of every look at the home village.
                 _spend_on_walls(adb, vision, stats, cfg, pause_if_needed)
+            if builder_timers.due(cfg, changed=bool(started)):
+                builder_timers.run(vision, cfg)   # NEW (24 Dec, issue 14 / PR 30): times for Telegram /builders
             if forge.due(cfg):                    # NEW (23 Dec, issue 22): the Clan Capital Forge
                 forge.run(vision, cfg)
                 if not full_action:

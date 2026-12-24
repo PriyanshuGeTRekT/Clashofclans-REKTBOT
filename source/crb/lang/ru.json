@@ -473,7 +473,7 @@
  "No hero upgrades during a war": "Без улучшения героев во время войны",
  "While the war button shows a countdown, upgrades of the King, Queen, Warden, Champion and Prince are left alone so the heroes can fight.": "Пока на кнопке войны идет обратный отсчет, улучшения Короля, Королевы, Великого хранителя, Королевской чемпионки и Принца миньонов не запускаются, чтобы герои могли сражаться.",
  "Telegram remote": "Управление через Telegram",
- "Control the bot from Telegram: /status, /screenshot, /start, /pause, /resume, /stop, /backoff 20, /summary. Sends status and screenshots to Telegram.": "Управляйте ботом из Telegram: /status, /screenshot, /start, /pause, /resume, /stop, /backoff 20, /summary. Отправляет состояние и скриншоты в Telegram.",
+ "Control the bot from Telegram: /status, /screenshot, /start, /pause, /resume, /stop, /backoff 20, /summary, /builders. Sends status and screenshots to Telegram.": "Управляйте ботом из Telegram: /status, /screenshot, /start, /pause, /resume, /stop, /backoff 20, /summary, /builders. Отправляет состояние и скриншоты в Telegram.",
  "Bot token from @BotFather": "Токен бота от @BotFather",
  "Create a bot with @BotFather in Telegram and paste its token here.": "Создайте бота через @BotFather в Telegram и вставьте сюда его токен.",
  "Your chat id": "ID вашего чата",

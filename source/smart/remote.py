@@ -14,89 +14,29 @@
 # Discord: paste a channel webhook address (Channel settings > Integrations > Webhooks) to get the
 # attack messages there. A webhook can only receive messages, so the commands stay in Telegram.
 import json
-import os
 import threading
 import time
+import zlib
 
 import requests
 
-from smart import service
+from smart import builder_timers, service
 
 API = 'https://api.telegram.org/bot{token}/{method}'
 HELP = ('/status - what the bot is doing\n/screenshot - the emulator screen\n/start /pause /resume /stop\n'
         '/backoff 20 - leave the village alone for 20 minutes\n/summary - results so far\n'
         '/builders - when each builder becomes free')
 
-
-def _builders_data():
-    try:
-        from utils.runtime_paths import resolve_writable_path
-        path = str(resolve_writable_path('builders_info.json'))
-    except Exception:
-        path = os.path.join(os.environ.get('APP_LAUNCH_DIR') or os.getcwd(),
-                            'builders_info.json')
-    try:
-        with open(path, encoding='utf-8') as f:
-            return json.load(f) or {}
-    except Exception:
-        return {}
-
-
-def _builder_profiles():
-    """Profile names for the /builders buttons: active profiles first,
-    then any profile that already has a snapshot. No account switching."""
-    names = []
-    try:
-        import main
-        names.extend(main.active_profiles or [])
-    except Exception:
-        pass
-    for name in _builders_data():
-        if name not in names:
-            names.append(name)
-    return names
-
-
-def builders_text(profile):
-    info = _builders_data().get(profile)
-    if not info:
-        return (f'Builders - {profile}: no data yet. The bot updates this '
-                f'when it opens the Builders tab; an account it is not '
-                f'currently farming only shows its last snapshot.')
-    now = time.time()
-    lines = [f'Builders - {profile}']
-    free = info.get('free')
-    if free:
-        lines.append(f'Free builders: {free}')
-    elif free is None:
-        lines.append('Free builders: unknown (counter could not be read)')
-    items = sorted(info.get('items') or [],
-                   key=lambda i: i.get('finish_at') or float('inf'))
-    if not items and free == 0:
-        lines.append('All builders are busy, but the times could not be read.')
-    for i, item in enumerate(items):
-        title = item.get('title') or '?'
-        finish = item.get('finish_at')
-        if finish:
-            left = max(0, int(finish - now))
-            d, rem = divmod(left, 86400)
-            h, rem = divmod(rem, 3600)
-            m = rem // 60
-            left_s = (f'{d}d ' if d else '') + (f'{h}h ' if h or d else '') + f'{m}m'
-            when = time.strftime('%d.%m %H:%M', time.localtime(finish))
-            mark = ' <- next' if i == 0 and not free else ''
-            lines.append(f'- {title}: {when} (in {left_s}){mark}')
-        else:
-            lines.append(f'- {title}: time not read')
-    upd = info.get('updated_at')
-    if upd:
-        lines.append(f'Updated {time.strftime("%d.%m %H:%M", time.localtime(upd))}')
-    return '\n'.join(lines)
 _thread = {'obj': None}
 
 
 def _log(msg):
     print(f'[REMOTE] {msg}')
+
+
+def _code(name):
+    """A short stand-in for an account name in a button (names can be longer than Telegram allows there)."""
+    return f'{zlib.crc32(name.encode("utf-8")):08x}'
 
 
 class TelegramRemote(threading.Thread):
@@ -124,12 +64,13 @@ class TelegramRemote(threading.Thread):
         except Exception as e:
             _log(f'could not send a message: {e}')
 
-    def send_keyboard(self, text, buttons):
+    def send_buttons(self, text, buttons):
+        """buttons: [(label, data), ...], one below the other. Telegram takes at most 64 bytes of data."""
         try:
-            self.call('sendMessage', chat_id=self.chat_id, text=text,
-                      reply_markup=json.dumps({'inline_keyboard': [buttons]}))
+            self.call('sendMessage', chat_id=self.chat_id, text=text, reply_markup=json.dumps(
+                {'inline_keyboard': [[{'text': label, 'callback_data': data}] for label, data in buttons]}))
         except Exception as e:
-            _log(f'could not send a keyboard: {e}')
+            _log(f'could not send the buttons: {e}')
 
     def handle_callback(self, cb):
         chat_id = ((cb.get('message') or {}).get('chat') or {}).get('id')
@@ -139,9 +80,11 @@ class TelegramRemote(threading.Thread):
             self.call('answerCallbackQuery', callback_query_id=cb.get('id'))
         except Exception:
             pass
-        data = cb.get('data') or ''
-        if data.startswith('builders:'):
-            self.send(builders_text(data.split(':', 1)[1]))
+        kind, _, code = (cb.get('data') or '').partition(':')
+        if kind == 'builders':
+            name = next((n for n in builder_timers.accounts() if _code(n) == code), None)
+            self.send('That account is no longer there. Send /builders again.' if name is None
+                      else builder_timers.text(name))
 
     def send_photo(self, png, caption=''):
         try:
@@ -165,17 +108,11 @@ class TelegramRemote(threading.Thread):
             time.sleep(1.5)
             self.send(service.status_text() if ok else 'That did not work.')
         elif cmd == '/builders':
-            profiles = _builder_profiles()
-            if not profiles:
-                self.send('Builders: no data yet. The bot updates this when '
-                          'it opens the Builders tab.')
-            elif len(profiles) == 1:
-                self.send(builders_text(profiles[0]))
+            names = builder_timers.accounts()
+            if len(names) == 1:
+                self.send(builder_timers.text(names[0]))
             else:
-                self.send_keyboard('Builders: which account?',
-                                   [{'text': name,
-                                     'callback_data': f'builders:{name}'}
-                                    for name in profiles])
+                self.send_buttons('Builders: which account?', [(n or 'This village', f'builders:{_code(n)}') for n in names])
         elif cmd == '/status':
             self.send(service.status_text())
         elif cmd == '/screenshot':
@@ -238,6 +175,12 @@ def restart(cfg):
         _thread['obj'] = TelegramRemote(token, cfg.get('SMART_TELEGRAM_CHAT_ID', ''))
         _thread['obj'].start()
     return _thread['obj']
+
+
+def connected():
+    """True while the remote runs and knows its chat."""
+    t = _thread['obj']
+    return t is not None and bool(t.chat_id)
 
 
 def notify(text):

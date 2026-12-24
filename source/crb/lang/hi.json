@@ -473,7 +473,7 @@
  "No hero upgrades during a war": "वॉर के दौरान हीरो अपग्रेड नहीं",
  "While the war button shows a countdown, upgrades of the King, Queen, Warden, Champion and Prince are left alone so the heroes can fight.": "जब तक वॉर बटन पर काउंटडाउन दिखे, किंग, क्वीन, वार्डन, चैंपियन और प्रिंस के अपग्रेड नहीं होते, ताकि हीरो लड़ सकें।",
  "Telegram remote": "Telegram रिमोट",
- "Control the bot from Telegram: /status, /screenshot, /start, /pause, /resume, /stop, /backoff 20, /summary. Sends status and screenshots to Telegram.": "Telegram से बॉट चलाएँ: /status, /screenshot, /start, /pause, /resume, /stop, /backoff 20, /summary। स्थिति और स्क्रीनशॉट Telegram पर भेजता है।",
+ "Control the bot from Telegram: /status, /screenshot, /start, /pause, /resume, /stop, /backoff 20, /summary, /builders. Sends status and screenshots to Telegram.": "Telegram से बॉट चलाएँ: /status, /screenshot, /start, /pause, /resume, /stop, /backoff 20, /summary, /builders। स्थिति और स्क्रीनशॉट Telegram पर भेजता है।",
  "Bot token from @BotFather": "@BotFather से मिला Bot token",
  "Create a bot with @BotFather in Telegram and paste its token here.": "Telegram में @BotFather से एक बॉट बनाएँ और उसका token यहाँ पेस्ट करें।",
  "Your chat id": "आपकी चैट ID",

@@ -473,7 +473,7 @@
  "No hero upgrades during a war": "Không nâng cấp anh hùng khi có chiến tranh",
  "While the war button shows a countdown, upgrades of the King, Queen, Warden, Champion and Prince are left alone so the heroes can fight.": "Khi nút chiến tranh hiện đếm ngược, các nâng cấp của Vua, Nữ Hoàng, Cận Vệ, Nhà Vô Địch và Hoàng Tử được bỏ qua để anh hùng có thể chiến đấu.",
  "Telegram remote": "Điều khiển qua Telegram",
- "Control the bot from Telegram: /status, /screenshot, /start, /pause, /resume, /stop, /backoff 20, /summary. Sends status and screenshots to Telegram.": "Điều khiển bot từ Telegram: /status, /screenshot, /start, /pause, /resume, /stop, /backoff 20, /summary. Gửi trạng thái và ảnh chụp màn hình đến Telegram.",
+ "Control the bot from Telegram: /status, /screenshot, /start, /pause, /resume, /stop, /backoff 20, /summary, /builders. Sends status and screenshots to Telegram.": "Điều khiển bot từ Telegram: /status, /screenshot, /start, /pause, /resume, /stop, /backoff 20, /summary, /builders. Gửi trạng thái và ảnh chụp màn hình đến Telegram.",
  "Bot token from @BotFather": "Bot token từ @BotFather",
  "Create a bot with @BotFather in Telegram and paste its token here.": "Tạo bot bằng @BotFather trong Telegram và dán token của nó vào đây.",
  "Your chat id": "Chat id của bạn",

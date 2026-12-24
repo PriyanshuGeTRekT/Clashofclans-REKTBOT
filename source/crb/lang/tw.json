@@ -473,7 +473,7 @@
  "No hero upgrades during a war": "部落戰期間不升級英雄",
  "While the war button shows a countdown, upgrades of the King, Queen, Warden, Champion and Prince are left alone so the heroes can fight.": "當部落戰按鈕顯示倒數時，不升級蠻王、女皇、大守護者、飛盾戰神和亡靈王子，讓英雄能上場。",
  "Telegram remote": "Telegram 遙控",
- "Control the bot from Telegram: /status, /screenshot, /start, /pause, /resume, /stop, /backoff 20, /summary. Sends status and screenshots to Telegram.": "用 Telegram 控制機器人：/status、/screenshot、/start、/pause、/resume、/stop、/backoff 20、/summary。會傳送狀態和截圖到 Telegram。",
+ "Control the bot from Telegram: /status, /screenshot, /start, /pause, /resume, /stop, /backoff 20, /summary, /builders. Sends status and screenshots to Telegram.": "用 Telegram 控制機器人：/status、/screenshot、/start、/pause、/resume、/stop、/backoff 20、/summary、/builders。會傳送狀態和截圖到 Telegram。",
  "Bot token from @BotFather": "@BotFather 給的 Bot token",
  "Create a bot with @BotFather in Telegram and paste its token here.": "在 Telegram 用 @BotFather 建立機器人，並把它的 token 貼在這裡。",
  "Your chat id": "你的聊天 ID",

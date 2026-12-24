@@ -473,7 +473,7 @@
  "No hero upgrades during a war": "لا ترقيات للأبطال أثناء الحرب",
  "While the war button shows a countdown, upgrades of the King, Queen, Warden, Champion and Prince are left alone so the heroes can fight.": "طالما يعرض زر الحرب عدًّا تنازليًا، تُترك ترقيات الملك والملكة والحارس الكبير والبطلة الملكية والأمير ليتمكن الأبطال من القتال.",
  "Telegram remote": "التحكم عن بُعد عبر Telegram",
- "Control the bot from Telegram: /status, /screenshot, /start, /pause, /resume, /stop, /backoff 20, /summary. Sends status and screenshots to Telegram.": "تحكّم في البوت من Telegram: /status, /screenshot, /start, /pause, /resume, /stop, /backoff 20, /summary. يرسل الحالة ولقطات الشاشة إلى Telegram.",
+ "Control the bot from Telegram: /status, /screenshot, /start, /pause, /resume, /stop, /backoff 20, /summary, /builders. Sends status and screenshots to Telegram.": "تحكّم في البوت من Telegram: /status, /screenshot, /start, /pause, /resume, /stop, /backoff 20, /summary, /builders. يرسل الحالة ولقطات الشاشة إلى Telegram.",
  "Bot token from @BotFather": "رمز البوت من @BotFather",
  "Create a bot with @BotFather in Telegram and paste its token here.": "أنشئ بوتًا مع @BotFather في Telegram والصق رمزه هنا.",
  "Your chat id": "معرّف دردشتك",

@@ -6,6 +6,11 @@ Under *Fixed*, an entry usually names the problem that was fixed. The newest ver
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [Unreleased]
+
+### Added
+- **/builders** in the Telegram remote: which upgrades are running, how long each one still takes and about when it is done, for every account. While the remote is on, the bot looks at the Builders list every 30 minutes and right after it starts an upgrade. Thanks to the contributor of [pull request 30](https://github.com/PriyanshuGeTRekT/Clashofclans-REKTBOT/pull/30).
+
 ## [2.1.28] - 2026-12-24
 
 ### Added

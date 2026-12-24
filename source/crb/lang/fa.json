@@ -473,7 +473,7 @@
  "No hero upgrades during a war": "بدون ارتقای قهرمان در زمان جنگ",
  "While the war button shows a countdown, upgrades of the King, Queen, Warden, Champion and Prince are left alone so the heroes can fight.": "وقتی دکمه جنگ شمارش معکوس نشان می‌دهد، پادشاه، ملکه، نگهبان، قهرمان سلطنتی و شاهزاده ارتقا داده نمی‌شوند تا قهرمان‌ها بتوانند بجنگند.",
  "Telegram remote": "کنترل از راه دور با تلگرام",
- "Control the bot from Telegram: /status, /screenshot, /start, /pause, /resume, /stop, /backoff 20, /summary. Sends status and screenshots to Telegram.": "ربات را از Telegram کنترل کنید: /status, /screenshot, /start, /pause, /resume, /stop, /backoff 20, /summary. وضعیت و تصویر صفحه را به Telegram می‌فرستد.",
+ "Control the bot from Telegram: /status, /screenshot, /start, /pause, /resume, /stop, /backoff 20, /summary, /builders. Sends status and screenshots to Telegram.": "ربات را از Telegram کنترل کنید: /status, /screenshot, /start, /pause, /resume, /stop, /backoff 20, /summary, /builders. وضعیت و تصویر صفحه را به Telegram می‌فرستد.",
  "Bot token from @BotFather": "توکن ربات از @BotFather",
  "Create a bot with @BotFather in Telegram and paste its token here.": "در Telegram با @BotFather یک ربات بسازید و توکنش را اینجا بچسبانید.",
  "Your chat id": "شناسه چت شما",

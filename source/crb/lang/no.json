@@ -473,7 +473,7 @@
  "No hero upgrades during a war": "Ingen helteoppgraderinger under krig",
  "While the war button shows a countdown, upgrades of the King, Queen, Warden, Champion and Prince are left alone so the heroes can fight.": "Mens krigsknappen viser en nedtelling, oppgraderes ikke Kongen, Dronningen, Vokteren, Mesteren og Prinsen, så heltene kan kjempe.",
  "Telegram remote": "Fjernstyring via Telegram",
- "Control the bot from Telegram: /status, /screenshot, /start, /pause, /resume, /stop, /backoff 20, /summary. Sends status and screenshots to Telegram.": "Styr boten fra Telegram: /status, /screenshot, /start, /pause, /resume, /stop, /backoff 20, /summary. Sender status og skjermbilder til Telegram.",
+ "Control the bot from Telegram: /status, /screenshot, /start, /pause, /resume, /stop, /backoff 20, /summary, /builders. Sends status and screenshots to Telegram.": "Styr boten fra Telegram: /status, /screenshot, /start, /pause, /resume, /stop, /backoff 20, /summary, /builders. Sender status og skjermbilder til Telegram.",
  "Bot token from @BotFather": "Bot-token fra @BotFather",
  "Create a bot with @BotFather in Telegram and paste its token here.": "Opprett en bot med @BotFather i Telegram og lim inn tokenet her.",
  "Your chat id": "Din chat-id",

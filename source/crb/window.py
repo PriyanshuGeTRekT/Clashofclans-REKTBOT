@@ -1177,7 +1177,7 @@ class MainWindow(QMainWindow):
             p = os.path.join(base, entry)
             if os.path.isdir(p):
                 shutil.rmtree(p, ignore_errors=True)
-        for f in ('active_profiles.json', 'order.txt'):
+        for f in ('active_profiles.json', 'order.txt', 'builder_times.json'):
             try:
                 os.remove(os.path.join(base, f))
             except OSError:

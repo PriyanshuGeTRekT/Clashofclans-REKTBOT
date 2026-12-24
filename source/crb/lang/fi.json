@@ -473,7 +473,7 @@
  "No hero upgrades during a war": "Ei sankaripäivityksiä sodan aikana",
  "While the war button shows a countdown, upgrades of the King, Queen, Warden, Champion and Prince are left alone so the heroes can fight.": "Kun sotapainikkeessa näkyy ajastin, Kuninkaan, Kuningattaren, Valvojan, Mestarin ja Prinssin päivityksiin ei kosketa, jotta sankarit voivat taistella.",
  "Telegram remote": "Telegram-kaukosäädin",
- "Control the bot from Telegram: /status, /screenshot, /start, /pause, /resume, /stop, /backoff 20, /summary. Sends status and screenshots to Telegram.": "Ohjaa bottia Telegramista: /status, /screenshot, /start, /pause, /resume, /stop, /backoff 20, /summary. Lähettää tilan ja kuvakaappaukset Telegramiin.",
+ "Control the bot from Telegram: /status, /screenshot, /start, /pause, /resume, /stop, /backoff 20, /summary, /builders. Sends status and screenshots to Telegram.": "Ohjaa bottia Telegramista: /status, /screenshot, /start, /pause, /resume, /stop, /backoff 20, /summary, /builders. Lähettää tilan ja kuvakaappaukset Telegramiin.",
  "Bot token from @BotFather": "Botin tunnus (token) @BotFatherilta",
  "Create a bot with @BotFather in Telegram and paste its token here.": "Luo botti @BotFatherilla Telegramissa ja liitä sen token tähän.",
  "Your chat id": "Chat-tunnuksesi (id)",

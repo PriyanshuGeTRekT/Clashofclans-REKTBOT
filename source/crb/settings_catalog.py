@@ -441,7 +441,7 @@ SETTINGS = [
     _s('SMART_WAR_AWARE_HEROES', 'No hero upgrades during a war', 'bool', False, P, 'Smart: Upgrade planner',
        'While the war button shows a countdown, upgrades of the King, Queen, Warden, Champion and Prince are left alone so the heroes can fight.'),
     _s('SMART_TELEGRAM_ENABLED', 'Telegram remote', 'bool', False, P, 'Smart: Phone remote',
-       'Control the bot from Telegram: /status, /screenshot, /start, /pause, /resume, /stop, /backoff 20, /summary. Sends status and screenshots to Telegram.'),
+       'Control the bot from Telegram: /status, /screenshot, /start, /pause, /resume, /stop, /backoff 20, /summary, /builders. Sends status and screenshots to Telegram.'),
     _s('SMART_TELEGRAM_TOKEN', 'Bot token from @BotFather', 'text', '', P, 'Smart: Phone remote',
        'Create a bot with @BotFather in Telegram and paste its token here.', depends_on='SMART_TELEGRAM_ENABLED'),
     _s('SMART_TELEGRAM_CHAT_ID', 'Your chat id', 'text', '', P, 'Smart: Phone remote',

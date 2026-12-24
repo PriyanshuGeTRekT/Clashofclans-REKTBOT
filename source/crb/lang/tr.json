@@ -473,7 +473,7 @@
  "No hero upgrades during a war": "Savaşta kahramanları yükseltme",
  "While the war button shows a countdown, upgrades of the King, Queen, Warden, Champion and Prince are left alone so the heroes can fight.": "Savaş düğmesinde geri sayım varken, kahramanlar savaşabilsin diye Kral, Kraliçe, Muhafız, Şampiyon ve Prens yükseltilmez.",
  "Telegram remote": "Telegram uzaktan kumanda",
- "Control the bot from Telegram: /status, /screenshot, /start, /pause, /resume, /stop, /backoff 20, /summary. Sends status and screenshots to Telegram.": "Botu Telegram'dan yönetin: /status, /screenshot, /start, /pause, /resume, /stop, /backoff 20, /summary. Durumu ve ekran görüntülerini Telegram'a gönderir.",
+ "Control the bot from Telegram: /status, /screenshot, /start, /pause, /resume, /stop, /backoff 20, /summary, /builders. Sends status and screenshots to Telegram.": "Botu Telegram'dan yönetin: /status, /screenshot, /start, /pause, /resume, /stop, /backoff 20, /summary, /builders. Durumu ve ekran görüntülerini Telegram'a gönderir.",
  "Bot token from @BotFather": "@BotFather'dan alınan bot token'ı",
  "Create a bot with @BotFather in Telegram and paste its token here.": "Telegram'da @BotFather ile bir bot oluşturun ve token'ını buraya yapıştırın.",
  "Your chat id": "Sohbet kimliğiniz (chat id)",

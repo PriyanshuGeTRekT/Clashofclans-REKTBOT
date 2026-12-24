@@ -473,7 +473,7 @@
  "No hero upgrades during a war": "対戦中はヒーローをアップグレードしない",
  "While the war button shows a countdown, upgrades of the King, Queen, Warden, Champion and Prince are left alone so the heroes can fight.": "対戦ボタンにカウントダウンが表示されている間は、バーバリアンキング、アーチャークイーン、グランドウォーデン、ロイヤルチャンピオン、ガーゴイルプリンスのアップグレードを行わず、ヒーローが戦えるようにします。",
  "Telegram remote": "Telegram リモート",
- "Control the bot from Telegram: /status, /screenshot, /start, /pause, /resume, /stop, /backoff 20, /summary. Sends status and screenshots to Telegram.": "Telegram からボットを操作します: /status, /screenshot, /start, /pause, /resume, /stop, /backoff 20, /summary。状態とスクリーンショットを Telegram に送信します。",
+ "Control the bot from Telegram: /status, /screenshot, /start, /pause, /resume, /stop, /backoff 20, /summary, /builders. Sends status and screenshots to Telegram.": "Telegram からボットを操作します: /status, /screenshot, /start, /pause, /resume, /stop, /backoff 20, /summary, /builders。状態とスクリーンショットを Telegram に送信します。",
  "Bot token from @BotFather": "@BotFather のボットトークン",
  "Create a bot with @BotFather in Telegram and paste its token here.": "Telegram の @BotFather でボットを作成し、そのトークンをここに貼り付けてください。",
  "Your chat id": "あなたのチャット ID",

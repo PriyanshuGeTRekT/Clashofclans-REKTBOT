@@ -473,7 +473,7 @@
  "No hero upgrades during a war": "Geen heldenupgrades tijdens een oorlog",
  "While the war button shows a countdown, upgrades of the King, Queen, Warden, Champion and Prince are left alone so the heroes can fight.": "Zolang de oorlogsknop een aftelling toont, worden upgrades van de Koning, Koningin, Wachter, Kampioen en Prins overgeslagen, zodat de helden kunnen vechten.",
  "Telegram remote": "Telegram-afstandsbediening",
- "Control the bot from Telegram: /status, /screenshot, /start, /pause, /resume, /stop, /backoff 20, /summary. Sends status and screenshots to Telegram.": "Bedien de bot via Telegram: /status, /screenshot, /start, /pause, /resume, /stop, /backoff 20, /summary. Stuurt status en screenshots naar Telegram.",
+ "Control the bot from Telegram: /status, /screenshot, /start, /pause, /resume, /stop, /backoff 20, /summary, /builders. Sends status and screenshots to Telegram.": "Bedien de bot via Telegram: /status, /screenshot, /start, /pause, /resume, /stop, /backoff 20, /summary, /builders. Stuurt status en screenshots naar Telegram.",
  "Bot token from @BotFather": "Bottoken van @BotFather",
  "Create a bot with @BotFather in Telegram and paste its token here.": "Maak in Telegram een bot met @BotFather en plak de token hier.",
  "Your chat id": "Jouw chat-id",

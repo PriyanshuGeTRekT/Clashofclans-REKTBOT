@@ -473,7 +473,7 @@
  "No hero upgrades during a war": "클랜전 중 영웅 업그레이드 안 함",
  "While the war button shows a countdown, upgrades of the King, Queen, Warden, Champion and Prince are left alone so the heroes can fight.": "클랜전 버튼에 카운트다운이 표시되는 동안 영웅이 싸울 수 있도록 바바리안 킹, 아처 퀸, 그랜드 워든, 로열 챔피언, 미니언 프린스는 업그레이드하지 않습니다.",
  "Telegram remote": "Telegram 원격 제어",
- "Control the bot from Telegram: /status, /screenshot, /start, /pause, /resume, /stop, /backoff 20, /summary. Sends status and screenshots to Telegram.": "Telegram에서 봇을 제어합니다: /status, /screenshot, /start, /pause, /resume, /stop, /backoff 20, /summary. 상태와 스크린샷을 Telegram으로 보냅니다.",
+ "Control the bot from Telegram: /status, /screenshot, /start, /pause, /resume, /stop, /backoff 20, /summary, /builders. Sends status and screenshots to Telegram.": "Telegram에서 봇을 제어합니다: /status, /screenshot, /start, /pause, /resume, /stop, /backoff 20, /summary, /builders. 상태와 스크린샷을 Telegram으로 보냅니다.",
  "Bot token from @BotFather": "@BotFather의 봇 토큰",
  "Create a bot with @BotFather in Telegram and paste its token here.": "Telegram에서 @BotFather로 봇을 만들고 토큰을 여기에 붙여 넣으세요.",
  "Your chat id": "내 채팅 ID",

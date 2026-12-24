@@ -35,6 +35,7 @@ active_config = {}
 active_profiles = []
 last_profile_switch = None
 current_profile_index = 0
+switch_failed = False             # the account list did not open: the old village is still the open one
 loot_full_confirmed_profiles = set()
 pending_under_attack_check = True
 runtime_recovery_state = {'active_profile': '__global__', 'mode': 'startup', 'updated_at': 0.0}
@@ -223,7 +224,7 @@ def run_pre_home_village_checks(vision, settle_frame=None, maintenance_wait_seco
 
 def check_and_switch_profile_if_needed(profile_manager, adb, vision, global_config, recovery,
                                        clan_games=None, force=False):
-    global current_profile_index, last_profile_switch, pending_under_attack_check, active_config
+    global current_profile_index, last_profile_switch, pending_under_attack_check, active_config, switch_failed
     if not (active_config.get('MULTI_VILLAGE_ENABLED', False) and active_profiles and last_profile_switch):
         return False
     if (active_config.get('SWITCH_ON_LOOT_FULL', False) or
@@ -240,11 +241,13 @@ def check_and_switch_profile_if_needed(profile_manager, adb, vision, global_conf
         next_profile = active_profiles[current_profile_index]
         _set_runtime_recovery_state(profile=next_profile)
         print(f'[PROFILE]Switching to {next_profile}')
+        switch_failed = True
         if not profile_manager.switch_to_profile(next_profile):
             recovery.run(adb, vision, pause_if_needed)
             last_profile_switch = time.time()
             pending_under_attack_check = True
             return True
+        switch_failed = False
         profile_config = ConfigManager().load(next_profile)
         ConfigManager().log_own_settings(next_profile)
         merged = global_config.copy()
@@ -270,9 +273,10 @@ def check_and_switch_profile_if_needed(profile_manager, adb, vision, global_conf
 
 def main(stats):
     global pending_under_attack_check, active_config, active_profiles, loot_full_confirmed_profiles
-    global current_profile_index, last_profile_switch
+    global current_profile_index, last_profile_switch, switch_failed
 
     pending_under_attack_check = True
+    switch_failed = False
     BotControl.running = True
     BotControl.paused = False
     BotControl.hold_until = 0.0
@@ -668,6 +672,7 @@ def main(stats):
                             except Exception:
                                 pass
                             time.sleep(2)
+                    switch_failed = not switched
                     if not switched:
                         print(f'[PROFILES] Could not open the account list to switch to {start_profile} '
                               '(3 tries). Carrying on with the village that is loaded now. If this keeps '

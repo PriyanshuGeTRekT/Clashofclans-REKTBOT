@@ -473,7 +473,7 @@
  "No hero upgrades during a war": "Tiada naik taraf wira semasa perang",
  "While the war button shows a countdown, upgrades of the King, Queen, Warden, Champion and Prince are left alone so the heroes can fight.": "Semasa butang perang menunjukkan kira detik, naik taraf King, Queen, Warden, Champion dan Prince dibiarkan supaya wira boleh berlawan.",
  "Telegram remote": "Kawalan jauh Telegram",
- "Control the bot from Telegram: /status, /screenshot, /start, /pause, /resume, /stop, /backoff 20, /summary. Sends status and screenshots to Telegram.": "Kawal bot dari Telegram: /status, /screenshot, /start, /pause, /resume, /stop, /backoff 20, /summary. Menghantar status dan tangkapan skrin ke Telegram.",
+ "Control the bot from Telegram: /status, /screenshot, /start, /pause, /resume, /stop, /backoff 20, /summary, /builders. Sends status and screenshots to Telegram.": "Kawal bot dari Telegram: /status, /screenshot, /start, /pause, /resume, /stop, /backoff 20, /summary, /builders. Menghantar status dan tangkapan skrin ke Telegram.",
  "Bot token from @BotFather": "Token bot daripada @BotFather",
  "Create a bot with @BotFather in Telegram and paste its token here.": "Cipta bot dengan @BotFather dalam Telegram dan tampal tokennya di sini.",
  "Your chat id": "ID sembang anda",

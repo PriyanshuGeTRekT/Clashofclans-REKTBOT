@@ -1697,7 +1697,7 @@ QToolTip {
                 full = os.path.join(profiles_dir, entry)
                 if os.path.isdir(full):
                     shutil.rmtree(full, ignore_errors=True)
-            for fname in ('active_profiles.json', 'order.txt'):
+            for fname in ('active_profiles.json', 'order.txt', 'builder_times.json'):
                 fpath = os.path.join(profiles_dir, fname)
                 if os.path.exists(fpath):
                     try:

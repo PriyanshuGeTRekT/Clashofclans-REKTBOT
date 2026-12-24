@@ -473,7 +473,7 @@
  "No hero upgrades during a war": "ไม่อัปเกรดฮีโร่ระหว่างสงคราม",
  "While the war button shows a countdown, upgrades of the King, Queen, Warden, Champion and Prince are left alone so the heroes can fight.": "ขณะปุ่มสงครามแสดงนับถอยหลัง จะไม่อัปเกรด King, Queen, Warden, Champion และ Prince เพื่อให้ฮีโร่ออกรบได้",
  "Telegram remote": "รีโมตผ่าน Telegram",
- "Control the bot from Telegram: /status, /screenshot, /start, /pause, /resume, /stop, /backoff 20, /summary. Sends status and screenshots to Telegram.": "ควบคุมบอตจาก Telegram: /status, /screenshot, /start, /pause, /resume, /stop, /backoff 20, /summary ส่งสถานะและภาพหน้าจอไปที่ Telegram",
+ "Control the bot from Telegram: /status, /screenshot, /start, /pause, /resume, /stop, /backoff 20, /summary, /builders. Sends status and screenshots to Telegram.": "ควบคุมบอตจาก Telegram: /status, /screenshot, /start, /pause, /resume, /stop, /backoff 20, /summary, /builders ส่งสถานะและภาพหน้าจอไปที่ Telegram",
  "Bot token from @BotFather": "โทเค็นบอตจาก @BotFather",
  "Create a bot with @BotFather in Telegram and paste its token here.": "สร้างบอตกับ @BotFather ใน Telegram แล้ววางโทเค็นที่นี่",
  "Your chat id": "chat id ของคุณ",

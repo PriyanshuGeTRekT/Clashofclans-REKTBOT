@@ -473,7 +473,7 @@
  "No hero upgrades during a war": "Sem melhorias de heróis na guerra",
  "While the war button shows a countdown, upgrades of the King, Queen, Warden, Champion and Prince are left alone so the heroes can fight.": "Enquanto o botão de guerra mostra uma contagem regressiva, as melhorias do Rei, Rainha, Guardião, Campeã e Príncipe são deixadas de lado para que os heróis possam lutar.",
  "Telegram remote": "Controle pelo Telegram",
- "Control the bot from Telegram: /status, /screenshot, /start, /pause, /resume, /stop, /backoff 20, /summary. Sends status and screenshots to Telegram.": "Controle o bot pelo Telegram: /status, /screenshot, /start, /pause, /resume, /stop, /backoff 20, /summary. Envia status e capturas de tela para o Telegram.",
+ "Control the bot from Telegram: /status, /screenshot, /start, /pause, /resume, /stop, /backoff 20, /summary, /builders. Sends status and screenshots to Telegram.": "Controle o bot pelo Telegram: /status, /screenshot, /start, /pause, /resume, /stop, /backoff 20, /summary, /builders. Envia status e capturas de tela para o Telegram.",
  "Bot token from @BotFather": "Token do bot do @BotFather",
  "Create a bot with @BotFather in Telegram and paste its token here.": "Crie um bot com o @BotFather no Telegram e cole o token dele aqui.",
  "Your chat id": "Seu ID de chat",
