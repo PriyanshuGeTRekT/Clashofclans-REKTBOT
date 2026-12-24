@@ -6,7 +6,7 @@ Under *Fixed*, an entry usually names the problem that was fixed. The newest ver
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
-## [Unreleased]
+## [2.1.29] - 2026-12-24
 
 ### Added
 - **/builders** in the Telegram remote: which upgrades are running, how long each one still takes and about when it is done, for every account. While the remote is on, the bot looks at the Builders list every 30 minutes and right after it starts an upgrade. Thanks to the contributor of [pull request 30](https://github.com/PriyanshuGeTRekT/Clashofclans-REKTBOT/pull/30).
@@ -321,6 +321,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Installers for Windows, macOS and Linux.
 - More reliable: reconnects when the emulator drops, restarts a frozen emulator, Stop is instant and safe.
 
+[2.1.29]: https://github.com/PriyanshuGeTRekT/Clashofclans-REKTBOT/releases/tag/v2.1.29
 [2.1.28]: https://github.com/PriyanshuGeTRekT/Clashofclans-REKTBOT/releases/tag/v2.1.28
 [2.1.27]: https://github.com/PriyanshuGeTRekT/Clashofclans-REKTBOT/releases/tag/v2.1.27
 [2.1.26]: https://github.com/PriyanshuGeTRekT/Clashofclans-REKTBOT/releases/tag/v2.1.26
