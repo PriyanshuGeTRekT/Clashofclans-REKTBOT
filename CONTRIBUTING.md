@@ -35,7 +35,8 @@ You also need an Android emulator set up as described in [Emulator setup](README
 
 There is no full automated test suite for the bot itself, and pushes and pull requests don't run any checks. `python tools/test_picks.py`
 checks the upgrade lists, the wall level reader and the attack waves without a game. `python tools/test_farm.py` checks how the
-extra bots of a farm start, stop and close. The one workflow,
+extra bots of a farm start, stop and close, and `python tools/test_emulators.py` (Windows) that a bot closes only its own emulator
+window, with small stand-in programs instead of real emulators. The one workflow,
 *Build installers and the update package*, runs when a release is published. So please test by hand on an emulator, and say in the pull
 request which emulator, screen size, Clash of Clans version and Town Hall level you used, and what you did not test.
 

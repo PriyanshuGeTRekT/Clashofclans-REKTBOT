@@ -11,8 +11,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ### Changed
 - **START** starts the extra emulators listed under Smart → Farm too, and **STOP** stops them. Until now only the **Start the farm** button did, which was easy to miss. Their windows stay open after STOP, and closing the app closes them.
 - Extra bots stop properly instead of being cut off, also with **Stop the farm** and when the app closes.
+- With LDPlayer, an extra bot opens its own window when it is closed, restarts it when it hangs, and sets its size and ADB once. Only MEmu could do that before.
 
 ### Fixed
+- Restarting a hung LDPlayer, and its first setup, closed every LDPlayer window and opened only the first one again, so the other bots lost theirs. Only the bot's own window is closed now.
+- BlueStacks, Nox and MuMu Player: when other bots play in more windows of the same emulator, the bot restarts a window only when it knows that it is its own. Otherwise it closes none and says so in the log. After the first setup of BlueStacks, every window that was open is opened again.
+- The first setup of LDPlayer closes nothing when the size and ADB are right already.
+- The command line tools of MEmu and LDPlayer, which start one emulator window, run without a console window of their own.
 - Two bots can no longer end up on the same emulator: an entry with the main bot's port is left out, and extra bots that are still open after a crash of the app are recognised.
 - Extra emulators with the same name (`LDPlayer=5557, LDPlayer=5559`) each get their own bot. Only the first one started before.
 

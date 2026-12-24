@@ -104,10 +104,16 @@ def prepare(name, port, base_cfg=None):
         cfg['MULTI_VILLAGE_ENABLED'] = False
     # MEmu instance n listens on 21503 + 10 * n: such a copy runs as 'memu', so it starts and
     # restarts its own instance through memuc (startup._memu_instance), not the other ones.
-    selection = 'other'
-    if str((base_cfg or {}).get('EMULATOR_SELECTION', '')).lower() == 'memu' and int(port) >= 21503 \
-            and (int(port) - 21503) % 10 == 0:
+    selection, main = 'other', str((base_cfg or {}).get('EMULATOR_SELECTION', '')).lower()
+    if main == 'memu' and int(port) >= 21503 and (int(port) - 21503) % 10 == 0:
         selection = 'memu'
+    elif main == 'ldplayer':                             # the same for LDPlayer (ldconsole)
+        try:
+            import startup
+            if startup._ld_instance('ldplayer', port):
+                selection = 'ldplayer'
+        except Exception as e:
+            _log(f'LDPlayer could not be asked about port {port}: {e}')
     cfg.update(EMULATOR_SELECTION=selection, EMULATOR_IP='127.0.0.1', EMULATOR_PORT=str(port))
     cfg_path.write_text(json.dumps(cfg, indent=2), encoding='utf-8')
     return inst
@@ -140,6 +146,11 @@ def running():
     except OSError:
         names = []
     return [n for n in names if _alive(n)]
+
+
+def ports():
+    """The ADB ports the open extra bots play on."""
+    return {int(bot[1]) for bot in map(_alive, running()) if bot and bot[1].isdigit()}
 
 
 def _note_running(name, port, headless, pid):

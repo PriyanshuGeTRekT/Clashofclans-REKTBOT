@@ -343,27 +343,165 @@ def _memuc(memuc, *args, timeout=60):
         return ''
 
 
+LD_FIRST_PORT = 5555            # LDPlayer instance n listens on 5555 + 2 * n
+
+
+def _ld_console():
+    """ldconsole.exe (dnconsole.exe in old versions) of the installed LDPlayer, or None."""
+    exe = _resolve_emulator_executable('ldplayer') if os.name == 'nt' else None
+    if exe:
+        for name in ('ldconsole.exe', 'dnconsole.exe'):
+            path = os.path.join(os.path.dirname(exe), name)
+            if os.path.exists(path):
+                return path
+    return None
+
+
+def _ld_windows(console):
+    """{instance number: [process ids of its window and its VM, empty when closed]} from `list2`.
+
+    A row is: number, title, two window handles, Android started, pid, VM pid (then width, height, dpi)."""
+    try:
+        out = subprocess.run([console, 'list2'], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=20,
+                             creationflags=_SUBPROCESS_FLAGS).stdout or b''
+    except Exception as exc:
+        print(f'[STARTUP] {os.path.basename(console)} list2 failed: {exc}')
+        return {}
+    windows = {}
+    for line in out.decode('utf-8', 'replace').splitlines():
+        m = re.fullmatch(r'(\d+),(.*?),(-?\d+),(-?\d+),(-?\d+),(-?\d+),(-?\d+)(?:,\d+,\d+,\d+)?', line.strip())
+        if m:
+            windows[int(m.group(1))] = [int(p) for p in m.group(6, 7) if int(p) > 0 and psutil.pid_exists(int(p))]
+    return windows
+
+
+def _port_answers(port):
+    import socket
+    try:
+        with socket.create_connection(('127.0.0.1', port), timeout=0.4):
+            return True
+    except OSError:
+        return False
+
+
+def _ld_instance(key, port=None):
+    """(ldconsole.exe, instance number, its process ids) for the LDPlayer window on the bot's ADB port,
+    else None.
+
+    FIX (24 Dec, GitHub discussion 33): the bot knew LDPlayer only as a whole. Its first setup and a
+    recovery closed every LDPlayer window, also those of the other bots of a farm, and only the first one
+    was opened again. ldconsole starts and closes one window by its number."""
+    if key != 'ldplayer' or os.name != 'nt':
+        return None
+    try:
+        if port is None:
+            import adb
+            port = adb.ADB_PORT
+        port = int(port)
+    except Exception:
+        return None
+    number, odd = divmod(port - LD_FIRST_PORT, 2)
+    console = _ld_console() if number >= 0 and not odd else None
+    windows = _ld_windows(console) if console else {}
+    if number not in windows:
+        return None
+    if not windows[number] and _port_answers(port):      # another LDPlayer installation plays there
+        return None
+    return console, number, windows[number]
+
+
+def _wait_gone(procs, timeout):
+    """The ones of these processes that are still there after `timeout` seconds at most."""
+    end = time.time() + timeout
+    while True:
+        procs = [p for p in procs if p.is_running()]     # False too when Windows gave its number to another one
+        if not procs or time.time() > end:
+            return procs
+        time.sleep(0.3)
+
+
+def _is_extra_bot():
+    return bool(os.environ.get('CRB_INSTANCE_DIR'))      # started by a farm (smart/farm.py)
+
+
+def _window_unknown(key):
+    """An extra bot that can't tell which window is its own opens and closes nothing: the emulator's
+    first window belongs to the main bot."""
+    return _is_extra_bot() and not _ld_instance(key) and not _memu_instance(key)
+
+
+def _farm_ports():
+    """The ADB ports the extra bots of a farm play on right now."""
+    try:
+        from smart import farm
+        return farm.ports()
+    except Exception:
+        return set()
+
+
+def _emulator_processes(key):
+    """(all processes of this emulator, only its windows)"""
+    cfg = EMULATOR_CONFIGS[key]
+    # psutil keeps the name it saw first for a process number, also when Windows gave that number to a new process
+    getattr(psutil.process_iter, 'cache_clear', lambda: None)()
+    targets, window = {n.lower() for n in cfg['process_names']}, (cfg.get('exe') or '').lower()
+    procs = [p for p in psutil.process_iter(['pid', 'name']) if (p.info.get('name') or '').lower() in targets]
+    return procs, [p for p in procs if (p.info.get('name') or '').lower() == window]
+
+
+def _command_of(proc):
+    """The command line a window was opened with (it names the instance), or None."""
+    try:
+        return proc.cmdline() or None
+    except psutil.Error:
+        return None
+
+
+def _own_processes(key):
+    """(processes to end, command that opens the window again or None) for the bot's emulator.
+
+    The processes are None when several windows are open, other bots play in them, and it is not clear
+    which one is this bot's: then nothing may be closed. They are [] when only another bot's is open."""
+    procs, windows = _emulator_processes(key)
+    try:
+        import adb
+        own = int(adb.ADB_PORT)
+        listens = {c.laddr.port: c.pid for c in psutil.net_connections('tcp') if c.status == psutil.CONN_LISTEN}
+    except Exception:
+        own, listens = 0, {}
+    others, pids = _farm_ports() - {own}, {p.pid for p in procs}
+    if len(windows) > 1:
+        for proc in windows:
+            if proc.pid == listens.get(own) and _command_of(proc):
+                return [proc], _command_of(proc)
+        if others or _is_extra_bot():
+            return None, None
+    elif listens.get(own) not in pids and pids & {listens.get(port) for port in others}:
+        return [], None
+    return procs, None
+
+
 def is_emulator_running(emulator_key=None):
     key = _normalize_emulator_key(emulator_key)
+    ld = _ld_instance(key)
+    if ld:
+        return bool(ld[2])
     instance = _memu_instance(key)
     if instance:
         answer = _memuc(instance[0], 'isvmrunning', '-i', str(instance[1]), timeout=20)
         if answer in ('Running', 'Not Running'):
             return answer == 'Running'
-    targets = {name.lower() for name in EMULATOR_CONFIGS[key]['process_names']}
-    for proc in psutil.process_iter(['name']):
-        proc_name = (proc.info.get('name') or '').lower()
-        if proc_name in targets:
-            return True
-    return False
+    return bool(_emulator_processes(key)[0])
 
 
 def _launch_detached(exe_path, *args):
     """Start the emulator so it is not a child of the bot: it must survive the bot closing."""
     folder = os.path.dirname(exe_path)
     if os.name == 'nt':
-        # `start` runs it from a short-lived cmd, so the emulator has no living bot parent.
-        subprocess.Popen(['cmd', '/c', 'start', '', exe_path, *args], cwd=folder, close_fds=True,
+        # `start` runs it from a short-lived cmd, so the emulator has no living bot parent. /b: the emulators'
+        # own command line tools would open a console window otherwise.
+        tool = os.path.basename(exe_path).lower() in ('memuc.exe', 'ldconsole.exe', 'dnconsole.exe')
+        subprocess.Popen(['cmd', '/c', 'start', '', *(['/b'] if tool else []), exe_path, *args], cwd=folder, close_fds=True,
                          creationflags=_SUBPROCESS_FLAGS | subprocess.CREATE_NEW_PROCESS_GROUP)
     elif sys.platform == 'darwin' and '.app' in exe_path:
         subprocess.Popen(['open', exe_path[:exe_path.index('.app') + 4]])
@@ -371,35 +509,54 @@ def _launch_detached(exe_path, *args):
         subprocess.Popen([exe_path], cwd=folder, close_fds=True, start_new_session=True)
 
 
-def launch_emulator(emulator_key=None):
+def launch_emulator(emulator_key=None, command=None):
+    """Open the emulator. command: the command line of the window to open, when it is known."""
     key = _normalize_emulator_key(emulator_key)
     display_name = get_emulator_display_name(key)
     exe_path = _resolve_emulator_executable(key)
     if not exe_path:
         raise FileNotFoundError(f'{display_name} executable not found')
     instance = _memu_instance(key)
+    ld = _ld_instance(key)
     if instance:
         print(f'[STARTUP]Launching {display_name} instance {instance[1]}')
         _launch_detached(instance[0], 'start', '-i', str(instance[1]))
+    elif ld:
+        print(f'[STARTUP]Launching {display_name} instance {ld[1]}')
+        _launch_detached(ld[0], 'launch', '--index', str(ld[1]))
+    elif command:
+        print(f'[STARTUP]Launching {display_name} again')
+        _launch_detached(*command)
     else:
         print(f'[STARTUP]Launching {display_name}')
         _launch_detached(exe_path)
     wait_for_emulator(key)
 
 
-def stop_emulator(emulator_key=None, timeout=20):
+def stop_emulator(emulator_key=None, timeout=20, processes=None):
+    """Close the emulator. processes: end only these (see _own_processes), not all of its windows."""
     key = _normalize_emulator_key(emulator_key)
+    ld = _ld_instance(key)
+    if ld:
+        console, number, pids = ld
+        own = []
+        for pid in pids:
+            try:
+                own.append(psutil.Process(pid))
+            except psutil.Error:
+                pass
+        try:
+            subprocess.run([console, 'quit', '--index', str(number)], stdout=subprocess.DEVNULL,
+                           stderr=subprocess.DEVNULL, timeout=timeout, creationflags=_SUBPROCESS_FLAGS)
+        except Exception as exc:
+            print(f'[STARTUP] {os.path.basename(console)} quit failed: {exc}')
+        processes = _wait_gone(own, timeout)             # a hung window does not close by itself
     instance = _memu_instance(key)
     if instance:
         _memuc(instance[0], 'stop', '-i', str(instance[1]), timeout=max(timeout, 60))
         if not is_emulator_running(key):
             return True
-    targets = {name.lower() for name in EMULATOR_CONFIGS[key]['process_names']}
-    procs = []
-    for proc in psutil.process_iter(['pid', 'name']):
-        proc_name = (proc.info.get('name') or '').lower()
-        if proc_name in targets:
-            procs.append(proc)
+    procs = _emulator_processes(key)[0] if processes is None else processes
     if not procs:
         return None
     for proc in procs:
@@ -407,15 +564,13 @@ def stop_emulator(emulator_key=None, timeout=20):
             proc.terminate()
         except (psutil.NoSuchProcess, psutil.AccessDenied):
             pass
-    gone, alive = psutil.wait_procs(procs, timeout=timeout)
+    alive = _wait_gone(procs, timeout)
     for proc in alive:
         try:
             proc.kill()
         except (psutil.NoSuchProcess, psutil.AccessDenied):
             pass
-    if alive:
-        psutil.wait_procs(alive, timeout=5)
-        return None
+    _wait_gone(alive, 5)
     return None
 
 
@@ -435,13 +590,25 @@ def wait_for_emulator(emulator_key=None, timeout=120):
 def restart_emulator_for_recovery(emulator_key=None):
     """Close a hung emulator so main() relaunches it. False when the bot can't launch this one."""
     key = _normalize_emulator_key(emulator_key)
-    if not _resolve_emulator_executable(key):
+    if not _resolve_emulator_executable(key) or _window_unknown(key):
         return False
-    if is_emulator_running(key):
-        print(f'[STARTUP] Closing {get_emulator_display_name(key)} (adb unreachable)')
-        stop_emulator(key)
-        time.sleep(3)
-    launch_emulator(key)
+    command, ld = None, _ld_instance(key)
+    if ld:
+        command = [ld[0], 'launch', '--index', str(ld[1])]
+    if bool(ld[2]) if ld else is_emulator_running(key):
+        processes = None
+        if not ld:
+            # MEmu's own tool closes one instance; the windows are looked at in case it can't
+            processes, command = _own_processes(key)
+            if processes is None and not _memu_instance(key):
+                print(f'[STARTUP] {get_emulator_display_name(key)} is unreachable, but other bots play in its other '
+                      f'windows and it is not clear which one is this bot\'s: restart it by hand')
+                return False
+        if ld or processes or _memu_instance(key):
+            print(f'[STARTUP] Closing {get_emulator_display_name(key)} (adb unreachable)')
+            stop_emulator(key, processes=processes or [])
+            time.sleep(3)
+    launch_emulator(key, command)
     return True
 
 
@@ -455,10 +622,14 @@ def kill_adb_server():
     _run_subprocess([adb_path, 'kill-server'], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
 
-def enforce_ldplayer_config():
-    print('[STARTUP] Applying LDPlayer config (1600x900, 300 DPI, ADB debug enabled)')
-    had_errors = False
+def _ld_config_files(number=None):
+    """LDPlayer's settings files: of every instance, or only of instance `number`."""
     roots = [Path('C:\\LDPlayer\\LDPlayer9'), Path('C:\\LDPlayer\\LDPlayer4.0'), Path('C:\\LDPlayer')]
+    exe = _resolve_emulator_executable('ldplayer')
+    if exe and number is not None:
+        roots = [Path(exe).parent]                       # one instance: only of the LDPlayer it belongs to
+    elif exe:
+        roots.insert(0, Path(exe).parent)
     config_files = []
     for root in roots:
         if not root.exists():
@@ -469,7 +640,29 @@ def enforce_ldplayer_config():
                 continue
             config_files.extend(sorted(config_dir.glob('leidian[0-9]*.config')))
             config_files.extend(sorted(config_dir.glob('leidan[0-9]*.config')))
-    config_files = sorted({p.resolve() for p in config_files})
+    return sorted({p.resolve() for p in config_files
+                   if number is None or re.fullmatch(rf'leidi?an{number}\.config', p.name)})
+
+
+def _ld_config_ready(number):
+    """True when this LDPlayer instance has the right size and lets adb in already."""
+    files = _ld_config_files(number)
+    try:
+        for path in files:
+            data = json.loads(path.read_text(encoding='utf-8'))
+            if data.get('basicSettings.adbDebug') not in (1, 2) \
+                    or data.get('advancedSettings.resolution') != {'width': 1600, 'height': 900} \
+                    or data.get('advancedSettings.resolutionDpi') != 300:
+                return False
+    except (ValueError, OSError):
+        return False
+    return bool(files)
+
+
+def enforce_ldplayer_config(number=None):
+    print('[STARTUP] Applying LDPlayer config (1600x900, 300 DPI, ADB debug enabled)')
+    had_errors = False
+    config_files = _ld_config_files(number)
     if not config_files:
         print('[STARTUP] No LDPlayer config files found, skipping LDPlayer config')
         return False
@@ -541,6 +734,9 @@ def ensure_emulator_config_ready(emulator_key=None):
     display_name = get_emulator_display_name(key)
     if key == 'other':
         return None
+    if _window_unknown(key):
+        print(f'[STARTUP] {display_name}: this bot\'s own window was not found, open it by hand')
+        return None
     if key not in CONFIGURABLE_EMULATORS:
         # MEmu / Nox / MuMu: nothing to write, just start it when it is installed and not running.
         if not is_emulator_running(key):
@@ -550,19 +746,29 @@ def ensure_emulator_config_ready(emulator_key=None):
                 print(f'[STARTUP] {display_name} is not running and its install was not found: start it yourself')
         return None
     applied = _is_emulator_config_applied(key)
+    ld = _ld_instance(key)
+    commands = [[ld[0], 'launch', '--index', str(ld[1])]] if ld else []
+    if not applied and ld and _ld_config_ready(ld[1]):
+        _set_emulator_config_applied(key, True)          # nothing to change: no need to close it
+        applied = True
     if applied:
         if not is_emulator_running(key):
-            launch_emulator(key)
+            launch_emulator(key, commands[0] if commands else None)
         return None
     print(f'[STARTUP] {display_name} config not marked as applied; running one-time config')
     if is_emulator_running(key):
         print(f'[STARTUP] Closing {display_name} before config')
-        stop_emulator(key)
-    result = enforce_emulator_config(key)
+        if not ld:                                       # its settings can only be written when all is closed
+            windows = _emulator_processes(key)[1]
+            commands = [c for c in map(_command_of, windows) if c] if len(windows) > 1 else []
+        stop_emulator(key, processes=[] if ld else None)
+    result = enforce_ldplayer_config(ld[1]) if ld else enforce_emulator_config(key)
     if result is False:
         print(f'[STARTUP] {display_name} config step could not be completed')
     _set_emulator_config_applied(key, True)
-    launch_emulator(key)
+    for command in commands[1:]:                         # the other windows that were open come back too
+        _launch_detached(*command)
+    launch_emulator(key, commands[0] if commands else None)
 
 
 def enforce_emulator_config(emulator_key=None):
