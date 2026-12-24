@@ -21,6 +21,7 @@ import random
 import time
 
 from adb import tap, tap_raw
+from attack import waves
 from attack.attacklogic import find_siege_tab, read_battle_snapshot, set_attack_runtime_settings
 from attack.geometry import FOUR_SIDES
 
@@ -430,6 +431,39 @@ def _drop_leftovers(vision, tabs, unknown, th):
         _log(f'leftover check failed: {e.__class__.__name__}: {e}')
 
 
+def _drop_groups(groups, human):
+    """One wave: [(name, card position, [points])]."""
+    for name, card, points in groups:
+        _log(f'  {len(points)}x {name.split("_", 1)[-1]}')
+        tap(*card)
+        _pause(0.12, 0.3, human)
+        for p in points:
+            _tap_field(p, 14, human)
+            _pause(0.0, 0.08, human)
+        _pause(0.1, 0.4, human)
+
+
+def _deploy_waves(opts, tabs, snapshot, unknown, main, human):
+    """All troops in waves (attack/waves.py). Returns the ones kept back for the end of the attack."""
+    groups = []
+    for name in [k for k in tabs if k.startswith(('troop_', 'event_', 'squad_'))]:
+        n = int(snapshot.get(name, 0) or 0) or (11 if name == main else 0)
+        groups.append((name, tabs[name], _sample_runs(_dragon_path(human), n, human) if n > 0 else []))
+    for x, y, n, kind in unknown:
+        if kind == 'troop':
+            groups.append((f'troop_without a picture (x={x})', (x, y),
+                           _sample_runs(_dragon_path(human), min(n, 40), human)))
+    now, kept = waves.plan(groups, opts, main)
+    for i, wave in enumerate(now):
+        if i:
+            waves.wait(opts['pause'])
+        _log(f'wave {i + 1} of {len(now)}')
+        _drop_groups(wave, human)
+    if kept:
+        _log('kept for the end: ' + ', '.join(f'{len(p)}x {n.split("_", 1)[-1]}' for n, _c, p in kept))
+    return kept
+
+
 # ------------------------------------------------------------------ the attack
 def run_attack(adb, vision, active_config=None):
     cfg = active_config or {}
@@ -456,7 +490,10 @@ def run_attack(adb, vision, active_config=None):
     if main is None:
         troops = [k for k in tabs if k.startswith(('troop_', 'event_', 'squad_'))]
         main = max(troops, key=lambda k: snapshot.get(k, 0), default=None)
-    if main:
+    staged, kept = waves.options(cfg), []
+    if staged:
+        kept = _deploy_waves(staged, tabs, snapshot, unknown, main, human)
+    elif main:
         count = int(snapshot.get(main, 0) or 0) or 11
         points = _sample_runs(_dragon_path(human), count, human)
         if human and random.random() < 0.5:
@@ -473,7 +510,7 @@ def run_attack(adb, vision, active_config=None):
     # 1b) any other troops in the army (e.g. Dragon Riders) go round the same three sides
     # (Squads from the Clash of Titans update deploy a whole group per tap: same path as the troops;
     # event troops too)
-    for extra in [k for k in tabs if k.startswith(('troop_', 'squad_', 'event_')) and k != main]:
+    for extra in [k for k in tabs if k.startswith(('troop_', 'squad_', 'event_')) and k != main and not staged]:
         n = int(snapshot.get(extra, 0) or 0)
         if n <= 0:
             continue
@@ -487,7 +524,7 @@ def run_attack(adb, vision, active_config=None):
 
     # 1c) troop or Squad cards without a picture: same three sides
     for x, y, n, kind in unknown:
-        if kind != 'troop':
+        if kind != 'troop' or staged:
             continue
         n = min(n, 40)
         _pause(0.2, 0.6, human)
@@ -500,7 +537,8 @@ def run_attack(adb, vision, active_config=None):
 
     # 1d) the bar is read again: whatever the game refused (a tap on a spot it does not accept leaves
     # that troop in the bar) goes in now, not after the battle
-    _drop_leftovers(vision, tabs, unknown, th)
+    if not kept:                                 # with some kept back, the look at 4e does it
+        _drop_leftovers(vision, tabs, unknown, th)
 
     # 2) heroes on the fourth side
     heroes = [h for h in HERO_ORDER if h in tabs]
@@ -647,6 +685,11 @@ def run_attack(adb, vision, active_config=None):
         _pause(0.3, 0.9, human)
         if not cast_on_troops(sp, RAGE_DEPTH + 40, 'on the troops'):
             cast(sp, lambda i: th, 'on the core')
+
+    # 4c2) the troops kept back
+    if kept:
+        _log('the troops kept back')
+        _drop_groups(kept, human)
 
     # 4d) spells beyond the right edge of a scrolling bar (13+ cards): Revive and the like over the
     # heroes, the rest on the core

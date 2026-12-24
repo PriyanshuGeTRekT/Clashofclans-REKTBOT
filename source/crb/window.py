@@ -10,7 +10,7 @@ import re
 import sys
 import threading
 
-from PySide6.QtCore import QObject, QTimer, Qt, QUrl, Signal
+from PySide6.QtCore import QEvent, QObject, QTimer, Qt, QUrl, Signal
 from PySide6.QtGui import QDesktopServices, QFont, QFontMetrics, QKeySequence, QShortcut, QTextCursor
 from PySide6.QtWidgets import (QApplication, QBoxLayout, QDialog, QDialogButtonBox, QDoubleSpinBox,
                                QFormLayout, QFrame, QGridLayout, QHBoxLayout, QLabel, QLineEdit,
@@ -23,6 +23,7 @@ from utils.runtime_paths import resolve_resource_path, resolve_writable_path
 from crb import i18n
 from crb.i18n import N_, tr
 from crb import icons, schema, theme
+from crb import pickers
 from crb.store import SettingsStore
 from crb.widgets import (Card, Choice, Segmented, SettingRow, StatTile, StatusPill, Stepper, TextField,
                          ToggleSwitch, set_reduce_motion)
@@ -47,6 +48,7 @@ NAV = [
     ('appearance', N_('Appearance & Help'), 'settings'),
     ('smart', N_('Smart'), 'star'),
 ]
+TH_COLUMNS = 5                       # tiles in a row under "Town Halls attacked"
 SETTING_PAGES = {'attack', 'village', 'builder', 'clan', 'schedule', 'accounts', 'emulator', 'smart'}
 _TAG = re.compile(r'^\s*\[([A-Z0-9_ ]+)\]\s?')
 
@@ -101,6 +103,7 @@ class MainWindow(QMainWindow):
         set_reduce_motion(self.prefs.get('reduce_motion', False))
         self.rows = {}                    # key -> SettingRow
         self.running = False
+        self._current_page = None
         self.paused = False
         self._loading = False
         self._stopping = False
@@ -211,6 +214,16 @@ class MainWindow(QMainWindow):
         lay = QVBoxLayout(side)
         lay.setContentsMargins(16, 18, 16, 16)
         lay.setSpacing(4)
+        # NEW (24 Dec, idea from a contributor): the menu can be made narrow, icons only
+        self.collapsed = bool(self.prefs.get('sidebar_collapsed', False))
+        self.btn_menu = QPushButton()
+        self.btn_menu.setObjectName('Ghost')
+        self.btn_menu.setStyleSheet('QPushButton { padding: 4px; }')
+        self.btn_menu.setFixedWidth(34)
+        self.btn_menu.setCursor(Qt.PointingHandCursor)
+        self.btn_menu.setAccessibleName(tr('Make the menu narrow or wide'))
+        self.btn_menu.setToolTip(f'{tr("Make the menu narrow or wide")}  (Ctrl+B)')
+        self.btn_menu.clicked.connect(self._toggle_sidebar)
         brand = QHBoxLayout()
         self.logo = QLabel()
         self.logo.setPixmap(icons.logo_pixmap(LOGO_PATH, 52))
@@ -223,7 +236,12 @@ class MainWindow(QMainWindow):
         lay.addLayout(brand)
         ver = QLabel(f'v{theme.APP_VERSION}')
         ver.setObjectName('Dim')
-        lay.addWidget(ver)
+        self.version_label = ver
+        line = QHBoxLayout()
+        line.addWidget(ver)
+        line.addStretch(1)
+        line.addWidget(self.btn_menu)
+        lay.addLayout(line)
         self.update_badge = QPushButton('')       # shown while a new version is waiting (updates_ui.py)
         self.update_badge.setObjectName('UpdateBadge')
         self.update_badge.setCursor(Qt.PointingHandCursor)
@@ -233,8 +251,14 @@ class MainWindow(QMainWindow):
         lay.addSpacing(10)
 
         self.nav_buttons = {}
+        pages = QWidget()                        # scrolls when the window is too low for all of them
+        pages.setObjectName('NavList')
+        nav = QVBoxLayout(pages)
+        nav.setContentsMargins(0, 0, 0, 0)
+        nav.setSpacing(4)
         for i, (key, label, icon_name) in enumerate(NAV):
-            b = QPushButton(f'  {tr(label)}'.replace('&', '&&'))     # '&' would become a mnemonic
+            b = QPushButton()
+            b._label = f'  {tr(label)}'.replace('&', '&&')           # '&' would become a mnemonic
             b.setObjectName('Nav')
             b.setCheckable(True)
             b.setCursor(Qt.PointingHandCursor)
@@ -242,9 +266,19 @@ class MainWindow(QMainWindow):
             b.setAccessibleName(tr('{0} page').format(tr(label)))
             b.clicked.connect(lambda _c=False, k=key: self.go(k))
             b._icon_name = icon_name
+            b.installEventFilter(self)              # reached with Tab: scroll to it
             self.nav_buttons[key] = b
-            lay.addWidget(b)
-        lay.addStretch(1)
+            nav.addWidget(b)
+        nav.addStretch(1)
+        self.nav_area = QScrollArea()
+        self.nav_area.setObjectName('NavArea')
+        self.nav_area.setWidgetResizable(True)
+        self.nav_area.setFrameShape(QFrame.NoFrame)
+        self.nav_area.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        self.nav_area.setFocusPolicy(Qt.NoFocus)
+        self.nav_area.setWidget(pages)
+        lay.addWidget(self.nav_area, 1)
+        lay.addSpacing(6)
 
         self.side_status = StatusPill(self.scheme)
         lay.addWidget(self.side_status, 0, Qt.AlignLeft)
@@ -253,7 +287,8 @@ class MainWindow(QMainWindow):
         self.target_label.setWordWrap(True)
         lay.addWidget(self.target_label)
         lay.addSpacing(6)
-        self.btn_start = QPushButton(tr('  Start bot'))
+        self.btn_start = QPushButton()
+        self.btn_start.setAccessibleName(tr('  Start bot').strip())
         self.btn_start.setObjectName('Primary')
         self.btn_start.setProperty('class', 'Big')
         self.btn_start.setMinimumHeight(48)
@@ -262,10 +297,11 @@ class MainWindow(QMainWindow):
         lay.addWidget(self.btn_start)
         row = QHBoxLayout()
         self.control_row = row               # side by side, or stacked for long words (_fit_control_row)
-        self.btn_pause = QPushButton(tr('  Pause'))
+        self.btn_pause = QPushButton()
         self.btn_pause.setToolTip(tr('Pause / resume (F6)'))
         self.btn_pause.clicked.connect(self.toggle_pause)
-        self.btn_stop = QPushButton(tr('  Stop'))
+        self.btn_stop = QPushButton()
+        self.btn_stop.setAccessibleName(tr('  Stop').strip())
         self.btn_stop.setObjectName('Danger')
         self.btn_stop.setToolTip(tr('Stop the bot (F7)'))
         self.btn_stop.clicked.connect(self.stop_bot)
@@ -329,6 +365,15 @@ class MainWindow(QMainWindow):
             sl.addWidget(t)
         stars.body.addLayout(sl)
         lay.addWidget(stars)
+
+        self.th_card = Card(tr('Town Halls attacked'), '', 'village', self.scheme)
+        self.th_grid = QGridLayout()
+        self.th_grid.setSpacing(8)
+        self.th_grid.setColumnStretch(TH_COLUMNS, 1)
+        self.th_card.body.addLayout(self.th_grid)
+        self.th_card.setVisible(False)           # from the first attack on
+        self.th_labels = {}
+        lay.addWidget(self.th_card)
 
         quick = Card(tr('Quick switches'), tr('The most used options. Everything else is on the other pages.'),
                      'settings', self.scheme)
@@ -399,6 +444,9 @@ class MainWindow(QMainWindow):
                 ctl = Segmented(choices)
             else:
                 ctl = Choice(choices, translate=not names)
+            ctl.valueChanged.connect(lambda v, k=key: self._changed(k, v))
+        elif key in pickers.KEYS:
+            ctl = pickers.PickField(key, schema.title(key))
             ctl.valueChanged.connect(lambda v, k=key: self._changed(k, v))
         else:
             ctl = TextField(tr(meta['label']))
@@ -622,8 +670,8 @@ class MainWindow(QMainWindow):
                     'flips a switch or presses a button.'), 'info', self.scheme)
         lines = [N_('F5  Start'), N_('F6  Pause / resume'), N_('F7  Stop'), N_('Ctrl+1 … Ctrl+0  Go to a page'),
                  N_('Ctrl + / Ctrl −  Bigger / smaller text')]
-        for ln in lines:
-            l = QLabel(tr(ln))
+        for text in [tr(ln) for ln in lines] + [f'Ctrl+B  {tr("Make the menu narrow or wide")}']:
+            l = QLabel(text)
             l.setObjectName('Help')
             keys.add(l)
         lay.addWidget(keys)
@@ -653,6 +701,7 @@ class MainWindow(QMainWindow):
             self._refresh_profiles()
         if key == 'emulator':
             self._refresh_zoom_info()
+        self.nav_area.ensureWidgetVisible(self.nav_buttons[key], 0, 8)
         self._current_page = key
         self.store.save_ui_prefs(last_page=key)
 
@@ -661,7 +710,6 @@ class MainWindow(QMainWindow):
         theme.apply_palette(app, self.scheme)
         app.setFont(theme.base_font(self.scale))
         app.setStyleSheet(theme.stylesheet(self.scheme, self.scale, rtl=i18n.is_rtl()))
-        self.sidebar.setFixedWidth(int(250 * max(1.0, self.scale)))     # room for bigger text
         c = theme.colors(self.scheme)
         self.wordmark.setText(f'<span style="color:{c["text"]}">CLASH</span> <span style="color:{c["primary"]}">REKT</span>'
                               f'<br><span style="color:{c["gold"]}; font-size:70%">BOT</span>')
@@ -669,7 +717,6 @@ class MainWindow(QMainWindow):
             b.setIcon(icons.icon(b._icon_name, c['muted'], 20))
         self.btn_start.setIcon(icons.icon('play', c['primary_text'], 18))
         self.hero_start.setIcon(icons.icon('play' if not self.running else 'stop', c['primary_text'], 20))
-        self.btn_pause.setIcon(icons.icon('pause' if not self.paused else 'play', c['text'], 16))
         self.btn_stop.setIcon(icons.icon('stop', c['danger'], 16))
         self.btn_detect.setIcon(icons.icon('refresh', c['text'], 16))
         self.btn_test.setIcon(icons.icon('link', c['primary_text'], 16))
@@ -678,7 +725,52 @@ class MainWindow(QMainWindow):
         self.side_status.set_scheme(self.scheme)
         self.hero_start.setStyleSheet(f'QPushButton {{ font-size: {14 * self.scale:.0f}pt; font-weight: 800;'
                                       f' border-radius: 14px; }}')
+        self.btn_menu.setIcon(icons.icon('menu', c['muted'], 20))
+        self._fit_sidebar()
+
+    def _toggle_sidebar(self):
+        self.collapsed = not self.collapsed
+        self.store.save_ui_prefs(sidebar_collapsed=self.collapsed)
+        self._fit_sidebar()
+
+    def _fit_sidebar(self):
+        """The menu wide (icons and words) or narrow (icons only; the words are in the tooltips)."""
+        small = self.collapsed
+        self.btn_menu.setFixedWidth(60 if small else 34)
+        self.sidebar.setFixedWidth(76 if small else int(250 * max(1.0, self.scale)))     # room for bigger text
+        self.sidebar.layout().setContentsMargins(*((8, 14, 8, 12) if small else (16, 14, 16, 16)))
+        for w in (self.wordmark, self.version_label, self.target_label):
+            w.setVisible(not small)
+        for b in self.nav_buttons.values():
+            b.setText('' if small else b._label)
+        self.side_status.set_short(small)
+        self.btn_start.setText('' if small else tr('  Start bot'))
+        self.btn_stop.setText('' if small else tr('  Stop'))
+        self._show_pause()
+        self.updates.fit_badge(small)
         self._fit_control_row()
+        self._show_start()
+        QTimer.singleShot(0, self._show_page_button)              # once the menu has its new size
+
+    def eventFilter(self, obj, event):
+        if event.type() == QEvent.FocusIn and obj in self.nav_buttons.values():
+            self.nav_area.ensureWidgetVisible(obj, 0, 8)
+        return super().eventFilter(obj, event)
+
+    def _show_page_button(self):
+        b = self.nav_buttons.get(self._current_page)
+        if b is not None:
+            self.nav_area.ensureWidgetVisible(b, 0, 8)
+
+    def _show_start(self):
+        """Narrow menu: Start goes away while the bot runs, or a paused bot shows two "play" buttons."""
+        self.btn_start.setVisible(not (self.collapsed and self.running))
+
+    def _show_pause(self):
+        text = tr('  Resume') if self.paused else tr('  Pause')
+        self.btn_pause.setText('' if self.collapsed else text)
+        self.btn_pause.setAccessibleName(text.strip())
+        self.btn_pause.setIcon(icons.icon('play' if self.paused else 'pause', theme.colors(self.scheme)['text'], 16))
 
     def _fit_control_row(self):
         """Pause and Stop side by side, or one above the other when a word does not fit (Russian, German...)."""
@@ -687,7 +779,7 @@ class MainWindow(QMainWindow):
         f.setWeight(QFont.DemiBold)
         widest = max(QFontMetrics(f).horizontalAdvance(tr(t)) for t in ('Pause', 'Resume', 'Stop'))
         room = (self.sidebar.width() - 32 - 6) / 2            # sidebar margins, gap between the buttons
-        need = widest + 44 * self.scale                       # icon, spaces, padding, border
+        need = widest + 44 * self.scale if not self.collapsed else room + 1       # icon, spaces, padding, border
         self.control_row.setDirection(QBoxLayout.TopToBottom if need > room else QBoxLayout.LeftToRight)
 
     def _set_scheme(self, scheme):
@@ -763,6 +855,7 @@ class MainWindow(QMainWindow):
     def _shortcuts(self):
         for i, (key, _l, _i) in enumerate(NAV[:10]):        # Ctrl+1..Ctrl+0: the first ten pages
             QShortcut(QKeySequence(f'Ctrl+{(i + 1) % 10}'), self, activated=lambda k=key: self.go(k))
+        QShortcut(QKeySequence('Ctrl+B'), self, activated=self._toggle_sidebar)
         QShortcut(QKeySequence('F5'), self, activated=self.start_bot)
         QShortcut(QKeySequence('F6'), self, activated=self.toggle_pause)
         QShortcut(QKeySequence('F7'), self, activated=self.stop_bot)
@@ -910,7 +1003,10 @@ class MainWindow(QMainWindow):
         if not on:
             self.paused = False
             self._stopping = False
+        if on:
+            pickers.close_open()
         self.btn_start.setEnabled(not on)
+        self._show_start()
         self.btn_pause.setEnabled(on)
         self.btn_stop.setEnabled(on)
         self.hero_start.setEnabled(True)
@@ -933,11 +1029,9 @@ class MainWindow(QMainWindow):
                 self._set_running(True)
             self.paused = False
             self.side_status.set_state('Running')
-            self.btn_pause.setText(tr('  Pause'))
         elif status == 'Paused':
             self.paused = True
             self.side_status.set_state('Paused')
-            self.btn_pause.setText(tr('  Resume'))
         elif status == 'Stopped':
             # FIX (Q23): the old UI never unlocked when the bot stopped by itself
             if not self.worker.isRunning():
@@ -948,11 +1042,11 @@ class MainWindow(QMainWindow):
                     self._bot_showed_account = False
                     self._set_editing(None)
                 self.updates.bot_stopped()
-        c = theme.colors(self.scheme)
-        self.btn_pause.setIcon(icons.icon('play' if self.paused else 'pause', c['text'], 16))
+        self._show_pause()
 
     def _on_config_changed(self, payload):
         # The bot switched account (or finished calibration): show that account's settings, never save back.
+        pickers.close_open()
         self.store.profile = payload.get('profile')
         self._bot_showed_account = self.store.profile is not None
         self.reload_values()
@@ -990,8 +1084,31 @@ class MainWindow(QMainWindow):
             t['requests'].set(f'{getattr(stats, "requests_answered", 0):,}')
             for n, tile in enumerate(self.star_tiles):
                 tile.set(str(getattr(stats, f'stars_{n}', 0)))
+            self._refresh_townhalls(getattr(stats, 'townhalls', {}))
         except Exception:
             pass
+
+    def _refresh_townhalls(self, counts):
+        """One tile for every Town Hall level attacked this session, the highest first."""
+        if not set(counts) <= set(self.th_labels):
+            for level in set(counts) - set(self.th_labels):
+                tile = QFrame()
+                tile.setObjectName('Tile')
+                tl = QHBoxLayout(tile)
+                tl.setContentsMargins(10, 6, 12, 6)
+                name = f'TH{level}' if level else tr('Not recognised')
+                tl.addWidget(QLabel(name))
+                number = QLabel()
+                number.setObjectName('CardTitle')
+                tl.addWidget(number)
+                self.th_labels[level] = (tile, number, name)
+            for i, level in enumerate(sorted(self.th_labels, key=lambda v: -(v or 0))):
+                self.th_grid.addWidget(self.th_labels[level][0], i // TH_COLUMNS, i % TH_COLUMNS, Qt.AlignLeft)
+        for level, (tile, number, name) in self.th_labels.items():
+            tile.setVisible(level in counts)
+            number.setText(str(counts.get(level, 0)))
+            number.setAccessibleName(f'{name}: {counts.get(level, 0)}')
+        self.th_card.setVisible(bool(counts))
 
     def _on_log_line(self, line):
         self._log_lines.append(line)

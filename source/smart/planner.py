@@ -6,6 +6,8 @@
 #                     upgrades (an upgrading hero cannot fight)
 import re
 
+from smart import upgrade_names
+
 HERO_WORDS = ('king', 'queen', 'warden', 'champion', 'prince')
 WAR_BUTTON_REGION = (0, 500, 220, 660)        # home screen war button with its countdown
 WINDOW_TITLE_REGION = (300, 20, 1300, 200)    # upgrade window: the building / hero name
@@ -171,7 +173,9 @@ def read_title(screen, card):
     img = cv2.copyMakeBorder(img, 12, 12, 12, 12, cv2.BORDER_CONSTANT, value=255)
     import pytesseract
     try:
-        return pytesseract.image_to_string(img, config='--psm 7').strip()
+        # as one line; that finds nothing in some short names (Golem, Minion): then as one word
+        return (pytesseract.image_to_string(img, config='--psm 7').strip()
+                or (pytesseract.image_to_string(img, config='--psm 8').strip() if (mask > 0).sum() > 200 else ''))
     except pytesseract.TesseractNotFoundError:
         return ''
 
@@ -214,20 +218,32 @@ def cost_resource(screen, card):
     return 'gold' if best == gold else 'elixir' if best == elixir else 'dark'
 
 
+def _wanted(cfg, kind):
+    """(the ticked names, the words typed under "Only upgrade these") for a tab of the Build menu."""
+    cfg = cfg or {}
+    ticked = upgrade_names.chosen(cfg.get(upgrade_names.SETTING.get(kind), ''))
+    return ticked, upgrade_names.chosen(cfg.get('AUTO_UPGRADE_ONLY', '')) if kind in FILTER_KINDS else []
+
+
 def card_allowed(cfg, kind, screen, card):
     """False when the upgrade filters leave this Build-menu row alone."""
     cfg = cfg or {}
-    if kind not in FILTER_KINDS:
-        return True
-    wanted = [w.strip() for w in str(cfg.get('AUTO_UPGRADE_ONLY', '') or '').split(',') if w.strip()]
-    if wanted:
+    ticked, typed = _wanted(cfg, kind)
+    if ticked or typed:
         title = read_title(screen, card)
         if not title:
-            _say_once('no-title', 'Row names cannot be read (Tesseract missing?): "Only upgrade these" '
-                                  'leaves every row alone')
+            _say_once('no-title', 'The name of an upgrade cannot be read (Tesseract missing?): with only some '
+                                  'upgrades chosen, such a row is left alone')
             return False
-        if not name_matches(title, wanted):
+        chosen, name = upgrade_names.pick(cfg, kind, title) if ticked else (False, None)
+        if not chosen and not name_matches(title, typed):
+            letters = re.sub('[^a-z]', '', title.lower())
+            if ticked and not name and len(letters) > 2 and not letters.startswith('wall'):      # walls: walls.py
+                _say_once(f'unknown:{letters}', f'"{title}" is not a name I know, so it is left alone. To have it '
+                                              'upgraded, type its name under "Other names" of the list')
             return False
+    if kind not in FILTER_KINDS:
+        return True
     min_cost = int(cfg.get('AUTO_UPGRADE_MIN_COST', 0) or 0)
     if min_cost > 0 and cost_resource(screen, card) != 'dark':
         cost = read_cost(screen, card)
@@ -235,3 +251,31 @@ def card_allowed(cfg, kind, screen, card):
             return False
     return True
 
+
+def filtered(cfg, kind):
+    """Only some upgrades of this tab are wanted."""
+    return any(_wanted(cfg, kind))
+
+
+def window_allowed(cfg, kind, window, screen, card):
+    """Does the upgrade window that opened belong to a chosen upgrade? The list can still be moving when a row
+    is tapped, so the title of the window decides: True, False, or None when it says neither."""
+    ticked, typed = _wanted(cfg, kind)
+    if not ticked:
+        return True
+    row = upgrade_names.pick(cfg, kind, read_title(screen, card))[1]
+    x1, y1, x2, y2 = WINDOW_TITLE_REGION
+    for line in _ocr(window[y1:y2, x1:x2]).splitlines():
+        chosen, name = upgrade_names.pick(cfg, kind, line)
+        if chosen or name_matches(line, typed):
+            return True
+        if name:
+            _log(f'The window that opened is for {name}, which is not chosen: closing it')
+            return False
+        if row and name_matches(line, [row]):
+            return True
+    # The Crafting Station shows the name of a crafted defense ("Hot Candle"), and a name the user typed in
+    # may be written differently in the window: these go by their row.
+    if row is None or row == 'Crafting Station' or row not in upgrade_names.names(upgrade_names.SETTING[kind]):
+        return True
+    return None

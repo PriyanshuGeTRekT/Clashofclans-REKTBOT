@@ -505,13 +505,20 @@ class UpdateController(QObject):
         if badge is not None:
             show = self.status in SHOWN
             ready = self.staging is not None and self.staging_version == version
-            badge.setText(tr('  Update ready: {0}').format(version) if ready else tr('  Update to {0}').format(version))
+            self._badge_text = (tr('  Update ready: {0}') if ready else tr('  Update to {0}')).format(version)
+            self.fit_badge(getattr(self.w, 'collapsed', False))
             badge.setToolTip(tr('Clash Rekt Bot {0} is out: click for details').format(version))
             badge.setVisible(bool(show))
         if self.undo_btn is not None:
             previous = client.undo_available()
             self.undo_btn.setText(tr('  Go back to {0}').format(previous))
             self.undo_btn.setVisible(bool(previous))
+
+    def fit_badge(self, small):
+        """The words, or only an arrow in the narrow menu (the words are in the tooltip)."""
+        badge = getattr(self.w, 'update_badge', None)
+        if badge is not None:
+            badge.setText('⬆' if small else getattr(self, '_badge_text', ''))
 
     def _say(self, text):
         if text:

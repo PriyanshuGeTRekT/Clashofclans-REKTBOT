@@ -17,7 +17,7 @@ import cv2
 import numpy as np
 
 from adb import swipe, tap
-from smart import planner
+from smart import planner, upgrade_names
 
 BUILD_BUTTON = (1495, 800)
 MENU_CLOSE = (1572, 28)
@@ -37,6 +37,7 @@ WINDOW_CLOSE_REGION = (1240, 0, 1480, 130)   # home windows: X ~(1413,70); Build
 CONFIRM_REGION = (950, 700, 1460, 860)
 SCROLL = (1385, 700, 1385, 380)
 MAX_SCROLLS = 6
+MAX_SCROLLS_CHOSEN = 16              # with only some upgrades chosen: down to the end of the list
 MAX_PER_RUN = 3
 INTERVAL_SECONDS = 1800
 
@@ -47,11 +48,32 @@ def _log(msg):
     print(f'[UPGRADE] {msg}')
 
 
+def _account():
+    try:
+        from smart.economy import _account as account
+        return account()[0]
+    except Exception:
+        return None
+
+
+def _timer(cfg, kind):
+    """FIX (24 Dec): the wait between two looks counts per account (one account's look made the others wait
+    too), and the bot looks again at once when other upgrades are chosen."""
+    only = cfg.get('AUTO_UPGRADE_ONLY') if kind in planner.FILTER_KINDS else ''
+    return kind, _account(), str(cfg.get(upgrade_names.SETTING.get(kind)) or ''), str(only or '')
+
+
+def _same_page(a, b):
+    """The list did not move (a row or two can be animated)."""
+    a, b = (cv2.cvtColor(s[LIST_Y[0]:LIST_Y[1], LIST_X[0]:LIST_X[1]], cv2.COLOR_BGR2GRAY) for s in (a, b))
+    return (cv2.absdiff(a, b) > 25).mean() < 0.06
+
+
 def due(cfg, kind):
     key = {'builders': 'AUTO_UPGRADE_BUILDINGS', 'lab': 'AUTO_UPGRADE_LAB',
            'equipment': 'AUTO_UPGRADE_EQUIPMENT', 'pets': 'AUTO_UPGRADE_PETS',
            'bb_builders': 'BB_AUTO_UPGRADE', 'bb_lab': 'BB_AUTO_LAB', 'bb_walls': 'BB_UPGRADE_WALLS'}[kind]
-    return bool(cfg.get(key, False)) and time.time() >= _state['next_run'].get(kind, 0.0)
+    return bool(cfg.get(key, False)) and time.time() >= _state['next_run'].get(_timer(cfg, kind), 0.0)
 
 
 def _menu_open(vision):
@@ -238,8 +260,8 @@ def _free_count(vision, kind, screen=None):
     return None
 
 
-def _try_card(vision, screen, card, kind, dry_run, free_before=None):
-    sig = _signature(screen, card)
+def _try_card(vision, screen, card, kind, dry_run, free_before=None, cfg=None):
+    sig = _account(), _signature(screen, card)
     if sig in _state['skip_rows']:
         return False
     y1, y2 = card
@@ -254,6 +276,17 @@ def _try_card(vision, screen, card, kind, dry_run, free_before=None):
         return False
     import smart
     if planner.block_hero_upgrade(smart.config(), vision, window):   # Smart page: no hero upgrades in a war
+        _close_window(vision)
+        return False
+    allowed = planner.window_allowed(cfg, kind, window, screen, card)
+    if allowed is None:                                      # the title can still be on its way in
+        time.sleep(0.8)
+        window = vision.grab()
+        allowed = planner.window_allowed(cfg, kind, window, screen, card)
+        if allowed is None:
+            _log(f'{kind}: the title of the upgrade window cannot be read, closing it. '
+                 f'Screen saved to {_save(window, "title")}')
+    if not allowed:
         _close_window(vision)
         return False
     confirm = _green_confirm(vision, window)
@@ -289,7 +322,7 @@ def _try_card(vision, screen, card, kind, dry_run, free_before=None):
 
 def run_tab(vision, cfg, kind, free=None, dry_run=False):
     """Start up to `free` upgrades from one tab. Returns how many were started."""
-    _state['next_run'][kind] = time.time() + planner.interval(cfg, INTERVAL_SECONDS)
+    _state['next_run'][_timer(cfg, kind)] = time.time() + planner.interval(cfg, INTERVAL_SECONDS)
     if not open_menu(vision):
         _log('Build menu did not open')
         return 0
@@ -304,17 +337,19 @@ def run_tab(vision, cfg, kind, free=None, dry_run=False):
         return 0
     started = 0
     tried_y = set()            # rows already opened in this run (some rows animate, e.g. crafting)
-    scrolled = 0
-    for _scroll in range(MAX_SCROLLS + 4):
+    scrolled, still = 0, 0
+    chosen_only = planner.filtered(cfg, kind)
+    max_scrolls = MAX_SCROLLS_CHOSEN if chosen_only else MAX_SCROLLS
+    for _scroll in range(max_scrolls + 4):
         for card in planner.order_cards(cfg, screen, find_cards(screen)):
             key_y = (scrolled, card[0] // 20)
             if (not card_affordable(screen, card) or key_y in tried_y
-                    or _signature(screen, card) in _state['skip_rows']
+                    or (_account(), _signature(screen, card)) in _state['skip_rows']
                     or not planner.card_allowed(cfg, kind, screen, card)):
                 continue
             tried_y.add(key_y)
             free_before = None if dry_run else _free_count(vision, kind, screen)
-            if _try_card(vision, screen, card, kind, dry_run, free_before):
+            if _try_card(vision, screen, card, kind, dry_run, free_before, cfg):
                 started += 1
                 if dry_run or started >= min(free, MAX_PER_RUN):
                     close_menu(vision)
@@ -331,12 +366,21 @@ def run_tab(vision, cfg, kind, free=None, dry_run=False):
             screen = vision.grab()
             break
         else:
-            if scrolled >= MAX_SCROLLS:
+            if scrolled >= max_scrolls:
                 break
+            page = screen
             swipe(*SCROLL, duration=500)
             scrolled += 1
             time.sleep(1.0)
             screen = vision.grab()
+            if chosen_only:                                  # the end of the list, or one swipe that was lost
+                if not _same_page(page, screen):
+                    still = 0
+                elif still:
+                    break
+                else:
+                    still = 1
+                    scrolled -= 1                            # still the same rows: they are not tried again
             continue
     close_menu(vision)
     if not started:
@@ -354,7 +398,7 @@ def run_bb(vision, cfg, dry_run=False, pause_if_needed=None):
         if free:
             total += run_tab(vision, cfg, 'bb_builders', free, dry_run)
         else:
-            _state['next_run']['bb_builders'] = time.time() + INTERVAL_SECONDS
+            _state['next_run'][_timer(cfg, 'bb_builders')] = time.time() + INTERVAL_SECONDS
     if due(cfg, 'bb_lab'):
         total += run_tab(vision, cfg, 'bb_lab', None, dry_run)
     if due(cfg, 'bb_walls') and not dry_run:
@@ -364,7 +408,7 @@ def run_bb(vision, cfg, dry_run=False, pause_if_needed=None):
         # FIX (19 Dec, GitHub issue 4: "doesn't check my Elixir and Gold after every loop"): this waited
         # the 30-minute upgrade interval, so in Builder Base only mode 6 of 8 loops never looked. The
         # check is only two numbers (the Build menu opens once one of them is enough): every visit.
-        _state['next_run']['bb_walls'] = time.time() + 60
+        _state['next_run'][_timer(cfg, 'bb_walls')] = time.time() + 60
         if (vision.read_builders_free() or 0) > 0:
             import adb as adb_module
             import walls
@@ -383,13 +427,15 @@ def run(vision, cfg, dry_run=False):
     total = 0
     planner.note_home_screen(cfg, vision)
     if due(cfg, 'builders'):
-        free = vision.read_builders_free()
+        seen = vision.read_builders_free()
         reserve = int(cfg.get('AUTO_UPGRADE_KEEP_BUILDERS', 0) or 0)
-        free = None if free is None else max(0, free - reserve)
+        free = None if seen is None else max(0, seen - reserve)
+        _log('builders: the number of free builders cannot be read' if seen is None else
+             f'builders: {seen} free, {reserve} kept free, {free} to use')
         if free:
             total += run_tab(vision, cfg, 'builders', free, dry_run)
         else:
-            _state['next_run']['builders'] = time.time() + planner.interval(cfg, INTERVAL_SECONDS)
+            _state['next_run'][_timer(cfg, 'builders')] = time.time() + planner.interval(cfg, INTERVAL_SECONDS)
     for kind in ('lab', 'pets', 'equipment'):
         if due(cfg, kind):
             total += run_tab(vision, cfg, kind, None if kind != 'equipment' else 1, dry_run)

@@ -157,6 +157,7 @@ def stylesheet(scheme, scale=1.0, rtl=False):
 QMainWindow, QWidget#Root {{ background: {c['bg']}; }}
 QWidget#Sidebar {{ background: {c['surface']}; border-right: 1px solid {c['border']}; }}
 QWidget#Content, QScrollArea, QScrollArea > QWidget > QWidget#Page {{ background: {c['bg']}; border: none; }}
+QScrollArea#NavArea, QWidget#NavList {{ background: transparent; border: none; }}
 QLabel {{ background: transparent; }}
 QLabel#Wordmark {{ font-family: '{display_family()}'; font-size: {pt(25)}; letter-spacing: 1px; }}
 QLabel#PageTitle {{ font-family: '{display_family()}'; font-size: {pt(26)}; letter-spacing: 1px; }}
@@ -200,6 +201,14 @@ QPushButton#Nav:focus {{ border: {focus_w}px solid {c['focus']}; }}
 QPushButton#Segment {{ border-radius: 9px; padding: 7px 12px; background: {c['surface2']}; color: {c['muted']}; }}
 QPushButton#Segment:checked {{ background: {c['primary']}; color: {c['primary_text']}; border-color: {c['primary']}; }}
 
+QToolButton#Pick {{
+    background: {c['surface2']}; border: 2px solid {c['border']}; border-radius: 10px; padding: 6px;
+    font-size: {pt(9.5)}; font-weight: 600; color: {c['muted']};
+}}
+QToolButton#Pick:hover {{ background: {c['surface3']}; }}
+QToolButton#Pick:checked {{ border: 2px solid {c['primary']}; background: {c['surface3']}; color: {c['text']}; }}
+QToolButton#Pick:focus {{ border: {focus_w}px solid {c['focus']}; }}
+
 QLineEdit, QSpinBox, QDoubleSpinBox, QComboBox, QPlainTextEdit {{
     background: {c['surface2']}; border: 1px solid {c['border']}; border-radius: 9px;
     padding: 6px 10px; font-size: {pt(10.5)}; selection-background-color: {c['primary']};
@@ -231,6 +240,7 @@ QSlider::handle:horizontal:focus {{ border: {focus_w + 1}px solid {c['focus']}; 
 QProgressBar {{ background: {c['surface2']}; border: 1px solid {c['border']}; border-radius: 8px; text-align: center; height: 16px; }}
 QProgressBar::chunk {{ background: {c['primary']}; border-radius: 7px; }}
 QScrollBar:vertical {{ background: transparent; width: 12px; margin: 2px; }}
+QScrollArea#NavArea QScrollBar:vertical {{ width: 8px; margin: 0px; }}
 QScrollBar::handle:vertical {{ background: {c['surface3']}; border-radius: 5px; min-height: 30px; }}
 QScrollBar::handle:vertical:hover {{ background: {c['border']}; }}
 QScrollBar::add-line, QScrollBar::sub-line {{ height: 0; width: 0; }}

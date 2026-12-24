@@ -845,6 +845,7 @@ def run_farming(adb, vision, stats, active_config, pause_if_needed,
             stars = vision.detect_battle_end_stars()
             stats.total_attacks += 1
             stats.record_stars(stars)
+            stats.record_townhall(vision.last_th_name)
             # new: per-battle result line, so strategies can be compared from the session log
             print(f"[BATTLE] Result: {stars} star(s), loot {gold}/{elixir}/{dark} "
                   f"({strategy or '?'})")

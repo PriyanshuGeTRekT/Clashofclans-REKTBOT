@@ -168,7 +168,7 @@ After changing the resolution or DPI, **restart the emulator**.
 | **50% Loot Maxxing** | One switch for fast 1-star loot attacks: 50% damage gives the star, the star gives the loot bonus, and the battle ends in about 15 seconds instead of 3 minutes. Every troop, spell, hero and siege machine goes in, and every attack is varied. [More below.](#50-loot-maxxing) |
 | **Farming attacks** | Searches for bases with the loot you want and attacks them with your chosen strategy: Electro Dragons, Dragons + Riders, Valkyrie Quake, Super Minions, Super Barbarians, BArch/Goblins, Thrower Smash or any MyBot/PHMOD-style CSV script. It uses the strategy that matches the army you actually trained. |
 | **Every card used** | Whatever the strategy didn't place itself is used for what it is. Troops go in by role (tanks first, then wall breakers, air and melee troops, swarms, ranged troops, healers last), the siege machine from the side nearest the Town Hall, and every spell at its own moment: Rage, Haste and Heal on the troops as they move in, Freeze, Poison and the like just ahead of them, Earthquake and Lightning on the core, Clone on the troops right after they go in, Revive late. The whole battle bar, every page of a scrolling bar, is checked again about every 20 seconds, so troops and spells a reward or an event adds during the battle are used too. (50% Loot Maxxing places its own cards.) |
-| **Village chores** | Collects resources and the loot cart, claims free event rewards, removes obstacles (trees, bushes, trunks and stumps, also with snow on them; no builder needed), and runs building, hero, lab, pet, equipment and wall upgrades. Walls start when a storage is 90% full, or at the percentage you set. It also handles the Helper Hut and keeps Super Troops boosted. |
+| **Village chores** | Collects resources and the loot cart, claims free event rewards, removes obstacles (trees, bushes, trunks and stumps, also with snow on them; no builder needed), and runs building, hero, lab, pet, equipment and wall upgrades. You can tick exactly which buildings, heroes, research, pets, equipment and wall levels may be upgraded. Walls start when a storage is 90% full, or at the percentage you set. It also handles the Helper Hut and keeps Super Troops boosted. |
 | **Builder Base** | Builder Base battles on a timer, or a **Builder Base only** mode, plus Builder Base upgrades and walls. An optional quick-battle mode drops one troop and surrenders, for fast visits. |
 | **Donation-only mode** | No attacks: the bot keeps the clan chat open and donates the moment a request appears (Clan & Events → Donations). |
 | **Donate what is asked for** | When a clan request names the troops and spells it wants, the bot gives exactly those; other requests get your own "What to donate" list (Clan & Events → Donations). In that list a count of `max` (for example `troop_valkyrie:max`) gives as many as the request takes, whatever the castle size. Between attacks the bot looks for requests every 5 minutes, or as often as you set (**Look for requests every**); the dashboard counts what was donated. |
@@ -200,6 +200,8 @@ The idea: **50% damage gives 1 star, and the star unlocks the attack's star bonu
 
 **Every attack is different.** Tap spots, spacing, sweep direction, which top edge each hero takes, hero order, every pause (centred on the replay's own rhythm), where the spells land, when the abilities fire, and the exit point (a random 50–56%) all change from attack to attack. This makes the bot look much less mechanical, but no bot is undetectable (see [Fair play](#fair-play)).
 
+**In waves, if you like.** With **Deploy in waves** the troops go in as 2 to 4 waves with a pause in between, and up to 30% of them can be kept for the end. It is off unless you turn it on, and a battle then takes longer.
+
 **To use it:**
 1. In the game, save the replay army in a free army slot.
 2. In the app, open **Attack → 50% Loot Maxxing** and switch it on.
@@ -213,7 +215,7 @@ The idea: **50% damage gives 1 star, and the star unlocks the attack's star bonu
 
 | Page | What's there |
 |---|---|
-| **Dashboard** | The big **START / STOP** button, live loot and stars, quick switches and recent activity. |
+| **Dashboard** | The big **START / STOP** button, live loot and stars, the Town Halls attacked, quick switches and recent activity. |
 | **Attack** | Strategy and army, minimum loot, ending battles early, ranked tournaments and Clan War. |
 | **Village** | Collecting, upgrades, Helper Hut and Super Troops. |
 | **Builder Base** | Battles, Builder Base only mode and upgrades. |
@@ -222,7 +224,7 @@ The idea: **50% damage gives 1 star, and the star unlocks the attack's star bonu
 | **Accounts** | Several Supercell ID accounts: order, on/off, per-account settings. |
 | **Emulator** | Pick your emulator, find it, test the connection, and the scenery zoom calibration. |
 | **Logs** | Everything the bot does, live, with filters and search. |
-| **Appearance & Help** | Colour scheme (Rekt Night, Rekt Day, **High Contrast**), text size, reduce motion and the app's **language** (14 languages). |
+| **Appearance & Help** | Colour scheme (Rekt Night, Rekt Day, **High Contrast**), text size, reduce motion and the app's **language** (24 languages). |
 | **Smart** | Optional extras: self-healing after game updates, spend-aware targeting, upgrade planner, plain-word goals, Telegram remote, Discord messages, session replay, web dashboard and multi-emulator farm. |
 
 Settings are locked while the bot runs. Stop it to change them.

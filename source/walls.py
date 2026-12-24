@@ -7,6 +7,7 @@ import numpy as np
 import cv2
 from actions import click_point, click_point_raw, open_home_menu, close_home_menu, close_home_menu_and_reset
 import fixed_points as fp
+from smart import upgrade_names
 
 MAX_SCROLLS = 8
 MAX_SEARCH_LOOPS = 11
@@ -34,12 +35,17 @@ _skip_until = {}               # (village key, 'gold' / 'elixir') -> time: no wa
 
 def _village_key(village='home'):
     """FIX (23 Dec, issue 21): kept per account. One account without walls to upgrade stopped the wall
-    upgrades of every other account for an hour, again and again."""
+    upgrades of every other account for an hour, again and again. The chosen wall levels are part of it: with
+    other levels chosen the bot looks again at once."""
+    levels = ()
+    if village == 'home':
+        import smart
+        levels = tuple(sorted(upgrade_names.wall_levels(smart.config())))
     try:
         from smart.economy import _account
-        return village, _account()[0]
+        return village, _account()[0], levels
     except Exception:
-        return village, None
+        return village, None, levels
 
 
 def any_left(village='home', resource=None):
@@ -234,7 +240,7 @@ def _row_price(screen, row):
         return None
 
 
-def _select_row_for(dev, vision, want, tried=None, failed=None, info=None):
+def _select_row_for(dev, vision, want, tried=None, failed=None, info=None, levels=(), refused=None):
     """FIX (18 Dec, GitHub issue 4: Builder Base elixir walls "never get upgraded"): the Build menu
     lists one "Wall x N" row per wall level and only some levels take elixir, but the lowest row on
     the page was always taken, so the elixir pass ended with "No elixir upgrade button" every time.
@@ -242,9 +248,12 @@ def _select_row_for(dev, vision, want, tried=None, failed=None, info=None):
     one shows an Upgrade button for `want`. Returns True when such a row is selected.
     tried: pictures of the rows looked at on earlier pages (a page shows some of them again).
     failed: rows that showed no buttons at all (a slow menu, a missed tap): they get a second try.
-    info: gets the price of one wall of the selected row."""
+    info: gets the price of one wall of the selected row.
+    levels: only walls of these levels (empty: all). A level that cannot be read is not upgraded.
+    refused: gets the levels that were not chosen, in the order they were seen."""
     tried = [] if tried is None else tried
     failed = [] if failed is None else failed
+    refused = [] if refused is None else refused
     screen = vision.grab()
     rows = _wall_rows(vision, screen)
     rows.sort(key=lambda r: (_row_resource(screen, r) != want, -r[1]))   # matching icon, cheapest first
@@ -254,7 +263,27 @@ def _select_row_for(dev, vision, want, tried=None, failed=None, info=None):
             continue
         buttons = {}
         if select_wall_row_new_ui(dev, vision, row):
-            buttons = _ui_upgrade_buttons(vision, vision.grab())
+            screen_now = vision.grab()
+            buttons = _ui_upgrade_buttons(vision, screen_now)
+            if want in buttons and levels:
+                level = read_level(vision, screen_now)
+                if level is None:                            # the text can still be on its way in
+                    time.sleep(0.6)
+                    level = read_level(vision, vision.grab())
+                if level and refused and refused[-1] == level:
+                    # every level has one row: the last walls are still selected, this tap did not arrive
+                    print(f'[WALL]The tap on the walls at y={row[1]} did not arrive')
+                    failed.append(picture)
+                    continue
+                if level not in levels:
+                    if level:
+                        refused.append(level)
+                    failed[:] = [f for f in failed if not _same_row(picture, f)]
+                    print(f'[WALL]The walls at y={row[1]} are level {level}: not a chosen level' if level else
+                          f'[WALL]The level of the walls at y={row[1]} cannot be read, leaving them alone. '
+                          f'Screen saved to {_save_screen(vision, "level")}')
+                    tried.append(picture)
+                    continue
             if want in buttons:
                 if info is not None:
                     info['price'] = _row_price(screen, row)
@@ -271,7 +300,8 @@ def _select_row_for(dev, vision, want, tried=None, failed=None, info=None):
     return False
 
 
-def find_wall_entry(adb, vision, pause_if_needed=None, open_menu=None, new_ui=True, want=None, info=None):
+def find_wall_entry(adb, vision, pause_if_needed=None, open_menu=None, new_ui=True, want=None, info=None,
+                    levels=()):
     """open_menu: opens the Build menu on the right tab (default: home village Buildings tab).
     want: 'gold' / 'elixir' - pick a wall row that can be paid with it (new interface); every page of
     the list is looked at. Returns 'other' when there are walls but none takes `want`, 'failed' when the
@@ -279,7 +309,7 @@ def find_wall_entry(adb, vision, pause_if_needed=None, open_menu=None, new_ui=Tr
     pause = pause_if_needed
     v = vision
     dev = adb
-    tried, failed = [], []
+    tried, failed, refused = [], [], []
     for attempt in range(2):
         if open_menu:
             open_menu()
@@ -299,7 +329,7 @@ def find_wall_entry(adb, vision, pause_if_needed=None, open_menu=None, new_ui=Tr
             if wall_pos and new_ui:
                 print('[WALL]Found wall upgrade')
                 if want:
-                    if _select_row_for(dev, v, want, tried, failed, info):
+                    if _select_row_for(dev, v, want, tried, failed, info, levels, refused):
                         return True
                     wall_pos = None            # further up there may be other wall levels
                 elif select_wall_row_new_ui(dev, v, wall_pos):
@@ -530,7 +560,7 @@ def _walls_paid(before, after, price, asked):
     return asked
 
 
-def _upgrade_with(dev, v, stats, resource, open_menu, close_menu, pause, village):
+def _upgrade_with(dev, v, stats, resource, open_menu, close_menu, pause, village, levels=()):
     """Upgrade walls with one resource until it runs out: (walls upgraded, the list still has walls)."""
     total = 0
     single = False
@@ -540,7 +570,8 @@ def _upgrade_with(dev, v, stats, resource, open_menu, close_menu, pause, village
         if callable(pause):
             pause()
         info = {}
-        entry = find_wall_entry(dev, v, pause_if_needed=pause, open_menu=open_menu, want=resource, info=info)
+        entry = find_wall_entry(dev, v, pause_if_needed=pause, open_menu=open_menu, want=resource, info=info,
+                                levels=levels)
         if not entry:
             return total, False
         if entry == 'failed':
@@ -549,7 +580,7 @@ def _upgrade_with(dev, v, stats, resource, open_menu, close_menu, pause, village
             close_menu()
             return total, True
         if entry == 'other':
-            print(f'[WALL]No wall can be paid with {resource} now')
+            print(f'[WALL]No wall {"of the chosen levels " if levels else ""}can be paid with {resource} now')
             _skip_resource(village, resource, WALL_NONE_RECHECK_SECONDS)
             close_menu()
             return total, True
@@ -628,6 +659,12 @@ def upgrade_walls(adb, vision, stats=None, cfg=None, pause_if_needed=None, villa
             close_home_menu(dev, v)
     if not any_left(village):
         return None  # FIX: no upgradeable walls on the last search (logged then)
+    # NEW (24 Dec, idea and first version from a contributor): only the wall levels chosen in the settings
+    levels = upgrade_names.wall_levels(cfg) if village == 'home' else set()
+    if 0 in levels:
+        print('[WALL]"Which wall levels" holds no wall level, so no walls are upgraded. Choose the levels again')
+        _no_walls_by_village[_village_key(village)] = time.time() + WALL_NONE_RECHECK_SECONDS
+        return None
     print('[WALL]Checking loot for wall upgrades')
     if village == 'bb':
         # The Builder Base storage bars do not fill like the home ones (read 0 % at 591,831 gold, live
@@ -656,7 +693,7 @@ def upgrade_walls(adb, vision, stats=None, cfg=None, pause_if_needed=None, villa
         # FIX (24 Dec, issue 26 "only gold and then only elixir"): one batch of one wall level was all a
         # visit did per resource, only the wall rows of one list page were tried, and a gold batch that
         # stopped took the elixir pass with it. Now each resource is used until it runs out.
-        count, seen = _upgrade_with(dev, v, st, resource, open_menu, close_menu, pause, village)
+        count, seen = _upgrade_with(dev, v, st, resource, open_menu, close_menu, pause, village, levels)
         total += count
         if not seen:
             break                             # the list has no wall at all: the same for the other one
@@ -681,6 +718,7 @@ def upgrade_walls(adb, vision, stats=None, cfg=None, pause_if_needed=None, villa
 # is one Upgrade button per resource; the icon next to its cost tells which.
 WALL_UI_REGION = (150, 380, 1170, 900)      # left of the Build menu panel (it starts at x ~1170)
 WALL_UI_THRESHOLD = 0.72
+WALL_TITLE_REGION = (160, 400, 1170, 800)   # "Wall (Level 15)", right above the buttons
 WALL_UI_MAX_ADD10 = 30                      # at most 300 walls per upgrade
 _WALL_UI_KEYS = ('wallui_more', 'wallui_upgrade_one', 'wallui_upgrade_multi', 'wallui_add10',
                  'wallui_add1', 'wallui_remove')
@@ -706,6 +744,45 @@ def _ui_find(vision, screen, key, threshold=WALL_UI_THRESHOLD):
         hits.append((x1 + loc[0] + tw // 2, y1 + loc[1] + th // 2, x1 + loc[0], y1 + loc[1], float(score)))
         res[max(0, loc[1] - th):loc[1] + th, max(0, loc[0] - tw):loc[0] + tw] = -1
     return hits
+
+
+def read_level(vision, screen):
+    """The level in "Wall (Level 15)" or "Wall (Level 15)x 4" above the buttons of the selected walls, or
+    None. The digits are only taken when every piece up to the closing bracket is one: 19 never becomes 1."""
+    from smart import planner
+    title, bracket = (vision.templates.get(k) for k in ('wallui_title', 'wallui_bracket'))
+    if not title or not bracket:
+        return None
+    x1, y1, x2, y2 = WALL_TITLE_REGION
+    b, g, r = (screen[y1:y2, x1:x2, i].astype(int) for i in range(3))
+    # cream letters; the labels of the village around them are white
+    cream = ((r > 215) & (g > 215) & (b > 120) & (b < 222) & (r - b > 25)).astype(np.uint8) * 255
+    _mn, score, _ml, (x, y) = cv2.minMaxLoc(cv2.matchTemplate(cream, title['img'], cv2.TM_CCOEFF_NORMED))
+    if score < 0.87:                            # walls 0.98, other buildings 0.86 at most
+        return None
+    line = cream[max(0, y - 2):y + title['h'] + 2, x + title['w']:x + title['w'] + 90]
+    _n, _labels, stats, _c = cv2.connectedComponentsWithStats(line)
+
+    def fit(piece, sample):
+        return float(cv2.matchTemplate(piece, sample.astype(np.float32), cv2.TM_CCOEFF_NORMED).max())
+
+    digits, end = '', 0
+    for px, py, pw, ph, area in sorted(tuple(int(n) for n in s) for s in stats[1:]):
+        if ph < 22 or area < 60:                # a spark, or a piece of a label
+            continue
+        if px - end > (22 if not digits else 8):
+            return None                         # a digit is missing in between
+        end = px + pw
+        piece = cv2.resize(line[py:py + ph, px:px + pw], None, fx=2, fy=2, interpolation=cv2.INTER_LINEAR)
+        piece = cv2.resize(cv2.threshold(piece, 180, 255, cv2.THRESH_BINARY)[1], (20, 28)).astype(np.float32)
+        if fit(piece, bracket['img']) >= 0.8:
+            return int(digits) if digits and int(digits) in upgrade_names.WALL_LEVELS else None
+        best, digit = max((fit(piece, sample), d) for d, samples in planner._cost_samples().items()
+                          for sample in samples)
+        if best < 0.62:
+            return None
+        digits += digit
+    return None
 
 
 def _ui_upgrade_buttons(vision, screen):

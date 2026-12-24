@@ -16,6 +16,7 @@ class Stats:
         A.stars_1 = 0
         A.stars_2 = 0
         A.stars_3 = 0
+        A.townhalls = {}             # NEW (24 Dec): Town Hall level -> attacks; None: not recognised
         A.walls_upgraded = 0
         A.troops_donated = 0
         A.spells_donated = 0
@@ -49,6 +50,11 @@ class Stats:
             A.stars_2 += 1
         elif n == 3:
             A.stars_3 += 1
+
+    def record_townhall(A, name):
+        """name: 'th17' as vision.last_th_name has it, or None."""
+        level = int(name[2:]) if name and name[:2] == 'th' and name[2:].isdigit() else None
+        A.townhalls = {**A.townhalls, level: A.townhalls.get(level, 0) + 1}     # the window reads it meanwhile
 
     def update_hourly_rates(A):
         now = time.time()

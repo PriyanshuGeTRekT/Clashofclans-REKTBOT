@@ -116,6 +116,8 @@ WAR_STRATEGY_CHOICES = [  # MainWindow._WAR_STRATEGIES
     ('csv', 'Custom Script (CSV)'),
 ]
 
+WAVE_ORDER_CHOICES = [('main', 'Main troop'), ('others', 'Other troops')]
+
 ARMY_SLOT_CHOICES = [(i, f'Slot {i + 1}') for i in range(8)] + [(8, 'Current Army')]
 
 EMULATOR_CHOICES = [  # (key, display name, default ADB port) -- startup.EMULATOR_CONFIGS order
@@ -165,6 +167,9 @@ SETTINGS = [
     _s('WALL_MIN_FILL', 'Walls start at (% of the storage)', 'int', 90, P, 'General: Wall Upgrades',
        'Gold (or elixir) goes into walls once its storage is at least this full, in percent. Needs a free builder; builders kept free count.',
        depends_on='UPGRADE_WALLS', min=10, max=100, step=5),
+    _s('WALL_LEVELS', 'Which wall levels', 'text', '', P, 'General: Wall Upgrades',
+       'Only walls that are at a ticked level now are upgraded (15 = from 15 to 16). Nothing ticked means every '
+       'level.', depends_on='UPGRADE_WALLS'),
     _s('ATTACK_MIN_GOLD', 'Min Gold', 'int', 0, P, 'General: Attack Filter',
        'Only attack a searched base whose gold is at least this much (ignored by XP farming).',
        min=0, max=50_000_000, step=200_000, widget='attack_gold', saved_by='update_general',
@@ -237,6 +242,19 @@ SETTINGS = [
     _s('LOOTMAX_HUMANIZE', 'Vary every attack (human-like)', 'bool', True, P, 'Attack: 50% Loot Maxxing',
        'Randomises tap spots, spacing, sweep direction, hero sides and order, every pause and the exit point, so no two attacks look the same.',
        depends_on='LOOTMAX_ENABLED'),
+    _s('WAVES_ENABLED', 'Deploy in waves', 'bool', False, P, 'Attack: 50% Loot Maxxing',
+       'The troops go in as several waves with a pause in between, instead of all at once.',
+       depends_on='LOOTMAX_ENABLED'),
+    _s('WAVES_COUNT', 'Number of waves', 'int', 2, P, 'Attack: 50% Loot Maxxing', '',
+       depends_on=['LOOTMAX_ENABLED', 'WAVES_ENABLED'], min=2, max=4, step=1),
+    _s('WAVES_PAUSE', 'Seconds between waves', 'int', 4, P, 'Attack: 50% Loot Maxxing', '',
+       depends_on=['LOOTMAX_ENABLED', 'WAVES_ENABLED'], min=1, max=10, step=1),
+    _s('WAVES_ORDER', 'Who goes first in a wave', 'choice', 'main', P, 'Attack: 50% Loot Maxxing',
+       'The main troop is the dragon of the army, or else the biggest group.',
+       depends_on=['LOOTMAX_ENABLED', 'WAVES_ENABLED'], choices=WAVE_ORDER_CHOICES),
+    _s('WAVES_KEEP', 'Keep troops for the end (%)', 'int', 0, P, 'Attack: 50% Loot Maxxing',
+       'This share of every troop goes in last, after the heroes and spells. 0 = none.',
+       depends_on=['LOOTMAX_ENABLED', 'WAVES_ENABLED'], min=0, max=30, step=5),
 
     # ------------------------------------------------------------------ Pro Features page (hand-built boxes)
     _s('WAR_ATTACKS_ENABLED', 'Attack in Clan War and CWL (uses real war attacks)', 'bool', False, P, 'Pro Features: Clan War / CWL',
@@ -299,6 +317,18 @@ SETTINGS = [
        'Leave empty for everything. Otherwise only Build menu rows whose name holds one of these words, '
        'e.g. "king, queen, warden" or "eagle, inferno". Also used on the Builder Base. Needs Tesseract '
        '(included with the installers).', depends_on='AUTO_UPGRADE_BUILDINGS'),
+    _s('UPGRADE_PICK_BUILDINGS', 'Which buildings and heroes', 'text', '', P, 'Pro: Auto Upgrades (first affordable upgrade in the game Build menu list)',
+       'Tick what may be upgraded. Nothing ticked means everything. Needs Tesseract (included with the '
+       'installers).', depends_on='AUTO_UPGRADE_BUILDINGS'),
+    _s('UPGRADE_PICK_LAB', 'Which research', 'text', '', P, 'Pro: Auto Upgrades (first affordable upgrade in the game Build menu list)',
+       'Tick what may be upgraded. Nothing ticked means everything. Needs Tesseract (included with the '
+       'installers).', depends_on='AUTO_UPGRADE_LAB'),
+    _s('UPGRADE_PICK_PETS', 'Which pets', 'text', '', P, 'Pro: Auto Upgrades (first affordable upgrade in the game Build menu list)',
+       'Tick what may be upgraded. Nothing ticked means everything. Needs Tesseract (included with the '
+       'installers).', depends_on='AUTO_UPGRADE_PETS'),
+    _s('UPGRADE_PICK_EQUIPMENT', 'Which equipment', 'text', '', P, 'Pro: Auto Upgrades (first affordable upgrade in the game Build menu list)',
+       'Tick what may be upgraded. Nothing ticked means everything. Needs Tesseract (included with the '
+       'installers).', depends_on='AUTO_UPGRADE_EQUIPMENT'),
     _s('AUTO_UPGRADE_MIN_COST', 'Skip upgrades cheaper than (gold/elixir)', 'int', 0, P, 'Pro: Auto Upgrades (first affordable upgrade in the game Build menu list)',
        '0 = off. Gold and elixir upgrades below this price are left alone, so builders go to the big '
        'ones. Dark elixir upgrades (heroes) are never held back by it.', depends_on='AUTO_UPGRADE_BUILDINGS',

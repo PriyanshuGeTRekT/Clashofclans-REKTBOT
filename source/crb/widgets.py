@@ -377,10 +377,16 @@ class StatusPill(QLabel):
         super().__init__(parent)
         self._scheme = scheme
         self._state = 'Idle'
+        self._short = False
         self.set_state('Idle')
 
     def set_scheme(self, scheme):
         self._scheme = scheme
+        self.set_state(self._state)
+
+    def set_short(self, short):
+        """Only the dot, for the narrow menu: the words are in the tooltip."""
+        self._short = short
         self.set_state(self._state)
 
     def set_state(self, state):
@@ -388,7 +394,10 @@ class StatusPill(QLabel):
         c = theme.colors(self._scheme)
         color = {'Running': c['success'], 'Paused': c['warning'], 'Stopped': c['muted'],
                  'Idle': c['muted'], 'Error': c['danger'], 'Starting': c['info']}.get(state, c['info'])
-        self.setText(f'● {tr(state)}')
+        # the narrow menu has room for one sign: a different one per state, not the colour alone
+        sign = {'Running': '►', 'Paused': 'II', 'Stopped': '■', 'Error': '!', 'Starting': '…', 'Stopping': '…'}
+        self.setText(sign.get(state, '●') if self._short else f'● {tr(state)}')
+        self.setToolTip(tr('Bot status: {0}').format(tr(state)))
         self.setAccessibleName(tr('Bot status: {0}').format(tr(state)))
         self.setStyleSheet(f'QLabel {{ color: {color}; border: 1px solid {color}; border-radius: 12px;'
                            f' padding: 4px 12px; font-weight: 700; }}')

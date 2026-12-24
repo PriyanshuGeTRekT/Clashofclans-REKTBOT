@@ -39,6 +39,26 @@ def runtime_root():
     return Path(os.environ.get('CRB_MAIN_RUNTIME') or Path(__file__).resolve().parents[2] / 'runtime')
 
 
+def _refresh_copy(target, copy):
+    """Bring a copied folder up to date. FIX (24 Dec): it was copied once and never again, so after an app
+    update such an emulator copy went on without the new pictures. Attack scripts (CSV) that are there
+    already are left alone: they may have been changed for this emulator."""
+    import shutil
+    for src in target.rglob('*'):
+        dst = copy / src.relative_to(target)
+        try:
+            if src.is_dir():
+                dst.mkdir(parents=True, exist_ok=True)
+                continue
+            if dst.exists():
+                a, b = src.stat(), dst.stat()
+                if target.name == 'CSV' or (a.st_size == b.st_size and abs(a.st_mtime - b.st_mtime) < 3):
+                    continue
+            shutil.copy2(src, dst)
+        except OSError as e:                             # in use (adb.exe), read-only: keep the old file
+            _log(f'{dst.name} could not be updated: {e}')
+
+
 def prepare(name, port, base_cfg=None):
     """Create runtime/instances/<name>/ and point its settings at 127.0.0.1:<port>."""
     root = runtime_root()
@@ -52,7 +72,9 @@ def prepare(name, port, base_cfg=None):
                 os.symlink(target, link, target_is_directory=True)
             except OSError:
                 import shutil
-                shutil.copytree(target, link)            # no symlink rights (Windows): copy once
+                shutil.copytree(target, link)            # no symlink rights (Windows): a copy
+        elif target.is_dir() and link.is_dir() and not os.path.samefile(link, target):
+            _refresh_copy(target, link)
     cfg_path = inst / 'profiles' / 'config.json'
     try:
         cfg = json.loads(cfg_path.read_text(encoding='utf-8'))

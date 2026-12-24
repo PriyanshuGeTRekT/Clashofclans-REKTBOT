@@ -107,7 +107,7 @@ PAGES = [
          'and the battle ends after ~15 s. Replay army: 11 Electro Dragons; Queen, King, Warden, Minion Prince '
          '(+ pets); 11 Earthquake, 2 Freeze, 1 Totem. Other armies work too.', 'star',
          ['LOOTMAX_ENABLED', 'LOOTMAX_ARMY_SLOT', 'LOOTMAX_TARGET_DAMAGE', 'LOOTMAX_USE_ABILITIES',
-          'LOOTMAX_HUMANIZE']),
+          'LOOTMAX_HUMANIZE', 'WAVES_ENABLED', 'WAVES_COUNT', 'WAVES_PAUSE', 'WAVES_ORDER', 'WAVES_KEEP']),
         ('Strategy', 'Pick the attack plan that matches your army.', 'attack',
          ['SELECTED_ATTACK_STRATEGY', 'CSV_ATTACK_SCRIPT', 'CSV_USE_REDLINE', 'SELECTED_ARMY_SLOT']),
         ('Which bases to attack', 'Bases with less loot than this are skipped (Next).', 'gold',
@@ -125,8 +125,9 @@ PAGES = [
         ('Resources', '', 'gold',
          ['COLLECT_RESOURCES', 'COLLECT_LOOT_CART', 'CLAIM_EVENT_REWARDS', 'REMOVE_OBSTACLES']),
         ('Upgrades', 'These spend your resources: each one is off until you turn it on.', 'builder',
-         ['AUTO_UPGRADE_BUILDINGS', 'AUTO_UPGRADE_KEEP_BUILDERS', 'AUTO_UPGRADE_ONLY', 'AUTO_UPGRADE_MIN_COST', 'AUTO_UPGRADE_LAB', 'AUTO_UPGRADE_PETS',
-          'AUTO_UPGRADE_EQUIPMENT', 'UPGRADE_WALLS', 'WALL_MIN_FILL']),
+         ['AUTO_UPGRADE_BUILDINGS', 'UPGRADE_PICK_BUILDINGS', 'AUTO_UPGRADE_KEEP_BUILDERS', 'AUTO_UPGRADE_ONLY',
+          'AUTO_UPGRADE_MIN_COST', 'AUTO_UPGRADE_LAB', 'UPGRADE_PICK_LAB', 'AUTO_UPGRADE_PETS', 'UPGRADE_PICK_PETS',
+          'AUTO_UPGRADE_EQUIPMENT', 'UPGRADE_PICK_EQUIPMENT', 'UPGRADE_WALLS', 'WALL_MIN_FILL', 'WALL_LEVELS']),
         ('Helper Hut', '', 'accounts', ['HELPER_HUT_ENABLED', 'HELPER_APPRENTICE', 'HELPER_LAB_ASSISTANT']),
         ('Super Troops', '', 'star', ['SUPER_TROOP_ENABLED', 'SUPER_TROOPS', 'SUPER_TROOP_USE_POTION']),
     ]),
@@ -193,7 +194,10 @@ def title(key):
 
 
 def help_text(key):
-    return tr(BY_KEY[key]['help'])
+    text = tr(BY_KEY[key]['help'])
+    if key == 'UPGRADE_PICK_BUILDINGS':
+        text += ' ' + tr('What is typed under "{0}" is upgraded too.').format(title('AUTO_UPGRADE_ONLY'))
+    return text
 
 
 def depends_ok(dep, cfg):

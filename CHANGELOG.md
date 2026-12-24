@@ -6,6 +6,26 @@ Under *Fixed*, an entry usually names the problem that was fixed. The newest ver
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [2.1.30] - 2026-12-24
+
+### Added
+- **Choose what is upgraded** (Village → Upgrades): tick the buildings and heroes, research, pets and hero equipment the bot may upgrade. Nothing ticked means everything, as before.
+- **Which wall levels** (Village → Upgrades): only walls of the ticked levels are upgraded. The bot reads the level of the selected wall, and spends nothing when it can't read it.
+- **Deploy in waves** (Attack → 50% Loot Maxxing): the troops go in as 2 to 4 waves with a pause in between. You can choose who goes first and keep up to 30 % of the troops for the end.
+- **Town Halls attacked** on the Dashboard: how many bases of each Town Hall level were attacked since the start.
+- The side menu can be made narrow, with the button next to the version or Ctrl+B.
+
+The first version of these ideas came from a user who sent in a modified copy of the bot. Thank you!
+
+### Changed
+- All of the new options are off until you use them.
+- With only some upgrades chosen, the bot searches the Build menu down to its end. It used to stop after 6 swipes, so with **Only upgrade these** an upgrade far down the list could be missed.
+- The menu scrolls when the window is too low for all pages.
+
+### Fixed
+- With several accounts, looking for upgrades on one account made the others wait up to 30 minutes too.
+- On Windows, an extra emulator copy (Smart → multi-emulator farm) kept the pictures of the version it was made with. It gets the new ones at every start now.
+
 ## [2.1.29] - 2026-12-24
 
 ### Added
@@ -321,6 +341,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Installers for Windows, macOS and Linux.
 - More reliable: reconnects when the emulator drops, restarts a frozen emulator, Stop is instant and safe.
 
+[2.1.30]: https://github.com/PriyanshuGeTRekT/Clashofclans-REKTBOT/releases/tag/v2.1.30
 [2.1.29]: https://github.com/PriyanshuGeTRekT/Clashofclans-REKTBOT/releases/tag/v2.1.29
 [2.1.28]: https://github.com/PriyanshuGeTRekT/Clashofclans-REKTBOT/releases/tag/v2.1.28
 [2.1.27]: https://github.com/PriyanshuGeTRekT/Clashofclans-REKTBOT/releases/tag/v2.1.27
