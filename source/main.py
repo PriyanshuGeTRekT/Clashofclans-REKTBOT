@@ -246,6 +246,7 @@ def check_and_switch_profile_if_needed(profile_manager, adb, vision, global_conf
             pending_under_attack_check = True
             return True
         profile_config = ConfigManager().load(next_profile)
+        ConfigManager().log_own_settings(next_profile)
         merged = global_config.copy()
         merged.update(profile_config)
         active_config = merged
@@ -675,6 +676,7 @@ def main(stats):
                     time.sleep(3)
                     if switched:
                         profile_config = config_manager.load(start_profile)
+                        config_manager.log_own_settings(start_profile)
                         merged = global_config.copy()
                         merged.update(profile_config)
                         active_config = merged

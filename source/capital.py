@@ -47,7 +47,8 @@ HUD_ZONES = ((0, 0, 400, 320), (1230, 0, 1600, 330), (0, 380, 160, 660), (0, 700
              (340, 780, 820, 900), (1270, 380, 1600, 900))
 AIRSHIP_SCALES = (1.0, 1.05, 1.1, 0.95, 0.9, 1.15, 1.2, 0.85, 0.8, 0.7, 0.6, 0.5)
 
-_state = {'next_run': 0.0, 'failed_trips': 0, 'next_contribute': {}, 'failed_contribute': 0}
+_state = {'next_run': 0.0, 'failed_trips': 0, 'next_contribute': {}, 'failed_contribute': 0,
+          'said_off': set()}
 
 # Capital Treasury (NEW, 22 Dec, GitHub issue 11). Seen live at 1600x900: the "i" next to "Clan Capital"
 # lists the upgrades in progress; when every upgrade is done it lists "Capital Treasury". Tapping that line
@@ -282,6 +283,10 @@ def _raid_battle(vision):
 
 def run(adb, vision, cfg, pause_if_needed=None):
     """Use the raid attacks left this weekend. Returns 'done', 'skipped' or 'RECOVERY'."""
+    if not cfg.get('CAPITAL_CONTRIBUTE', False) and _village() not in _state['said_off']:
+        # (24 Dec, issue 11: "doesnt donate capital gold" with the option off for the account being played)
+        _state['said_off'].add(_village())
+        _log('Raids only: "Give Capital Gold to the Capital Treasury" is off for this account')
     _state['next_run'] = time.time() + RECHECK_SECONDS
     if not go_to_capital(vision):
         # FIX (20 Nov): one missed airship switched the raids off for 4 hours. Try again after

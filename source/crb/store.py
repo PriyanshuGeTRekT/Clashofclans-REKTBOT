@@ -2,8 +2,9 @@
 #
 # ConfigManager keeps one global config.json (also the template for new accounts) and one config per
 # account profile. Global keys always go to the global file; everything else goes to the account being
-# edited (or the global file when no account is selected). Emulator settings are also pushed into the
-# adb/startup modules right away, because the bot reads them from there, not from the config (Q6).
+# edited (or, when no account is selected, to the global file and every account without a value of its
+# own). Emulator settings are also pushed into the adb/startup modules right away, because the bot reads
+# them from there, not from the config (Q6).
 # UI-only preferences (theme, text size, window) live in bot.config under "crb_ui".
 import json
 
@@ -38,8 +39,13 @@ class SettingsStore:
             self.cm.save(cfg)
         else:
             cfg = self.cm.load(self.profile)
+            old = self.get(key, cfg)
             cfg[key] = value
+            if self.profile is not None:
+                self.cm.mark_own(cfg, key, value, self.get(key, self.cm.load()))
             self.cm.save(cfg, self.profile)
+            if self.profile is None:                 # the accounts share the main settings
+                self.cm.share_main_change(key, old, value)
         if key.startswith('EMULATOR_'):
             self.apply_emulator()
         return value

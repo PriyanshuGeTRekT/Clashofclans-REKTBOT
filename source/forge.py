@@ -266,8 +266,8 @@ def _spendable(vision, cfg):
     fill = vision.get_loot_bar_fill_ratios()
     rich = [k for k in sorted(fill, key=fill.get, reverse=True) if k in CRAFT_TABS and fill[k] >= FULL_ENOUGH]
     free = vision.read_builders_free() or 0
-    if cfg.get('UPGRADE_WALLS', False) and free > 0 and walls.any_left():
-        rich = [k for k in rich if k == 'dark']     # walls use the gold and elixir first
+    if cfg.get('UPGRADE_WALLS', False) and free > 0:
+        rich = [k for k in rich if k == 'dark' or not walls.any_left('home', k)]     # walls come first
     return rich, max(0, free - int(cfg.get('AUTO_UPGRADE_KEEP_BUILDERS', 0) or 0))
 
 

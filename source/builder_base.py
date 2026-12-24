@@ -519,14 +519,14 @@ def attack_once(vision, pause_if_needed=None, quick=False):
     return False
 
 
-def _bb_chores(vision, cfg):
+def _bb_chores(vision, cfg, pause_if_needed=None):
     """Collect and upgrade while on the Builder Base (Pro: BB collectors, master builder, Star Lab)."""
     import collect
     import upgrades
     if cfg.get('COLLECT_RESOURCES', False):
         collect.run_bb(vision)
     if upgrades.due(cfg, 'bb_builders') or upgrades.due(cfg, 'bb_lab') or upgrades.due(cfg, 'bb_walls'):
-        upgrades.run_bb(vision, cfg)
+        upgrades.run_bb(vision, cfg, pause_if_needed=pause_if_needed)
         zoom_out()
 
 
@@ -559,7 +559,7 @@ def run_only(adb, vision, cfg, stats=None, pause_if_needed=None):
         return 'skipped' if not _on_bb(vision) else 'RECOVERY'
     _close_dialogs(vision)
     _dismiss_bonus(vision)
-    _bb_chores(vision, cfg)
+    _bb_chores(vision, cfg, pause_if_needed)
     attacks = int(cfg.get('BB_ATTACKS_PER_VISIT', 3) or 3)
     for i in range(attacks):
         _log(f'Builder Base only: battle {i + 1}/{attacks}')
@@ -595,7 +595,7 @@ def run(adb, vision, cfg, pause_if_needed=None):
         # Still on the home village: skip this visit instead of restarting CoC.
         return 'skipped' if not _on_bb(vision) else 'RECOVERY'
     _dismiss_bonus(vision)
-    _bb_chores(vision, cfg)
+    _bb_chores(vision, cfg, pause_if_needed)
     attacks = int(cfg.get('BB_ATTACKS_PER_VISIT', 3) or 3)
     for i in range(attacks):
         _log(f'Builder Base battle {i + 1}/{attacks}')

@@ -6,6 +6,28 @@ Under *Fixed*, an entry usually names the problem that was fixed. The newest ver
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [2.1.28] - 2026-12-24
+
+### Added
+- **Walls start at (% of the storage)** (Village → Upgrades): how full the gold or elixir storage must be before it goes into walls. It was always 90 %, and still is unless you change it.
+- **Use the main settings** (Accounts): gives the selected account the main settings again.
+- At the start, the log says which settings an account has different from the main settings.
+
+### Changed
+- Home village walls are one of the chores every time the bot looks at the village. They used to come last, after Clan Games, wars, the Clan Capital and the Builder Base.
+- Walls are upgraded until the gold or elixir is used up, instead of one wall level per visit, and the whole list is searched for walls that take it.
+- The log says how full the storages are and from where walls start. When walls cannot be upgraded, it says why and saves a picture in the logs folder.
+- When the bot stops, the window goes back to the main settings. It used to stay on the account that was played last, so later changes counted for that account only.
+
+### Fixed
+- Obstacles were not found in December, because the game draws them with snow. Most pines were missed all year round, and tree stumps were not known at all.
+- With several accounts, a change in the main settings did not reach accounts the bot already knew, and options added by an update stayed off for them, for example "Give Capital Gold to the Capital Treasury". Accounts now follow the main settings except where they have a value of their own. An option that was left off stays off until you switch it off and on again in the main settings, or press the new button.
+- Builder Base walls: when the gold upgrade stopped, elixir was not tried. If too many walls were selected, the bot now upgrades them one at a time.
+- The number of upgraded walls could be too high.
+- Pause works during wall upgrades.
+- The Forge held gold and elixir back for walls even when no wall took them.
+- The Accounts page was wider than the window in some languages.
+
 ## [2.1.27] - 2026-12-23
 
 ### Added
@@ -294,6 +316,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Installers for Windows, macOS and Linux.
 - More reliable: reconnects when the emulator drops, restarts a frozen emulator, Stop is instant and safe.
 
+[2.1.28]: https://github.com/PriyanshuGeTRekT/Clashofclans-REKTBOT/releases/tag/v2.1.28
 [2.1.27]: https://github.com/PriyanshuGeTRekT/Clashofclans-REKTBOT/releases/tag/v2.1.27
 [2.1.26]: https://github.com/PriyanshuGeTRekT/Clashofclans-REKTBOT/releases/tag/v2.1.26
 [2.1.25]: https://github.com/PriyanshuGeTRekT/Clashofclans-REKTBOT/releases/tag/v2.1.25

@@ -26,7 +26,10 @@ WALL_LOOT_BAR_READY_THRESHOLD = 0.9
 # list. Storages then stay full, so the original searched the whole list (~2.5 min) before every
 # attack and found nothing. After a search finds no wall at all, skip the wall step for this long.
 WALL_NONE_RECHECK_SECONDS = 3600
+WALL_RETRY_SECONDS = 600       # not enough for a single wall: look again after this long
+MAX_BATCHES = 6                # wall levels upgraded with one resource per visit
 _no_walls_by_village = {}
+_skip_until = {}               # (village key, 'gold' / 'elixir') -> time: no wall took it on the last look
 
 
 def _village_key(village='home'):
@@ -39,9 +42,19 @@ def _village_key(village='home'):
         return village, None
 
 
-def any_left(village='home'):
-    """False while the last search of this account's wall list found no wall to upgrade."""
-    return time.time() >= _no_walls_by_village.get(_village_key(village), 0.0)
+def any_left(village='home', resource=None):
+    """False while the last search of this account's wall list found no wall to upgrade (with `resource`,
+    or with either of them)."""
+    key, now = _village_key(village), time.time()
+    if now < _no_walls_by_village.get(key, 0.0):
+        return False
+    return any(now >= _skip_until.get((key, k), 0.0) for k in ((resource,) if resource else ('gold', 'elixir')))
+
+
+def _skip_resource(village, resource, seconds):
+    _skip_until[(_village_key(village), resource)] = time.time() + seconds
+
+
 SHARED_STATS = None          # set by farming: Builder Base walls count in the session stats too
 
 
@@ -188,35 +201,85 @@ def _row_resource(screen, row):
     return 'gold' if gold >= elixir else 'elixir'
 
 
-def _select_row_for(dev, vision, want):
+def _save_screen(vision, name, screen=None):
+    """Keep a picture of a wall screen that did not work out, for the bug report. Returns its path."""
+    try:
+        os.makedirs('logs', exist_ok=True)
+        path = os.path.join('logs', f"wall_{name}_{time.strftime('%Y-%m-%d_%H-%M-%S')}.png")
+        cv2.imwrite(path, vision.grab() if screen is None else screen)
+        return path
+    except Exception:
+        return None
+
+
+def _row_picture(screen, row):
+    y = int(row[1])
+    return screen[max(0, y - 18):y + 44, 1190:1525].copy()
+
+
+def _same_row(a, b):
+    # the same row on another page: 0.99 and up, rows of other levels or counts: 0.94 at most
+    if a.shape != b.shape or a.shape[0] < 50:
+        return False
+    a, b = cv2.cvtColor(a, cv2.COLOR_BGR2GRAY), cv2.cvtColor(b, cv2.COLOR_BGR2GRAY)
+    return cv2.minMaxLoc(cv2.matchTemplate(a, b[4:-4, 4:-4], cv2.TM_CCOEFF_NORMED))[1] >= 0.98
+
+
+def _row_price(screen, row):
+    """Price of one wall as the list shows it, None when it cannot be read."""
+    try:
+        from smart import planner
+        return planner.read_cost(screen, (int(row[1]) - 30, int(row[1]) + 41)) or None
+    except Exception:
+        return None
+
+
+def _select_row_for(dev, vision, want, tried=None, failed=None, info=None):
     """FIX (18 Dec, GitHub issue 4: Builder Base elixir walls "never get upgraded"): the Build menu
     lists one "Wall x N" row per wall level and only some levels take elixir, but the lowest row on
     the page was always taken, so the elixir pass ended with "No elixir upgrade button" every time.
     Every wall row on the page is tried now, rows whose listed cost is paid in `want` first, until
-    one shows an Upgrade button for `want`. Returns True when such a row is selected."""
+    one shows an Upgrade button for `want`. Returns True when such a row is selected.
+    tried: pictures of the rows looked at on earlier pages (a page shows some of them again).
+    failed: rows that showed no buttons at all (a slow menu, a missed tap): they get a second try.
+    info: gets the price of one wall of the selected row."""
+    tried = [] if tried is None else tried
+    failed = [] if failed is None else failed
     screen = vision.grab()
     rows = _wall_rows(vision, screen)
     rows.sort(key=lambda r: (_row_resource(screen, r) != want, -r[1]))   # matching icon, cheapest first
     for row in rows[:6]:
-        if select_wall_row_new_ui(dev, vision, row) and want in _ui_upgrade_buttons(vision, vision.grab()):
-            return True
-        print(f'[WALL]The wall row at y={row[1]} has no {want} upgrade, trying the next one')
-    try:
-        os.makedirs('logs', exist_ok=True)
-        path = os.path.join('logs', f"wall_no_{want}_{time.strftime('%Y-%m-%d_%H-%M-%S')}.png")
-        cv2.imwrite(path, vision.grab())
-        print(f'[WALL]No wall row with a {want} upgrade, screen saved to {path}')
-    except Exception:
-        pass
+        picture = _row_picture(screen, row)
+        if any(_same_row(picture, t) for t in tried) or sum(_same_row(picture, f) for f in failed) > 1:
+            continue
+        buttons = {}
+        if select_wall_row_new_ui(dev, vision, row):
+            buttons = _ui_upgrade_buttons(vision, vision.grab())
+            if want in buttons:
+                if info is not None:
+                    info['price'] = _row_price(screen, row)
+                return True
+        if buttons:
+            tried.append(picture)
+            failed[:] = [f for f in failed if not _same_row(picture, f)]
+        else:
+            failed.append(picture)
+        print(f'[WALL]The wall row at y={row[1]} has no {want} upgrade '
+              f'(buttons: {", ".join(sorted(buttons)) or "none"}), trying the next one')
+        if len(tried) + len(failed) == 1:
+            print(f'[WALL]Screen saved to {_save_screen(vision, f"no_{want}")}')
     return False
 
 
-def find_wall_entry(adb, vision, pause_if_needed=None, open_menu=None, new_ui=True, want=None):
+def find_wall_entry(adb, vision, pause_if_needed=None, open_menu=None, new_ui=True, want=None, info=None):
     """open_menu: opens the Build menu on the right tab (default: home village Buildings tab).
-    want: 'gold' / 'elixir' - pick a wall row that can be paid with it (new interface)."""
+    want: 'gold' / 'elixir' - pick a wall row that can be paid with it (new interface); every page of
+    the list is looked at. Returns 'other' when there are walls but none takes `want`, 'failed' when the
+    buttons of a wall row did not come up."""
     pause = pause_if_needed
     v = vision
     dev = adb
+    tried, failed = [], []
     for attempt in range(2):
         if open_menu:
             open_menu()
@@ -236,11 +299,13 @@ def find_wall_entry(adb, vision, pause_if_needed=None, open_menu=None, new_ui=Tr
             if wall_pos and new_ui:
                 print('[WALL]Found wall upgrade')
                 if want:
-                    _select_row_for(dev, v, want)
-                    return True                # the pass reports when no row takes `want`
-                if select_wall_row_new_ui(dev, v, wall_pos):
+                    if _select_row_for(dev, v, want, tried, failed, info):
+                        return True
+                    wall_pos = None            # further up there may be other wall levels
+                elif select_wall_row_new_ui(dev, v, wall_pos):
                     return True
-                wall_pos = None                # fall back to the old window below
+                else:
+                    wall_pos = None            # fall back to the old window below
             if wall_pos:
                 print('[WALL]Found wall upgrade')
                 click_point_raw(dev, wall_pos)
@@ -289,12 +354,16 @@ def find_wall_entry(adb, vision, pause_if_needed=None, open_menu=None, new_ui=Tr
                 break
             _scroll_wall_list_up(dev)
             time.sleep(1.5)
+        if failed:
+            return 'failed'
+        if tried:
+            return 'other'
         if attempt == 0:
             print('[WALL]Wall not found on first pass, retrying search')
         if callable(pause):
             pause()
     print('[WALL]No more walls')
-    if not open_menu:
+    if not open_menu and not want:             # upgrade_walls() closes the menu itself
         close_home_menu_and_reset(dev, v)
     return False
 
@@ -431,9 +500,113 @@ def perform_wall_upgrade(adb, vision, stats, use_gold, use_elixir):
     return None
 
 
+def _threshold(cfg):
+    """Share of a home storage that has to be filled before walls start (setting, in percent)."""
+    try:
+        percent = int((cfg or {}).get('WALL_MIN_FILL', 0) or 0)
+    except (TypeError, ValueError):
+        percent = 0
+    return min(100, max(10, percent)) / 100.0 if percent else WALL_LOOT_BAR_READY_THRESHOLD
+
+
+def _loot_after(v, index, before):
+    """The amount after a payment, once the counter stands still (it runs down for a moment)."""
+    last = 0
+    for _ in range(8):
+        now = v.read_loot()[index]
+        if now and now == last and now != before:
+            break
+        last = now or last
+        time.sleep(0.5)
+    return last
+
+
+def _walls_paid(before, after, price, asked):
+    """How many walls were really paid. When a level runs out, the last "+10" may add fewer than ten; and
+    a press that changed the total too little to be noticed was not counted."""
+    paid = before - after
+    if price and paid > 0 and paid % price == 0 and paid // price <= asked + 11:
+        return paid // price
+    return asked
+
+
+def _upgrade_with(dev, v, stats, resource, open_menu, close_menu, pause, village):
+    """Upgrade walls with one resource until it runs out: (walls upgraded, the list still has walls)."""
+    total = 0
+    single = False
+    index = 0 if resource == 'gold' else 1
+    before = v.read_loot()[index] or v.read_loot()[index]
+    for _ in range(MAX_BATCHES):
+        if callable(pause):
+            pause()
+        info = {}
+        entry = find_wall_entry(dev, v, pause_if_needed=pause, open_menu=open_menu, want=resource, info=info)
+        if not entry:
+            return total, False
+        if entry == 'failed':
+            print('[WALL]The buttons of a wall row did not come up')
+            _skip_resource(village, resource, WALL_RETRY_SECONDS)
+            close_menu()
+            return total, True
+        if entry == 'other':
+            print(f'[WALL]No wall can be paid with {resource} now')
+            _skip_resource(village, resource, WALL_NONE_RECHECK_SECONDS)
+            close_menu()
+            return total, True
+        done = perform_wall_upgrade_new_ui(dev, v, stats, use_gold=resource == 'gold',
+                                           use_elixir=resource == 'elixir', info=info, single=single)
+        if done == 'aborted':
+            print(f'[WALL]Screen saved to {_save_screen(v, f"{resource}_stopped")}')
+            if not single:                    # too many walls were added and could not be taken off again
+                print('[WALL]Upgrading one wall at a time instead')
+                single = True
+                close_menu()
+                time.sleep(0.8)
+                continue
+        close_menu()                          # the next look opens the menu and the row again
+        time.sleep(0.8)
+        if done == 'aborted' or not done:
+            if not total:
+                _skip_resource(village, resource, WALL_RETRY_SECONDS)
+            return total, True
+        after = _loot_after(v, index, before)
+        if before and after == before:
+            # the button was pressed but nothing was paid (a window in between, no free builder, ...)
+            print(f'[WALL]The {resource} did not go down ({before:,} -> {after:,}), these walls were not upgraded. '
+                  f'Screen saved to {_save_screen(v, f"{resource}_not_paid", info.get("screen"))}')
+            if stats:
+                stats.walls_upgraded -= done
+            _skip_resource(village, resource, WALL_RETRY_SECONDS)
+            return total, True
+        # an amount can only go down here: anything else is a number that was read wrong
+        readable = bool(before and after and after < before)
+        if readable:
+            real = _walls_paid(before, after, info.get('price'), done)
+            if real != done:
+                print(f'[WALL]That was {real} wall(s), not {done}')
+                if stats:
+                    stats.walls_upgraded -= done - real
+                done = real
+            print(f'[WALL]{resource.capitalize()} left: {after:,}')
+        else:
+            print(f'[WALL]Could not check the amount of {resource} afterwards: up to {done} wall(s), not counted')
+            if stats:
+                stats.walls_upgraded -= done
+        before = after
+        total += done if readable else 0
+        # other levels may take this resource now, and so may the walls that just went up a level
+        for key in [k for k in _skip_until if k[0] == _village_key(village)]:
+            _skip_until.pop(key, None)
+        if not info.get('ran_out') or not readable:
+            break                             # the total turned red: the resource is used up
+        print(f'[WALL]No more walls of that level, looking for more to pay with {resource}')
+    return total, True
+
+
 def upgrade_walls(adb, vision, stats=None, cfg=None, pause_if_needed=None, village='home'):
-    """Upgrade walls when the gold and/or elixir storage is 90 % full. village='bb' runs on the
-    Builder Base (its Build menu has a Buildings tab of its own)."""
+    """Upgrade walls when the gold and/or elixir storage is full enough (WALL_MIN_FILL, 90 % by default).
+    village='bb' runs on the Builder Base (its Build menu has a Buildings tab of its own).
+    Returns the number of walls upgraded, or None when the wall list was not opened."""
     pause = pause_if_needed
     st = stats
     dev = adb
@@ -452,7 +625,7 @@ def upgrade_walls(adb, vision, stats=None, cfg=None, pause_if_needed=None, villa
         open_menu = None
 
         def close_menu():
-            close_home_menu_and_reset(dev, v)
+            close_home_menu(dev, v)
     if not any_left(village):
         return None  # FIX: no upgradeable walls on the last search (logged then)
     print('[WALL]Checking loot for wall upgrades')
@@ -461,49 +634,42 @@ def upgrade_walls(adb, vision, stats=None, cfg=None, pause_if_needed=None, villa
         # 12 Dec); the counters read fine there, so the amount is compared with a setting instead.
         need = int((cfg or {}).get('BB_WALL_MIN_LOOT', 1_000_000) or 0)
         gold, elixir = v.read_loot()
-        gold_ready, elixir_ready = gold >= need, elixir >= need
+        ready = {'gold': gold >= need, 'elixir': elixir >= need}
         print(f'[WALL]Builder Base: {gold:,} gold / {elixir:,} elixir, walls start at {need:,}')
-        if not gold_ready and not elixir_ready:
-            return None
     else:
+        need = _threshold(cfg)
         ratios = _get_storage_fill_ratios(v)
-        gold_ratio = ratios.get('gold', 0.0)
-        elixir_ratio = ratios.get('elixir', 0.0)
-        gold_ready = gold_ratio >= WALL_LOOT_BAR_READY_THRESHOLD
-        elixir_ready = elixir_ratio >= WALL_LOOT_BAR_READY_THRESHOLD
-        if not gold_ready and not elixir_ready:
-            print('[WALL]Insufficient loot for wall upgrades, waiting for 90%')
-            return None
-    if gold_ready and elixir_ready:
-        print('[WALL]Sufficient Gold/Elixir detected, starting wall upgrades')
-    elif gold_ready:
-        print('[WALL]Sufficient Gold detected, starting wall upgrades')
-    else:
-        print('[WALL]Sufficient Elixir detected, starting wall upgrades')
-    none_until = 0.0
-    for use_gold, ready in ((True, gold_ready), (False, elixir_ready)):
-        if not ready:
-            continue
-        if find_wall_entry(dev, v, pause_if_needed=pause, open_menu=open_menu,
-                           want='gold' if use_gold else 'elixir'):
-            done = perform_wall_upgrade_new_ui(dev, v, st, use_gold=use_gold, use_elixir=not use_gold)
-            if done == 'aborted':
-                close_menu()
-                return None
-            if not done:
-                close_menu()                  # the next pass opens the menu and the row again
-                time.sleep(0.8)
-        else:
-            # FIX: the list had no wall at all; the elixir pass would search it again
-            none_until = time.time() + WALL_NONE_RECHECK_SECONDS
-            break
-    if none_until:
+        ready = {k: ratios.get(k, 0.0) >= need for k in ('gold', 'elixir')}
+        # FIX (24 Dec, issue 25): say how full they are; "waiting for 90%" looked like nothing happened
+        print(f"[WALL]Storages: gold {ratios.get('gold', 0.0):.0%}, elixir {ratios.get('elixir', 0.0):.0%} full, "
+              f'walls start at {need:.0%}')
+    for k in ('gold', 'elixir'):
+        if ready[k] and not any_left(village, k):
+            until = time.strftime('%H:%M', time.localtime(_skip_until[(_village_key(village), k)]))
+            print(f'[WALL]No wall could be paid with {k} on the last look, next look at {until}')
+    resources = [k for k in ('gold', 'elixir') if ready[k] and any_left(village, k)]
+    if not resources:
+        return None
+    print(f"[WALL]Enough {' and '.join(resources)}, starting wall upgrades")
+    total, seen = 0, True
+    for resource in resources:
+        # FIX (24 Dec, issue 26 "only gold and then only elixir"): one batch of one wall level was all a
+        # visit did per resource, only the wall rows of one list page were tried, and a gold batch that
+        # stopped took the elixir pass with it. Now each resource is used until it runs out.
+        count, seen = _upgrade_with(dev, v, st, resource, open_menu, close_menu, pause, village)
+        total += count
+        if not seen:
+            break                             # the list has no wall at all: the same for the other one
+    if not seen:
+        none_until = time.time() + WALL_NONE_RECHECK_SECONDS
         _no_walls_by_village[_village_key(village)] = none_until
         print('[WALL]No upgradeable walls, skipping wall upgrades until '
               + time.strftime('%H:%M', time.localtime(none_until)))
     close_menu()
-    print('[WALL]Wall upgrades finished')
-    return None
+    if village != 'bb':
+        close_home_menu_and_reset(dev, v)
+    print(f'[WALL]Wall upgrades finished: {total} wall(s)')
+    return total
 
 # ---------------------------------------------------------------------------------------------------
 # FIX (12 Dec 2026, GitHub issue 4 "it doesn't upgrade the walls anymore"): since the game's October
@@ -550,8 +716,6 @@ def _ui_upgrade_buttons(vision, screen):
             res = _ui_cost_resource(screen, hit)
             if res and res not in found:
                 found[res] = hit
-        if found:
-            break
     return found
 
 
@@ -607,9 +771,11 @@ def select_wall_row_new_ui(dev, vision, wall_pos):
     return False
 
 
-def perform_wall_upgrade_new_ui(dev, vision, stats, use_gold, use_elixir, dry_run=False):
+def perform_wall_upgrade_new_ui(dev, vision, stats, use_gold, use_elixir, dry_run=False, info=None,
+                                 single=False):
     """Add walls of the selected level while the total stays affordable, then upgrade them.
-    Returns the number of walls upgraded (0 = none), or 'aborted'."""
+    Returns the number of walls upgraded (0 = none), or 'aborted'. info['ran_out'] is set when the walls
+    of this level (and not the loot) were the limit. single: upgrade just the one wall that is selected."""
     screen = vision.grab()
     buttons = _ui_upgrade_buttons(vision, screen)
     resource = 'gold' if use_gold and 'gold' in buttons else 'elixir' if use_elixir and 'elixir' in buttons else None
@@ -627,7 +793,7 @@ def perform_wall_upgrade_new_ui(dev, vision, stats, use_gold, use_elixir, dry_ru
         print(f'[WALL]Not enough {resource} for one wall, trying the other resource')
         return 0
     # +10 while affordable, then +1 up to the limit, then -1 back to an affordable total.
-    for button, step, limit in ((add10, 10, WALL_UI_MAX_ADD10), (add1, 1, 9)):
+    for button, step, limit in () if single else ((add10, 10, WALL_UI_MAX_ADD10), (add1, 1, 9)):
         if not button:
             continue
         for _ in range(limit):
@@ -641,6 +807,8 @@ def perform_wall_upgrade_new_ui(dev, vision, stats, use_gold, use_elixir, dry_ru
                 break
         if _ui_cost_red(vision, upgrade):
             break
+    if info is not None:
+        info['ran_out'] = not _ui_cost_red(vision, upgrade)
     guard = 0
     while _ui_cost_red(vision, upgrade) and remove and count > 1 and guard < 40:
         click_point_raw(dev, remove[0][:2])
@@ -656,7 +824,10 @@ def perform_wall_upgrade_new_ui(dev, vision, stats, use_gold, use_elixir, dry_ru
     print(f'[WALL]Upgrading {count} wall(s) with {resource}')
     click_point_raw(dev, upgrade[:2])
     time.sleep(1.2)
-    okay = vision.match_template(vision.grab(), 'okay_button', 0.85)
+    screen = vision.grab()
+    if info is not None:
+        info['screen'] = screen
+    okay = vision.match_template(screen, 'okay_button', 0.85)
     if okay:                                            # some versions ask to confirm
         click_point(dev, okay)
         time.sleep(1.0)

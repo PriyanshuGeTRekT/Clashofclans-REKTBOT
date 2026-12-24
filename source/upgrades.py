@@ -344,7 +344,7 @@ def run_tab(vision, cfg, kind, free=None, dry_run=False):
     return started
 
 
-def run_bb(vision, cfg, dry_run=False):
+def run_bb(vision, cfg, dry_run=False, pause_if_needed=None):
     """Builder Base upgrades (call while on the Builder Base)."""
     total = 0
     if due(cfg, 'bb_builders'):
@@ -369,7 +369,7 @@ def run_bb(vision, cfg, dry_run=False):
             import adb as adb_module
             import walls
             try:
-                walls.upgrade_walls(adb_module, vision, walls.SHARED_STATS, cfg, village='bb')
+                walls.upgrade_walls(adb_module, vision, walls.SHARED_STATS, cfg, pause_if_needed, village='bb')
             except Exception as e:
                 _log(f'Builder Base walls failed: {e.__class__.__name__}: {e}')
                 close_menu(vision)

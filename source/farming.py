@@ -87,13 +87,12 @@ CG_ONLY_SKIPS = (
     'SMART_SPEND_AWARE', 'SWITCH_ON_LOOT_FULL', 'SWITCH_ON_BUILDERS_BUSY')
 
 
-def _spend_on_walls(adb, vision, stats, cfg):
-    """Upgrade walls when a builder is free. True when the wall list was worked on."""
+def _spend_on_walls(adb, vision, stats, cfg, pause_if_needed=None):
+    """Upgrade walls when a builder is free."""
     if vision.read_builders_free() == 0 or vision.match_template_region(fp.UPGRADE_ZONE_REGION, 'upgrade_goblin_helper'):
         print('[WALLS]Builders busy, skipping wall upgrade')
-        return False
-    upgrade_walls(adb, vision, stats, cfg)
-    return True
+        return
+    upgrade_walls(adb, vision, stats, cfg, pause_if_needed)
 
 
 def run_farming(adb, vision, stats, active_config, pause_if_needed,
@@ -110,7 +109,6 @@ def run_farming(adb, vision, stats, active_config, pause_if_needed,
         cfg = dict(cfg, **{key: False for key in CG_ONLY_SKIPS})
 
     HOME = 'HOME'
-    UPGRADE_WALLS = 'UPGRADE_WALLS'
     CHOOSE_ARMY = 'CHOOSE_ARMY'
     ARMY_DROPDOWN = 'ARMY_DROPDOWN'
     ARMY_BARS = 'ARMY_BARS'
@@ -361,6 +359,11 @@ def run_farming(adb, vision, stats, active_config, pause_if_needed,
                 upgrades.run(vision, cfg)         # new: builder / lab / pet / equipment upgrades
                 zoom_out()
                 time.sleep(0.5)
+            if cfg.get('UPGRADE_WALLS', False):
+                # FIX (24 Dec, issue 25 "walls not upgrading"): this was the very last step before an attack,
+                # after Clan Games, war, the Clan Capital and a whole Builder Base visit, and each of those
+                # starts the round again. Now it is one of the chores of every look at the home village.
+                _spend_on_walls(adb, vision, stats, cfg, pause_if_needed)
             if forge.due(cfg):                    # NEW (23 Dec, issue 22): the Clan Capital Forge
                 forge.run(vision, cfg)
                 if not full_action:
@@ -384,11 +387,8 @@ def run_farming(adb, vision, stats, active_config, pause_if_needed,
                 if cfg.get('MULTI_VILLAGE_ENABLED', False) and main.active_profiles and main.last_profile_switch:
                     should_switch = False
                     if cfg.get('SWITCH_ON_LOOT_FULL', False):
+                        # (23 Dec, issue 21: walls come before the switch; they are one of the chores above)
                         loot_full = vision.is_loot_full()
-                        # FIX (23 Dec, issue 21): walls come before the switch, which used to skip them
-                        if (all(loot_full.values()) and cfg.get('UPGRADE_WALLS', False)
-                                and _spend_on_walls(adb, vision, stats, cfg)):
-                            loot_full = vision.is_loot_full()
                         if all(loot_full.values()):
                             profile_name = None
                             if 0 <= main.current_profile_index < len(main.active_profiles):
@@ -458,9 +458,6 @@ def run_farming(adb, vision, stats, active_config, pause_if_needed,
                 if builder_base.run(adb, vision, cfg, pause_if_needed) == 'RECOVERY':
                     return 'RECOVERY'
                 continue
-            if cfg.get('UPGRADE_WALLS', False):
-                state = UPGRADE_WALLS
-                continue
             if (cfg.get('CLAN_GAMES', False) and cg and cg.cached_cg_edit_challenge
                     and cg.has_pending_non_exempt_edit(cfg) and army_selected):
                 print('[ARMY]Resetting base army before army edit')
@@ -474,20 +471,6 @@ def run_farming(adb, vision, stats, active_config, pause_if_needed,
                 state = CHOOSE_ARMY
                 continue
             state = READY_TO_ATTACK
-            continue
-
-        # ------------------------------------------------------------ UPGRADE_WALLS
-        elif state == UPGRADE_WALLS:
-            _spend_on_walls(adb, vision, stats, cfg)
-            if not army_selected:
-                if Z():
-                    print('[ARMY]army selection off attacking')
-                    army_selected = True
-                    state = READY_TO_ATTACK
-                else:
-                    state = CHOOSE_ARMY
-            else:
-                state = READY_TO_ATTACK
             continue
 
         # ------------------------------------------------------------ CHOOSE_ARMY

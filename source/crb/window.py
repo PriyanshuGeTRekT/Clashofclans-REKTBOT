@@ -90,6 +90,7 @@ class MainWindow(QMainWindow):
     def __init__(self):
         super().__init__()
         self.store = SettingsStore()
+        self._bot_showed_account = False
         self.prefs = self.store.ui_prefs()
         i18n.set_language(self.prefs.get('language', 'en'))   # before any text is built
         theme.use_language_fonts(i18n.language())
@@ -446,6 +447,7 @@ class MainWindow(QMainWindow):
         self.btn_up = QPushButton(tr('Move up'))
         self.btn_down = QPushButton(tr('Move down'))
         self.btn_edit_profile = QPushButton(tr('Edit its settings'))
+        self.btn_same = QPushButton(tr('Use the main settings'))
         self.btn_rename = QPushButton(tr('Rename / match'))
         self.btn_global = QPushButton(tr('Back to main settings'))
         self.btn_delete_profiles = QPushButton(tr('Forget all accounts'))
@@ -453,13 +455,19 @@ class MainWindow(QMainWindow):
         self.btn_up.clicked.connect(lambda: self._move_profile(-1))
         self.btn_down.clicked.connect(lambda: self._move_profile(1))
         self.btn_edit_profile.clicked.connect(self._edit_selected_profile)
+        self.btn_same.clicked.connect(self._reset_selected_profile)
         self.btn_rename.clicked.connect(self._rename_selected_profile)
         self.btn_global.clicked.connect(lambda: self._set_editing(None))
         self.btn_delete_profiles.clicked.connect(self._delete_all_profiles)
-        for b in (self.btn_up, self.btn_down, self.btn_edit_profile, self.btn_rename, self.btn_global):
+        for b in (self.btn_up, self.btn_down, self.btn_rename):
             btns.addWidget(b)
         btns.addStretch(1)
         btns.addWidget(self.btn_delete_profiles)
+        plist.body.addLayout(btns)
+        btns = QHBoxLayout()                  # a second row: seven buttons in one are wider than the page
+        for b in (self.btn_edit_profile, self.btn_same, self.btn_global):
+            btns.addWidget(b)
+        btns.addStretch(1)
         plist.body.addLayout(btns)
         lay.addWidget(plist)
         lay.addStretch(1)
@@ -934,6 +942,11 @@ class MainWindow(QMainWindow):
             # FIX (Q23): the old UI never unlocked when the bot stopped by itself
             if not self.worker.isRunning():
                 self._set_running(False)
+                if self._bot_showed_account:
+                    # FIX (24 Dec, issue 11): the window stayed on the account that was played last, so
+                    # what was changed after a run counted for that account only.
+                    self._bot_showed_account = False
+                    self._set_editing(None)
                 self.updates.bot_stopped()
         c = theme.colors(self.scheme)
         self.btn_pause.setIcon(icons.icon('play' if self.paused else 'pause', c['text'], 16))
@@ -941,6 +954,7 @@ class MainWindow(QMainWindow):
     def _on_config_changed(self, payload):
         # The bot switched account (or finished calibration): show that account's settings, never save back.
         self.store.profile = payload.get('profile')
+        self._bot_showed_account = self.store.profile is not None
         self.reload_values()
         self._refresh_profiles()
 
@@ -1030,6 +1044,7 @@ class MainWindow(QMainWindow):
     def _refresh_profiles(self):
         if not hasattr(self, 'profile_list'):
             return
+        selected = self._selected_profile() or self.store.profile
         self.profile_list.blockSignals(True)
         self.profile_list.clear()
         for name, on in self._profiles_data().items():
@@ -1040,9 +1055,12 @@ class MainWindow(QMainWindow):
                 it.setText(tr('{0}   (editing)').format(name))
             it.setData(Qt.UserRole, name)
             self.profile_list.addItem(it)
+            if name == selected or self.profile_list.count() == 1:
+                self.profile_list.setCurrentItem(it)     # the buttons work on the row that is marked
         self.profile_list.blockSignals(False)
         empty = self.profile_list.count() == 0
-        for b in (self.btn_up, self.btn_down, self.btn_edit_profile, self.btn_rename, self.btn_delete_profiles):
+        for b in (self.btn_up, self.btn_down, self.btn_edit_profile, self.btn_same, self.btn_rename,
+                  self.btn_delete_profiles):
             b.setEnabled(not empty)
         self.btn_global.setEnabled(self.store.profile is not None)
         if empty:
@@ -1089,6 +1107,19 @@ class MainWindow(QMainWindow):
         self.reload_values()
         self._refresh_profiles()
         print(f'[CRB] Editing settings of account {name}' if name else '[CRB] Editing the main settings')
+
+    def _reset_selected_profile(self):
+        name = self._selected_profile()
+        if not name:
+            return
+        if QMessageBox.question(self, tr('Account: {0}').format(name),
+                                tr('Account: {0}').format(name) + '\n\n'
+                                + tr('Give this account the main settings? Its own settings are replaced.'),
+                                QMessageBox.Yes | QMessageBox.No, QMessageBox.No) != QMessageBox.Yes:
+            return
+        self.store.cm.reset_account(name)
+        print(f'[CRB] Account {name} uses the main settings now')
+        self.reload_values()
 
     def _rename_selected_profile(self):
         name = self._selected_profile()
