@@ -6,7 +6,7 @@ Under *Fixed*, an entry usually names the problem that was fixed. The newest ver
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
-## [Unreleased]
+## [2.1.32] - 2026-12-25
 
 ### Added
 - **Clan Games options** (Clan & Events → Clan Games): tick the challenges the bot may play, the fewest points one must give, most points or easiest first, what to do when none fits, how long to wait before looking again, and at how many points to stop.
@@ -27,7 +27,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Heroes stayed in the bar in some battles, because a card on grass or a grey hero looked as if it was already on the field.
 - The bot waited minutes for the end of a battle when the player had already gone back to the village.
 - On villages without saved armies (low Town Halls), the game was restarted again and again. The bot now attacks with the army that is trained.
-- The search for a wall to upgrade could take up to 9 minutes. It stops at the end of the list now, and after 2 minutes at the latest.
+- The search for a wall to upgrade could take up to 9 minutes. It stops at the end of the list now, and after about 2 minutes at the latest.
 - Accounts without a league were not found when adding or switching accounts, and an account between two pages of a long list could be missed.
 - A village without a Builder Base no longer looks for the boat on every visit.
 - After a restart of the game, the bot gives the village more time to load before it restarts the game once more.
@@ -384,6 +384,7 @@ Choosing upgrades and wall levels, waves, Town Hall counts and the narrow menu s
 - Installers for Windows, macOS and Linux.
 - More reliable: reconnects when the emulator drops, restarts a frozen emulator, Stop is instant and safe.
 
+[2.1.32]: https://github.com/PriyanshuGeTRekT/Clashofclans-REKTBOT/releases/tag/v2.1.32
 [2.1.31]: https://github.com/PriyanshuGeTRekT/Clashofclans-REKTBOT/releases/tag/v2.1.31
 [2.1.30]: https://github.com/PriyanshuGeTRekT/Clashofclans-REKTBOT/releases/tag/v2.1.30
 [2.1.29]: https://github.com/PriyanshuGeTRekT/Clashofclans-REKTBOT/releases/tag/v2.1.29
