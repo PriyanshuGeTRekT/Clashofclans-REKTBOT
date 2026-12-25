@@ -10,6 +10,8 @@
 import difflib
 import re
 
+from smart import challenges
+
 BUILDINGS = (
     ('Heroes', ('Barbarian King', 'Archer Queen', 'Minion Prince', 'Grand Warden', 'Royal Champion', 'Dragon Duke')),
     ('Defenses', ('Cannon', 'Archer Tower', 'Mortar', 'Air Defense', 'Wizard Tower', 'Air Sweeper', 'Hidden Tesla',
@@ -64,6 +66,7 @@ LISTS = {
     'UPGRADE_PICK_LAB': ('lab', RESEARCH),
     'UPGRADE_PICK_PETS': ('pets', PETS),
     'UPGRADE_PICK_EQUIPMENT': ('equipment', EQUIPMENT),
+    'CG_PICK': ('clan_games', challenges.NAMES),             # Clan Games challenges, the same kind of list
 }
 SETTING = {tab: key for key, (tab, _groups) in LISTS.items()}
 WALL_LEVELS = tuple(range(1, 21))

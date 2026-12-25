@@ -18,6 +18,7 @@ import builder_base
 import ranked
 import scheduler
 import battle_end
+import control
 import collect
 import upgrades
 import capital
@@ -44,6 +45,10 @@ SEARCH_UNABLE_WAIT_SECONDS = 60
 LEFTOVER_SWEEP_SECONDS = 12          # while waiting for the battle end: play cards that appeared later
 SEARCH_CLOUD_REGION = (0, 700, 300, 900)       # "Return Home" on the "Searching for opponents..." screen
 _state_cloud = {'count': 0}
+_state_gold = {'until': 0.0}         # with little gold: when the collectors are looked at again
+_state_no_armies = {}                # {account: until when it is played without choosing a saved army}
+NO_ARMIES_RECHECK_SECONDS = 3600
+HOME_WAIT_SECONDS = 45               # for the village to show; twice as long right after the game was restarted
 
 
 # FIX: the original returned 'RECOVERY' on a battle timeout without recording what was on screen.
@@ -122,6 +127,7 @@ def run_farming(adb, vision, stats, active_config, pause_if_needed,
     MAX_SEARCH_FAILS = 11
 
     state = HOME
+    army_for = 'farm'                    # which saved army is chosen: 'farm' or 'ranked'
     army_selected = False
     attack_menu_opened = False
     fast_forwarded = False
@@ -134,6 +140,13 @@ def run_farming(adb, vision, stats, active_config, pause_if_needed,
     low_gold_recovery = False
     vision.cached_siege_tab = None
 
+    def _account_key():
+        from smart.economy import _account
+        return _account()[0]
+
+    def _relaunched_at():
+        return getattr(recovery, 'relaunched_at', 0.0)
+
     def R():
         # Run the error-popup watcher once, if the vision object provides it.
         checker = getattr(vision, 'check_error_popup_once', None)
@@ -142,10 +155,9 @@ def run_farming(adb, vision, stats, active_config, pause_if_needed,
         return checker()
 
     def s():
-        # Ensure home gold >= MIN_HOME_GOLD_BEFORE_ATTACK before going to attack;
-        # otherwise tap the gold collector and re-check every LOW_GOLD_RECHECK_SECONDS.
+        # With little gold: empty the collectors first, then take the next base for its loot. Not looked at
+        # again for LOW_GOLD_RECHECK_SECONDS.
         nonlocal low_gold_recovery
-        fails = 0
 
         def F():
             click_point(adb, fp.SAFE_CLOSE_POINT)
@@ -154,6 +166,9 @@ def run_farming(adb, vision, stats, active_config, pause_if_needed,
             return gold
 
         gold = F()
+        if time.time() < _state_gold['until']:       # looked and collected a moment ago: attack for it
+            low_gold_recovery = gold < MIN_HOME_GOLD_BEFORE_ATTACK
+            return True
         if gold < MIN_HOME_GOLD_BEFORE_ATTACK:
             # a full-screen reward scene (Star Bonus Snack Pack: it opens a moment after the village was
             # confirmed) hides the gold counter, which then reads 0: open the reward and read again
@@ -162,43 +177,24 @@ def run_farming(adb, vision, stats, active_config, pause_if_needed,
                 gold = F()
         if gold >= MIN_HOME_GOLD_BEFORE_ATTACK:
             return True
-        fails += 1
-        if fails >= 3:
-            return 'RECOVERY'
+        # FIX (25 Dec, Discord: "it collects one mine and then waits"): one collector was tapped, then the bot
+        # stood still for 3 minutes, twice, and attacked anyway. Now it collects everything there is to collect
+        # and goes: a search costs far less than the threshold, and the next base is attacked whatever it holds.
         low_gold_recovery = True
-        print('[STATUS] Gold below threshold for attacking, collecting collectors before next attack')
-        next_check = time.time()
-        while True:
-            pause_if_needed()
-            now = time.time()
-            if now < next_check:
-                time.sleep(min(1.0, next_check - now))
-                continue
-            if resolve_reward_scene(adb, vision, allow_hits=True) is not None:
-                time.sleep(1.0)
-                if F() >= MIN_HOME_GOLD_BEFORE_ATTACK:
-                    print('[STATUS] Reward screen was hiding the gold counter, resuming attacks')
-                    low_gold_recovery = False
-                    return True
-            print('[STATUS] Checking resource collectors')
-            collector = vision.match_template(vision.grab(), 'gold_collector', 0.75,
-                                              region=fp.COLLECTOR_SEARCH_REGION)
-            if collector:
-                print('[STATUS] Gold collector found, collecting resources')
-                pause_if_needed()
-                tap(*collector)
-                time.sleep(0.6)
-            else:
-                print('[STATUS] No gold collector found')
-            gold = F()
-            if gold >= MIN_HOME_GOLD_BEFORE_ATTACK:
-                print('[STATUS] Sufficient gold, resuming attacks')
-                return True
-            fails += 1
-            if fails >= 3:
-                return 'RECOVERY'
-            print('[STATUS] Gold still below threshold, waiting for next check')
-            next_check = time.time() + LOW_GOLD_RECHECK_SECONDS
+        print(f'[STATUS] Only {gold} gold, collecting from every collector before the next attack')
+        try:
+            zoom_out_home(vision)
+            collect.run(vision, cfg)
+            time.sleep(0.5)
+        except Exception as e:
+            print(f'[STATUS] Collecting failed: {e.__class__.__name__}: {e}')
+        gold = F()
+        _state_gold['until'] = time.time() + LOW_GOLD_RECHECK_SECONDS
+        if gold >= MIN_HOME_GOLD_BEFORE_ATTACK:
+            print('[STATUS] Enough gold now, attacking')
+        else:
+            print(f'[STATUS] {gold} gold after collecting. Attacking the next base to get more')
+        return True
 
     def t():
         # Open the attack ("Find a Match") screen from the home village.
@@ -223,7 +219,20 @@ def run_farming(adb, vision, stats, active_config, pause_if_needed,
 
     def Z():
         # True when the configured army slot is the "current army" slot (index 8) -> no army switch.
-        return int(cfg.get('SELECTED_ARMY_SLOT', 0) or 0) == CURRENT_ARMY_SLOT_INDEX
+        return (int(cfg.get('SELECTED_ARMY_SLOT', 0) or 0) == CURRENT_ARMY_SLOT_INDEX
+                or time.time() < _state_no_armies.get(_account_key(), 0.0))
+
+    def no_saved_armies(what):
+        """FIX (25 Dec, issue 39): a young village has no saved armies, so the list never opened and the bot
+        restarted the game again and again. Attack with the army that is trained; look again in an hour."""
+        _state_no_armies[_account_key()] = time.time() + NO_ARMIES_RECHECK_SECONDS
+        print(f'[ARMY]{what}. Attacking with the army that is trained now. To let the bot choose an army, save '
+              'one in the game (Army, then the save button), or set "Army to use" to the current army')
+        for _ in range(3):
+            if vision.is_home_village() or vision.find_army_button():
+                break
+            click_point(adb, fp.HOME_ARMY_TAB_CLOSE)
+            time.sleep(0.8)
 
     while True:
         pause_if_needed()
@@ -257,7 +266,7 @@ def run_farming(adb, vision, stats, active_config, pause_if_needed,
                     home_wait_start = now
                     next_wait_log = 0.0
                     home_back_pressed = False
-                if now - home_wait_start > 45:
+                if now - home_wait_start > (HOME_WAIT_SECONDS if now - _relaunched_at() > 180 else HOME_WAIT_SECONDS * 2):
                     print('[HOME]Village wait timeout, triggering recovery')
                     return 'RECOVERY'
                 # FIX: a CoC window left open (army, picker, info panel) hides the home markers;
@@ -516,15 +525,14 @@ def run_farming(adb, vision, stats, active_config, pause_if_needed,
                 state = ARMY_BARS
                 continue
             retry_count += 1
-            if retry_count == 1:
-                print('[ARMY]Army dropdown not found, ensure you have saved armies available and try again')
-            if retry_count >= MAX_UI_RETRIES:
-                print('[ARMY]Army dropdown not found after max retries, triggering recovery')
-                tap(*fp.SAFE_CLOSE_POINT)
-                time.sleep(0.2)
+            if retry_count >= MAX_UI_RETRIES * 3:        # about 6 s: the army window opens slowly on a slow PC
                 retry_count = 0
-                return 'RECOVERY'
-            time.sleep(0.1)
+                no_saved_armies('The list of saved armies was not found')
+                army_selected = True
+                attack_menu_opened = bool(vision.find_army_button())      # still in the attack menu
+                state = READY_TO_ATTACK
+                continue
+            time.sleep(0.4)
             continue
 
         # ------------------------------------------------------------ ARMY_BARS
@@ -539,16 +547,19 @@ def run_farming(adb, vision, stats, active_config, pause_if_needed,
             bars = vision.find_army_bars()
             if not bars:
                 retry_count += 1
-                if retry_count < MAX_UI_RETRIES:
-                    time.sleep(0.2)
+                if retry_count < MAX_UI_RETRIES * 2:
+                    time.sleep(0.4)
                     continue
-                print('[ARMY]Army bars not found after max retries, triggering recovery')
-                tap(*fp.SAFE_CLOSE_POINT)
-                time.sleep(0.2)
                 retry_count = 0
-                return 'RECOVERY'
+                no_saved_armies('No saved army in the list')
+                army_selected = True
+                attack_menu_opened = bool(vision.find_army_button())
+                state = READY_TO_ATTACK
+                continue
             retry_count = 0
             slot = cfg.get('SELECTED_ARMY_SLOT', 0)
+            if army_for == 'ranked' and ranked.army_slot(cfg) is not None:
+                slot = ranked.army_slot(cfg)
             strategy_name = cfg.get('SELECTED_ATTACK_STRATEGY', 'unknown')
             print(f'[ARMY]Setting army to ({strategy_name})')
             if slot < len(bars):
@@ -577,6 +588,14 @@ def run_farming(adb, vision, stats, active_config, pause_if_needed,
                 t()
             attack_menu_opened = False
             ranked_action = ranked.handle_battle_menu(vision, cfg)  # new: Ranked Battle sign-up / attacks
+            # NEW (25 Dec, issue 27): ranked battles can use a saved army of their own
+            army = 'ranked' if ranked_action == 'match' and ranked.army_slot(cfg) is not None else 'farm'
+            if ranked_action != 'signup' and army != army_for and not Z():
+                army_for = army
+                print(f"[ARMY]Switching to the army for {'ranked battles' if army == 'ranked' else 'farming'}")
+                attack_menu_opened = True
+                state = CHOOSE_ARMY
+                continue
             if ranked_action == 'match':
                 ranked_result = ranked.run_match(adb, vision, cfg, ATTACK_STRATEGY_MODULES, pause_if_needed)
                 if ranked_result == 'RECOVERY':
@@ -719,6 +738,16 @@ def run_farming(adb, vision, stats, active_config, pause_if_needed,
                         state = HOME
                         continue
                     _state_cloud['count'] = 0
+                    if low_gold_recovery:            # most likely the game wants gold for the search
+                        print(f'[SEARCH] No battle was found and there is little gold. Waiting '
+                              f'{LOW_GOLD_RECHECK_SECONDS // 60} min for the collectors')
+                        for _ in range(LOW_GOLD_RECHECK_SECONDS):
+                            pause_if_needed()
+                            if not control.BotControl.running:
+                                break
+                            time.sleep(1)
+                        _state_gold['until'] = 0.0
+                        return 'RECOVERY'
                     print('[SEARCH] Stuck searching, triggering recovery')
                     try:  # FIX: record what CoC was showing instead of restarting it blind
                         _save_frame(vision, 'search_stuck')
@@ -771,6 +800,7 @@ def run_farming(adb, vision, stats, active_config, pause_if_needed,
         elif state == IN_BATTLE:
             battle_start = time.time()
             battle_end.reset()
+            home_looks = 0
             frozen = builder_base._FreezeCheck()   # new: a hung game (dimmed, clock stopped) -> recover now
             while True:
                 pause_if_needed()
@@ -784,6 +814,17 @@ def run_farming(adb, vision, stats, active_config, pause_if_needed,
                     print(f'[WATCHDOG] Game frozen for {builder_base.FROZEN_SECONDS} s during the battle, recovering')
                     _save_frame(vision, 'battle_frozen')
                     return 'RECOVERY'
+                # FIX (25 Dec, issue 38): after a pause the user can have finished the battle and be home already.
+                # Nothing on the village says "battle ended", so the bot waited 4 minutes and restarted the game.
+                home_looks = home_looks + 1 if vision.is_home_village() else 0
+                if home_looks >= 2:
+                    print('[BATTLE] The village is on the screen, so the battle is over')
+                    cards.stop()
+                    state = HOME
+                    break
+                if home_looks:
+                    time.sleep(0.7)
+                    continue
                 if battle_end.enabled(cfg) and battle_end.check(vision, cfg):
                     time.sleep(1.0)        # new: ended early (stars / damage / no progress)
                     continue               # the screenshot of this round is from before that

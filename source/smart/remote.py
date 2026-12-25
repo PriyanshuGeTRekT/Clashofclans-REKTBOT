@@ -5,7 +5,7 @@
 #
 #   /status      what the bot is doing and this session's loot
 #   /screenshot  the emulator screen right now
-#   /start /pause /resume /stop
+#   /start /pause /resume /stop /recover
 #   /backoff 20  "I'm playing" - leave the village alone for 20 minutes, then carry on
 #   /summary     results per strategy and Town Hall from the attack log
 #   /builders    when each builder becomes free, per account
@@ -23,7 +23,7 @@ import requests
 from smart import builder_timers, service
 
 API = 'https://api.telegram.org/bot{token}/{method}'
-HELP = ('/status - what the bot is doing\n/screenshot - the emulator screen\n/start /pause /resume /stop\n'
+HELP = ('/status - what the bot is doing\n/screenshot - the emulator screen\n/start /pause /resume /stop /recover\n'
         '/backoff 20 - leave the village alone for 20 minutes\n/summary - results so far\n'
         '/builders - when each builder becomes free')
 
@@ -103,7 +103,7 @@ class TelegramRemote(threading.Thread):
             return                                      # somebody else: ignore silently
         parts = text.strip().split()
         cmd = parts[0].lower().split('@')[0] if parts else ''
-        if cmd in ('/start', '/stop', '/pause', '/resume'):
+        if cmd in ('/start', '/stop', '/pause', '/resume', '/recover'):
             ok = service.do(cmd[1:])
             time.sleep(1.5)
             self.send(service.status_text() if ok else 'That did not work.')

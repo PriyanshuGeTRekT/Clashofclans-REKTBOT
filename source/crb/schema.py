@@ -20,6 +20,7 @@ TITLES = {
     'XP_FARMING': 'XP farming: attack every base',
     'HERO_TAP_DELAY_ENABLED': 'Custom hero ability delay',
     'HERO_TAP_DELAY_SECONDS': 'Hero ability delay (seconds)',
+    'HERO_ABILITY_AGAIN': 'Use hero abilities again',
     'AIR_TROOP_WIDTH_ENABLED': 'Custom air troop spread',
     'AIR_TROOP_WIDTH': 'Air troop spread (pixels)',
     'END_BATTLE_ENABLED': 'End battles early',
@@ -28,6 +29,9 @@ TITLES = {
     'END_BATTLE_NO_CHANGE_SECONDS': 'End when nothing changes for (s)',
     'RANKED_ATTACKS_ENABLED': 'Attack in Ranked tournaments',
     'RANKED_MAX_PER_DAY': 'Ranked attacks per day',
+    'RANKED_ATTACK_STRATEGY': 'Ranked strategy',
+    'RANKED_CSV_SCRIPT': 'Ranked script',
+    'RANKED_ARMY_SLOT': 'Ranked army',
     'RANKED_AUTO_SIGNUP': 'Sign up for tournaments automatically',
     'WAR_ATTACKS_ENABLED': 'Attack in Clan War / CWL',
     'WAR_MAX_ATTACKS': 'War attacks per war',
@@ -56,6 +60,8 @@ TITLES = {
     'BB_ATTACKS_PER_VISIT': 'Battles per visit',
     'BB_INTERVAL_MINUTES': 'Visit every (minutes)',
     'BB_ONLY': 'Builder Base ONLY mode',
+    'BB_DEPLOY': 'Where to drop the troops',
+    'BB_TROOP_ABILITY_SECONDS': 'Use troop abilities after (seconds)',
     'BB_QUICK_SURRENDER': 'Quick battles: one troop, then surrender',
     'BB_AUTO_UPGRADE': 'Upgrade Builder Base buildings',
     'BB_KEEP_BUILDERS': 'Keep Builder Base builders free',
@@ -77,6 +83,13 @@ TITLES = {
     'FORGE_COLLECT': 'Collect Capital Gold from the Forge',
     'FORGE_CRAFT': 'Make Capital Gold from full storages',
     'CG_ONLY': 'Only play for Clan Games',
+    'CG_WAITING': 'While no challenge can be played',
+    'CG_PICK': 'Which challenges',
+    'CG_MIN_POINTS': 'Fewest points a challenge must give',
+    'CG_FIRST': 'Which challenge first',
+    'CG_NOTHING': 'When no challenge fits',
+    'CG_LOOK_MINUTES': 'Look again after (minutes)',
+    'CG_STOP_AT': 'Stop Clan Games at this many points',
     'SCHED_ACTIVE_HOURS_ENABLED': 'Only play during set hours',
     'SCHED_START_HOUR': 'Start hour (0-23)',
     'SCHED_END_HOUR': 'End hour (0-23)',
@@ -115,9 +128,10 @@ PAGES = [
         ('End battles early', 'Leave a battle once it has done enough, to save time.', 'clock',
          ['END_BATTLE_ENABLED', 'END_BATTLE_STARS', 'END_BATTLE_DAMAGE', 'END_BATTLE_NO_CHANGE_SECONDS']),
         ('Fine tuning', 'Advanced: only change these if attacks need adjusting.', 'settings',
-         ['HERO_TAP_DELAY_ENABLED', 'HERO_TAP_DELAY_SECONDS', 'AIR_TROOP_WIDTH_ENABLED', 'AIR_TROOP_WIDTH']),
+         ['HERO_ABILITY_AGAIN', 'HERO_TAP_DELAY_ENABLED', 'HERO_TAP_DELAY_SECONDS', 'AIR_TROOP_WIDTH_ENABLED', 'AIR_TROOP_WIDTH']),
         ('Ranked tournaments', 'Uses tournament attacks (no loot). Sign-up stays off unless you turn it on.', 'star',
-         ['RANKED_ATTACKS_ENABLED', 'RANKED_MAX_PER_DAY', 'RANKED_AUTO_SIGNUP']),
+         ['RANKED_ATTACKS_ENABLED', 'RANKED_MAX_PER_DAY', 'RANKED_ATTACK_STRATEGY', 'RANKED_CSV_SCRIPT', 'RANKED_ARMY_SLOT',
+          'RANKED_AUTO_SIGNUP']),
         ('Clan War and CWL', 'Uses your real war attacks on the recommended target. Off unless you turn it on.', 'clan',
          ['WAR_ATTACKS_ENABLED', 'WAR_MAX_ATTACKS', 'WAR_ATTACK_STRATEGY', 'WAR_CSV_SCRIPT']),
     ]),
@@ -132,13 +146,15 @@ PAGES = [
         ('Super Troops', '', 'star', ['SUPER_TROOP_ENABLED', 'SUPER_TROOPS', 'SUPER_TROOP_USE_POTION']),
     ]),
     ('builder', 'Builder Base', 'Builder Base battles and upgrades.', [
-        ('Battles', '', 'attack', ['BB_ATTACKS_ENABLED', 'BB_ATTACKS_PER_VISIT', 'BB_INTERVAL_MINUTES', 'BB_ONLY', 'BB_QUICK_SURRENDER']),
+        ('Battles', '', 'attack', ['BB_ATTACKS_ENABLED', 'BB_ATTACKS_PER_VISIT', 'BB_INTERVAL_MINUTES', 'BB_ONLY', 'BB_DEPLOY',
+                                    'BB_TROOP_ABILITY_SECONDS', 'BB_QUICK_SURRENDER']),
         ('Upgrades', 'Spend Builder Base resources on visits.', 'builder', ['BB_AUTO_UPGRADE', 'BB_KEEP_BUILDERS', 'BB_UPGRADE_WALLS', 'BB_WALL_MIN_LOOT', 'BB_AUTO_LAB']),
     ]),
     ('clan', 'Clan & Events', 'Donations, Clan Games and the Clan Capital.', [
         ('Donations', '', 'clan', ['REQUEST_DONATIONS', 'DONATE_ENABLED', 'DONATE_INTERVAL_MINUTES', 'DONATE_REQUESTED', 'DONATE_TROOPS', 'DONATE_ONLY',
                                    'DONATE_ONLY_POLL_SECONDS']),
-        ('Clan Games', '', 'star', ['CLAN_GAMES', 'CG_ONLY', 'CG_TROOP_CHALLENGES']),
+        ('Clan Games', '', 'star', ['CLAN_GAMES', 'CG_PICK', 'CG_FIRST', 'CG_TROOP_CHALLENGES', 'CG_MIN_POINTS', 'CG_NOTHING',
+                                    'CG_LOOK_MINUTES', 'CG_STOP_AT', 'CG_ONLY', 'CG_WAITING']),
         ('Clan Capital', '', 'village', ['CAPITAL_RAIDS_ENABLED', 'CAPITAL_MAX_RAIDS', 'CAPITAL_CONTRIBUTE', 'FORGE_COLLECT', 'FORGE_CRAFT']),
     ]),
     ('schedule', 'Schedule', 'When the bot plays, rests and stops.', [
@@ -224,7 +240,7 @@ def depends_text(dep):
         return ', '.join(depends_text(d) for d in dep)
     if isinstance(dep, tuple):
         k, v = dep
-        if k == 'SELECTED_ATTACK_STRATEGY' or k == 'WAR_ATTACK_STRATEGY':
+        if k == 'SELECTED_ATTACK_STRATEGY' or k in ('WAR_ATTACK_STRATEGY', 'RANKED_ATTACK_STRATEGY'):
             label = dict(STRATEGY_CHOICES).get(v, v)
             return f'"{title(k)}" = {tr(label)}'
         return f'"{title(k)}" {tr("on") if v else tr("off")}' if isinstance(v, bool) else f'"{title(k)}" = {v}'

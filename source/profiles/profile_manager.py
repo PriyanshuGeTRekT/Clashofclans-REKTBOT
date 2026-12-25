@@ -50,6 +50,7 @@ MAX_PROFILES = 100
 Y_OFFSET = 11
 SCROLL_UP = (1133, 187, 1152, 773)
 SCROLL_DOWN = (1152, 773, 1133, 187)
+SCROLL_HALF = (1152, 640, 1140, 340)
 
 
 # FIX (GitHub issue 3, 22 Nov): a copy started from the zip (no installer) has no tesseract.exe, and
@@ -150,6 +151,10 @@ class ProfileManager:
         """The "Log in to Supercell ID" card under the accounts looks like an account card. Read its
         words; without Tesseract, look for the league badge that every account card has on its right
         (purple / blue shield on a grey box, x 1440-1555) and the login card has not."""
+        # FIX (25 Dec, issue 35): an account without a league has no badge, so all of those were taken for the
+        # login card. An account shows three lines (its name, the village, "Town Hall: 5"), the login card one.
+        if self._text_lines(card) >= 3:
+            return False
         if not _ocr_state['missing']:
             try:
                 gray = cv2.cvtColor(cv2.resize(card, None, fx=2, fy=2, interpolation=cv2.INTER_CUBIC),
@@ -173,6 +178,22 @@ class ProfileManager:
         hsv = cv2.cvtColor(badge, cv2.COLOR_BGR2HSV)
         coloured = (hsv[..., 1] > 70) & (hsv[..., 2] > 70)
         return int(coloured.sum()) < 60
+
+    def _text_lines(self, card):
+        """How many lines of text stand right of the picture on a card."""
+        gray = self._profile_crop_to_gray(card)
+        if gray is None or gray.shape[1] < 240:
+            return 0
+        # right of the small game icon in front of the village name; the smallest line is light grey
+        rows = (gray[:, 175:min(gray.shape[1], 460)] < 200).sum(axis=1) >= 6
+        lines, height = 0, 0
+        for ink in [*rows, False]:
+            if ink:
+                height += 1
+                continue
+            lines += 9 <= height <= 40
+            height = 0
+        return lines
 
     def _decode_profile_image(self, path):
         try:
@@ -357,9 +378,10 @@ class ProfileManager:
         ordered = list(existing)
         # Pro: scroll the account list automatically between passes; ask the user only when two
         # scrolled passes in a row add nothing (end of the list, or the screen needs aligning).
-        max_attempts = 3 + target // 2
+        max_attempts = 6 + target + target // 2
         attempts = 0
         empty_scrolls = 0
+        page = SCROLL_DOWN
         while captured < target and attempts < max_attempts:
             attempts += 1
             frame, _on_screen = self._grab_profile_screen()
@@ -445,8 +467,17 @@ class ProfileManager:
                       'when reporting this.')
             if captured < target and (new_this_pass > 0 or empty_scrolls < 2):
                 empty_scrolls = 0 if new_this_pass else empty_scrolls + 1
-                adb.swipe(*SCROLL_DOWN, 600)       # next page of accounts
+                adb.swipe(*page, 600)              # next page of accounts
                 time.sleep(1.2)
+                continue
+            if captured < target and page is SCROLL_DOWN:
+                # the end of the list, and accounts are missing: once more from the top in half pages
+                print(f'[PROFILES] {captured}/{target} accounts so far, going through the list again in smaller steps')
+                for _ in range(2 + target // 3):
+                    adb.swipe(*SCROLL_UP, 600)
+                    time.sleep(0.6)
+                time.sleep(1.0)
+                page, empty_scrolls = SCROLL_HALF, 0
                 continue
             empty_scrolls = 0
             if captured < target and new_this_pass == 0 and attempts < max_attempts:
@@ -456,7 +487,8 @@ class ProfileManager:
                     'Profile Calibration',
                     f'Captured {captured}/{target}. Re-align visible profiles and click Continue.')
         if captured < target:
-            print(f'[PROFILES] Scan ended after {max_attempts} attempts. Found {captured}/{target}.')
+            print(f'[PROFILES] Scan ended after {attempts} looks. Found {captured}/{target}.')
+            self._save_switch_screen('profile_calibration')
         with open(ORDER_FILE, 'w') as f:
             for name in ordered:
                 f.write(name + '\n')
@@ -527,7 +559,9 @@ class ProfileManager:
             if not on_profile_screen:
                 print('[PROFILES] not on profile screen running recovery')
                 return False
-            for _step in range(scroll_steps):
+            # the second time in half pages: an account can sit between two pages of a long list
+            page, steps = (SCROLL_DOWN, scroll_steps) if not _cycle else (SCROLL_HALF, scroll_steps * 2 + 1)
+            for _step in range(steps):
                 pos = self.find_profile_on_screen(profile_png, threshold=threshold, frame=frame)
                 frame = None                      # after a scroll the next look needs a new frame
                 if pos:
@@ -549,7 +583,7 @@ class ProfileManager:
                         time.sleep(1.5)
                     print('[PROFILES]Home not detected after tap')
                     break
-                adb.swipe(*SCROLL_DOWN, 600)
+                adb.swipe(*page, 600)
                 time.sleep(1.0)
             print('[PROFILES]Not found, returning to top')
             for _ in range(scroll_steps):

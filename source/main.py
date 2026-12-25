@@ -83,7 +83,34 @@ def stop_error_popup_watchdog_for_cleanup():
             pass
 
 
+def _until_recovery(work, adb, vision):
+    """Run a part of the bot that "Run recovery" (issue 38) may end at any screenshot or tap."""
+    BotControl.recovery_thread = threading.get_ident()
+    try:
+        return work()
+    except control.RecoveryRequested:
+        return _requested_recovery(adb, vision)
+    finally:
+        BotControl.recovery_thread = None
+
+
+def _requested_recovery(adb, vision):
+    BotControl.recovery_thread = None
+    BotControl.recovery_requested = False
+    print('[RECOVERY]You asked for a recovery')
+    try:
+        from attack import cards
+        cards.stop()
+    except Exception:
+        pass
+    recovery.run(adb, vision, pause_if_needed, manual=True)
+    BotControl.hold_until = 0.0
+    time.sleep(2)
+    return 'REQUESTED'
+
+
 def pause_if_needed():
+    BotControl.check_recovery()
     vision = globals().get('GLOBAL_VISION')
     process_events = getattr(vision, 'process_error_popup_events', None) if vision else None
     if callable(process_events):
@@ -92,11 +119,13 @@ def pause_if_needed():
         if callable(process_events):
             process_events()
         time.sleep(0.2)
+        BotControl.check_recovery()
     # 'Another device is connecting' hold: wait here until the popup handler reconnects (or Stop).
     while control.BotControl.hold_until and control.BotControl.running:
         if callable(process_events):
             process_events()
         time.sleep(0.5)
+        BotControl.check_recovery()
 
 
 def device_conflict_wait_seconds():
@@ -695,6 +724,8 @@ def main(stats):
             print('[BOT]Main loop started')
             while BotControl.running:
                 pause_if_needed()
+                if BotControl.recovery_requested:            # pressed between two rounds
+                    _requested_recovery(adb, vision)
 
                 frame = vision.grab()
                 maintenance = vision.match_template(vision.grab(), 'maintenance_break', 0.85)
@@ -773,7 +804,7 @@ def main(stats):
                     continue
 
                 _set_runtime_recovery_state(mode='farming')
-                result = farming.run_farming(
+                result = _until_recovery(lambda: farming.run_farming(
                     adb=adb,
                     vision=vision,
                     stats=stats,
@@ -783,7 +814,9 @@ def main(stats):
                     global_config=global_config,
                     recovery=recovery,
                     clan_games=clan_games,
-                )
+                ), adb, vision)
+                if result == 'REQUESTED':
+                    continue
                 if result == 'RECOVERY':
                     recovery.run(adb, vision, pause_if_needed)
                     time.sleep(2)

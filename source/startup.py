@@ -683,11 +683,60 @@ def enforce_ldplayer_config(number=None):
     return not had_errors
 
 
+def bluestacks_conf():
+    """The settings file of BlueStacks 5, also when its data folder is not on C:. None without one."""
+    if BLUESTACKS_CONF.exists():
+        return BLUESTACKS_CONF
+    if os.name != 'nt':
+        return None
+    import winreg
+    for name in ('SOFTWARE\\BlueStacks_nxt', 'SOFTWARE\\BlueStacks_msi5'):
+        try:
+            with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, name, 0, winreg.KEY_READ | winreg.KEY_WOW64_64KEY) as key:
+                path = Path(str(winreg.QueryValueEx(key, 'UserDefinedDir')[0])) / 'bluestacks.conf'
+                if path.exists():
+                    return path
+        except OSError:
+            continue
+    return None
+
+
+def bluestacks_windows():
+    """[(port in the settings, port at the last start or 0)] of every BlueStacks window, from its own file."""
+    try:
+        text = bluestacks_conf().read_text(encoding='utf-8', errors='replace')
+    except (OSError, AttributeError):
+        return []
+    found = {}
+    for name, key, port in re.findall(r'^bst\.instance\.([^.=]+)\.(adb_port|status\.adb_port)="(\d+)"', text,
+                                      flags=re.MULTILINE):
+        found.setdefault(name, {})[key] = int(port)
+    return [(w.get('adb_port', 0), w.get('status.adb_port', 0)) for w in found.values()]
+
+
+def bluestacks_ports():
+    """(ports BlueStacks itself says its windows use, True when its ADB switch is off).
+
+    FIX (25 Dec, Discord: "nothing answering at 127.0.0.1:5555" with ADB on): BlueStacks picks another port
+    when 5555 is taken, and writes it into status.adb_port."""
+    try:
+        text = bluestacks_conf().read_text(encoding='utf-8', errors='replace')
+    except (OSError, AttributeError):
+        return [], False
+    ports = []
+    for key in ('status.adb_port', 'adb_port'):
+        for port in re.findall(rf'^bst\.instance\.[^.=]+\.{re.escape(key)}="(\d+)"', text, flags=re.MULTILINE):
+            if int(port) not in ports and 1024 < int(port) < 65536:
+                ports.append(int(port))
+    return ports, bool(re.search(r'^bst\.enable_adb_access="0"', text, flags=re.MULTILINE))
+
+
 def enforce_bluestacks_config():
-    if not BLUESTACKS_CONF.exists():
+    conf = bluestacks_conf()
+    if conf is None:
         print('[STARTUP] bluestacks.conf missing, skipping BlueStacks config')
         return False
-    A = BLUESTACKS_CONF.read_text()
+    A = conf.read_text()
     # FIX: the instance was hard-coded to Pie64; newer installs use Rvc64 / Tiramisu64 etc. The first
     # installed image is the main instance.
     m = re.search(r'^bst\.installed_images="([^",]+)', A, flags=re.MULTILINE)
@@ -721,7 +770,7 @@ def enforce_bluestacks_config():
     B('fb_height', '900')
     B('adb_port', '5556')
     try:
-        BLUESTACKS_CONF.write_text(A)
+        conf.write_text(A)
     except OSError as exc:            # e.g. no write access to ProgramData
         print(f'[STARTUP] Could not write bluestacks.conf ({exc}); set 1600x900 in BlueStacks yourself')
         return False

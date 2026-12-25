@@ -28,7 +28,10 @@ REACH_SECONDS = 24          # how long troops take from the drop line to the Tow
 SCAN_SECONDS = 18           # full bar scan while the battle runs (about 5 s each; reward picks scan at once)
 MAP_CENTRE = (800, 430)
 CARD_Y = 811                # card row of the battle bar (count labels are read on this row)
+ABILITY_Y = 790             # on a hero's card, clear of the Warden's ground/air button
 MAX_TAPS = 12
+ABILITY_AGAIN_SECONDS = 6   # between two taps on one hero's card
+ABILITY_TAPS = 12           # per hero and battle
 
 # ------------------------------------------------------------------ roles
 AIR_TANK = {'troop_lava_hound', 'troop_ice_hound', 'event_lavaloon'}
@@ -119,7 +122,7 @@ def reset():
     """Before every attack."""
     _s.update(t0=None, th=None, side=None, centre=None, queue=[], last_scan=0.0, queued={}, cast_on={},
               active=True, dead=set(), fails={}, page=0, where={}, at_start=True, patch={}, blind={},
-              bar_end=None, shot=None, far=0)
+              bar_end=None, shot=None, far=0, heroes={})
 
 
 def _in_battle(vision):
@@ -848,12 +851,44 @@ def fight(vision, attack, timeout, pause=None):
         stop()
 
 
+def use_abilities(vision, frame):
+    """NEW (25 Dec, asked on Discord): some equipment can be used several times in one battle, but every
+    strategy tapped each hero once. A deployed hero's card is in colour while the ability is ready, so it
+    is tapped again whenever the colour is back. True when something was tapped."""
+    from attack.attacklogic import hero_ability_again, hero_card
+    if not hero_ability_again():
+        return False
+    ready, x = [], 54
+    while x <= frame.shape[1] - 54:
+        state = hero_card(frame, x)
+        if state == 'ready':
+            ready.append(x)
+        x += 110 if state else 12                # cards are 121 px apart
+    now, tapped = time.time(), False
+    for x in ready:
+        # the hero is told apart by place; a reward card moves every card, which only starts a new count
+        # one seen ready for the first time gets a moment to reach the fight
+        last, taps = _s['heroes'].setdefault(x // 60, (now, 0))
+        if now - last < ABILITY_AGAIN_SECONDS or taps >= ABILITY_TAPS:
+            continue
+        _s['heroes'][x // 60] = (now, taps + 1)
+        tap(x, ABILITY_Y)
+        time.sleep(0.2)
+        tapped = True
+    if tapped:
+        _log('hero ability ready, using it')
+    return tapped
+
+
 def in_battle(vision, frame=None):
     """Called every loop of the battle wait: due spells, and a full bar scan every SCAN_SECONDS."""
     if not _s['active']:
         return
     try:
-        tick(vision, frame)
+        cast = tick(vision, frame)
+        look = vision.grab() if cast or frame is None else frame     # the bar moved during a cast
+        if _ready(vision, look):
+            use_abilities(vision, look)
         if time.time() - _s['last_scan'] >= SCAN_SECONDS:
             play_bar(vision, 'that appeared during the battle')
     except Exception as e:

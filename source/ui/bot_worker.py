@@ -114,6 +114,7 @@ class BotWorker(QThread):
         control.BotControl.running = True
         control.BotControl.paused = False
         control.BotControl.stop_requested = False
+        control.BotControl.recovery_requested = False
         main.profile_loot_status = {}
         A.status.emit('Running')
         A.stats = Stats()

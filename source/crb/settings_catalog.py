@@ -116,9 +116,15 @@ WAR_STRATEGY_CHOICES = [  # MainWindow._WAR_STRATEGIES
     ('csv', 'Custom Script (CSV)'),
 ]
 
+RANKED_STRATEGY_CHOICES = [('same', 'Same as for farming')] + STRATEGY_CHOICES
+
+BB_DEPLOY_CHOICES = [('line', 'All on one side'), ('around', 'Around the base')]
+
 WAVE_ORDER_CHOICES = [('main', 'Main troop'), ('others', 'Other troops')]
 
 ARMY_SLOT_CHOICES = [(i, f'Slot {i + 1}') for i in range(8)] + [(8, 'Current Army')]
+
+RANKED_ARMY_CHOICES = [('same', 'Same as for farming')] + ARMY_SLOT_CHOICES[:8]
 
 EMULATOR_CHOICES = [  # (key, display name, default ADB port) -- startup.EMULATOR_CONFIGS order
     ('bluestacks', 'BlueStacks', '5556'),
@@ -191,8 +197,28 @@ SETTINGS = [
        depends_on='CLAN_GAMES', widget='cg_troop_challenges', saved_by='update_general',
        notes='force-unchecked + disabled when CLAN_GAMES is off (Q18)'),
     _s('CG_ONLY', 'Only play for Clan Games', 'bool', False, P, 'General: Clan Games',
-       'Leaves out everything else (collecting, upgrades, donations, Builder Base, war, Clan Capital). Attacks only while a challenge is running, rests 10 minutes when none can be started, and stops when your points are full or Clan Games are over.',
+       'Leaves out everything else (collecting, upgrades, donations, Builder Base, war, Clan Capital). Attacks only while a challenge is running, rests when none can be started, and stops when your points are full or Clan Games are over.',
        depends_on='CLAN_GAMES'),
+    _s('CG_WAITING', 'While no challenge can be played', 'choice', 'close', P, 'General: Clan Games',
+       'With "Only play for Clan Games": rest with the game closed, or keep attacking for loot until the next look.',
+       choices=[('close', 'Close the game and rest'), ('attack', 'Keep attacking')], depends_on='CG_ONLY'),
+    _s('CG_PICK', 'Which challenges', 'text', '', P, 'General: Clan Games',
+       'Tick the challenges the bot may play. Nothing ticked: every challenge it can do.', depends_on='CLAN_GAMES'),
+    _s('CG_MIN_POINTS', 'Fewest points a challenge must give', 'int', 0, P, 'General: Clan Games',
+       'Challenges that give fewer points are left alone. 0: any.', depends_on='CLAN_GAMES', min=0, max=1000, step=50),
+    _s('CG_FIRST', 'Which challenge first', 'choice', 'points', P, 'General: Clan Games',
+       'Most points, or the easiest: first what every attack does anyway (loot, stars, destruction), then buildings, then challenges that change the army.',
+       choices=[('points', 'Most points'), ('easy', 'Easiest')], depends_on='CLAN_GAMES'),
+    _s('CG_NOTHING', 'When no challenge fits', 'choice', 'swap', P, 'General: Clan Games',
+       'Throw one away to get a new one (the game then makes you wait 10 minutes), leave them and look again later, or play the best of the others.',
+       choices=[('swap', 'Throw one away'), ('wait', 'Look again later'), ('best', 'Play the best other one')],
+       depends_on='CLAN_GAMES'),
+    _s('CG_LOOK_MINUTES', 'Look again after (minutes)', 'int', 10, P, 'General: Clan Games',
+       'How long the bot waits until it looks at the challenges again when none can be played.',
+       depends_on='CLAN_GAMES', min=1, max=120, step=1),
+    _s('CG_STOP_AT', 'Stop Clan Games at this many points', 'int', 0, P, 'General: Clan Games',
+       'No new challenge is started once you have this many points. 0: play until your points are full.',
+       depends_on='CLAN_GAMES', min=0, max=10_000, step=100),
 
     # ------------------------------------------------------------------ Attack Army page
     _s('HERO_TAP_DELAY_ENABLED', 'Hero Re-Tap Delay', 'bool', False, P, 'Attack Army: Attack Settings',
@@ -202,6 +228,8 @@ SETTINGS = [
        'Seconds to wait before the hero ability re-tap.', depends_on='HERO_TAP_DELAY_ENABLED',
        min=1, max=15, step=1, widget='hero_tap_delay_seconds', saved_by='update_attack_army',
        notes='clamped 1..15 on load and in backend'),
+    _s('HERO_ABILITY_AGAIN', 'Use hero abilities again', 'bool', True, P, 'Attack Army: Attack Settings',
+       'Some equipment can be used several times in one battle. The bot uses the ability again as soon as it is ready.'),
     _s('AIR_TROOP_WIDTH_ENABLED', 'Air Troop Spread', 'bool', False, P, 'Attack Army: Attack Settings',
        'Override the width (px) of the line along which air troops are dropped.',
        widget='air_troop_width_enabled', saved_by='update_attack_army'),
@@ -287,6 +315,12 @@ SETTINGS = [
        'Each Builder Base battle drops a single troop and surrenders right away, instead of fighting '
        'both stages. Much faster, but you lose Builder Base trophies and get little loot from the base.',
        depends_on=BB_VISITS),
+    _s('BB_DEPLOY', 'Where to drop the troops', 'choice', 'line', P, 'Pro Features: Builder Base',
+       'All on one side: the whole army on one edge. Around the base: spread over four spots near the edge of the map.',
+       depends_on=BB_VISITS, choices=BB_DEPLOY_CHOICES),
+    _s('BB_TROOP_ABILITY_SECONDS', 'Use troop abilities after (seconds)', 'int', 0, P, 'Pro Features: Builder Base',
+       'Taps every troop on the field once, this long after the drop, for example so Bombers break the walls. 0: off.',
+       depends_on=BB_VISITS, min=0, max=60, step=1),
     _s('RANKED_AUTO_SIGNUP', 'Sign up for Ranked Battle tournaments automatically', 'bool', False, P, 'Pro Features: Ranked Battles',
        'When the Battle menu shows "Sign Up!/Join Tournament" on the Ranked card, signs up (once per session).',
        widget='ranked_signup', saved_by='update_pro_features'),
@@ -361,6 +395,16 @@ SETTINGS = [
     _s('RANKED_ATTACKS_ENABLED', 'Attack in Ranked Battle tournaments (uses the tournament attacks, no loot)', 'bool', False, P, 'Pro: Ranked Battles',
        'When a ranked tournament is running and attacks remain, attacks via the Ranked card (strategy = RANKED_ATTACK_STRATEGY or SELECTED_ATTACK_STRATEGY).',
        widget="pro_widgets['RANKED_ATTACKS_ENABLED']", saved_by='update_pro_features'),
+    _s('RANKED_ATTACK_STRATEGY', 'Ranked strategy', 'choice', 'same', P, 'Pro: Ranked Battles',
+       'Ranked battles count stars, not loot, so another plan than for farming can do better.',
+       depends_on='RANKED_ATTACKS_ENABLED', choices=RANKED_STRATEGY_CHOICES),
+    _s('RANKED_CSV_SCRIPT', 'Ranked script', 'choice', None, P, 'Pro: Ranked Battles',
+       'The script for ranked battles when the ranked strategy is Custom Script.',
+       depends_on=['RANKED_ATTACKS_ENABLED', ('RANKED_ATTACK_STRATEGY', 'csv')], choices_source=CSV_SCRIPTS_SOURCE),
+    _s('RANKED_ARMY_SLOT', 'Ranked army', 'choice', 'same', P, 'Pro: Ranked Battles',
+       'The saved army for ranked battles. The bot switches back to your farming army afterwards. '
+       'It needs a saved army for farming too, not "Current Army".',
+       depends_on='RANKED_ATTACKS_ENABLED', choices=RANKED_ARMY_CHOICES),
     _s('RANKED_MAX_PER_DAY', 'Ranked attacks per day at most', 'int', 14, P, 'Pro: Ranked Battles',
        'Daily cap on ranked attacks made by the bot (counter resets at local midnight).',
        depends_on='RANKED_ATTACKS_ENABLED', min=1, max=14, step=1,
@@ -466,10 +510,11 @@ SETTINGS = [
     _s('SMART_NEVER_IDLE', 'Never leave a builder or the lab idle', 'bool', False, P, 'Smart: Upgrade planner',
        'Look for something to upgrade every 5 minutes instead of every 30. Only acts on the upgrade switches you turned on on the Village page.'),
     _s('SMART_UPGRADE_ORDER', 'Which upgrade first', 'choice', 'list', P, 'Smart: Upgrade planner',
-       'Order among the affordable upgrades visible in the Build menu: the game\'s own list order, the cheapest first, or the most expensive first.',
-       choices=[('list', 'List order'), ('cheapest', 'Cheapest'), ('priciest', 'Priciest')]),
+       'Which affordable upgrade is started first: the game\'s own list order, the cheapest, the most expensive, or heroes or the Town Hall before everything else.',
+       choices=[('list', 'List order'), ('cheapest', 'Cheapest'), ('priciest', 'Priciest'),
+                ('heroes', 'Heroes first'), ('townhall', 'Town Hall first')]),
     _s('SMART_WAR_AWARE_HEROES', 'No hero upgrades during a war', 'bool', False, P, 'Smart: Upgrade planner',
-       'While the war button shows a countdown, upgrades of the King, Queen, Warden, Champion and Prince are left alone so the heroes can fight.'),
+       'While the war button shows a countdown, upgrades of the King, Queen, Warden, Champion, Prince and Duke are left alone so the heroes can fight.'),
     _s('SMART_TELEGRAM_ENABLED', 'Telegram remote', 'bool', False, P, 'Smart: Phone remote',
        'Control the bot from Telegram: /status, /screenshot, /start, /pause, /resume, /stop, /backoff 20, /summary, /builders. Sends status and screenshots to Telegram.'),
     _s('SMART_TELEGRAM_TOKEN', 'Bot token from @BotFather', 'text', '', P, 'Smart: Phone remote',
@@ -618,7 +663,6 @@ BACKEND_ONLY_KEYS = [
     {'key': 'WALL_MIN_GOLD', 'default': 3_000_000, 'note': 'defaults.py, auto-filled, unused'},
     {'key': 'WALL_MIN_ELIXIR', 'default': 3_000_000, 'note': 'defaults.py, auto-filled, unused'},
     {'key': 'TEMPLATES_DIR', 'default': 'templates', 'note': 'auto-filled, but code reads defaults.TEMPLATES_DIR'},
-    {'key': 'RANKED_ATTACK_STRATEGY', 'default': None, 'note': 'ranked.py strategy override, falls back to SELECTED_ATTACK_STRATEGY'},
     {'key': 'HELPER_HUT_POS', 'default': None, 'note': '[x, y] Helper Hut tap position override (helperhut.py)'},
     {'key': 'CG_DISABLED_CHALLENGES', 'default': [], 'note': 'list maintained by clangames.py in the profile config'},
 ]

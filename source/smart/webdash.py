@@ -23,6 +23,7 @@ img{width:100%;border-radius:12px;border:1px solid #262c55}pre{background:#151a3
 </style></head><body><h1>Clash Rekt Bot</h1>
 <div><button class="p" onclick="act('start')">Start</button><button onclick="act('pause')">Pause</button>
 <button onclick="act('resume')">Resume</button><button onclick="act('stop')">Stop</button>
+<button onclick="act('recover')">Run recovery</button>
 <button onclick="backoff()">Back off 20 min</button></div>
 <div id="status">Loading...</div><img id="shot" alt="Emulator screen"><h2>Log</h2><pre id="log"></pre>
 <script>
@@ -76,7 +77,7 @@ class Handler(BaseHTTPRequestHandler):
         if method == 'GET' and path == '/api/screenshot.png':
             png = service.screenshot_png()
             return self._send(200, png, 'image/png') if png else self._send(503, 'No screenshot')
-        if method == 'POST' and path in ('/api/start', '/api/stop', '/api/pause', '/api/resume'):
+        if method == 'POST' and path in ('/api/start', '/api/stop', '/api/pause', '/api/resume', '/api/recover'):
             return self._send(200 if service.do(path.rsplit('/', 1)[1]) else 409, 'ok')
         if method == 'POST' and path == '/api/backoff':
             try:

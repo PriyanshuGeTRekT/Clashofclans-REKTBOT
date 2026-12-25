@@ -46,6 +46,13 @@ STAGE_LINES_ZOOMED_OUT = {
     1: ((386, 327), (556, 216)),
     2: ((1238, 523), (1397, 395)),
 }
+# NEW (25 Dec, issue 31): four spots between the red line and the edge of the map, fully zoomed out
+# (measured on recorded battles: left, top left, top right, right). The lower left is left out: "Boost
+# Army" and "Boost Heroes" sit there before the first drop. A refused card goes on the line afterwards.
+AROUND_SPOTS = {
+    1: ((267, 460), (470, 262), (1013, 287), (1173, 463)),
+    2: ((387, 487), (547, 313), (1053, 313), (1213, 487)),
+}
 ABILITY_TAP_SECONDS = 12        # FIX (18 Dec, issue 4): every 5 s gave "You need to wait before using the
                                 # hero ability again!" in most battles
 BATTLE_TIMEOUT_SECONDS = 420     # two 3-minute stages plus loading
@@ -71,6 +78,8 @@ def _save_state():
 
 
 _state = _load_state()
+_no_boat = {}                        # {account: visits in a row without a boat}
+NO_BOAT_RECHECK_SECONDS = 6 * 3600
 
 
 def _log(msg):
@@ -115,7 +124,13 @@ def _deploy_stage(stage):
     line = lines.get(stage, lines[1])
     _battle['line'] = line
     points = _line_points(line, len(CARD_XS) + 1)
-    _log(f'Deploying stage {stage}')
+    if zoomed and _battle.get('plan') == 'around':
+        spots = AROUND_SPOTS.get(stage, AROUND_SPOTS[1])
+        points = [(x + random.randint(-14, 14), y + random.randint(-10, 10))
+                  for x, y in (spots[i % len(spots)] for i in range(len(CARD_XS) + 1))]
+        _log(f'Deploying stage {stage} around the base')
+    else:
+        _log(f'Deploying stage {stage}')
     tap(*MACHINE_CARD)
     time.sleep(0.3)
     tap(*points[0])
@@ -125,6 +140,33 @@ def _deploy_stage(stage):
         time.sleep(0.25)
         tap(*point)
         time.sleep(0.3)
+    _battle['ability_at'] = time.time() + _battle['ability'] if _battle.get('ability') else None
+
+
+def deployed_cards(screen):
+    """x positions of the troop cards whose troops are on the field: their background is green (blue
+    before the drop, grey when they have fallen). Measured on recorded battles, 25 Dec."""
+    found = []
+    for x in CARD_XS:
+        hsv = cv2.cvtColor(screen[770:815, x - 49:x - 42], cv2.COLOR_BGR2HSV)
+        green = ((hsv[..., 0] >= 36) & (hsv[..., 0] <= 48) & (hsv[..., 1] > 140) & (hsv[..., 1] < 200)
+                 & (hsv[..., 2] > 165) & (hsv[..., 2] < 215))
+        if green.mean() > 0.8:
+            found.append(x)
+    return found
+
+
+def _use_troop_abilities(screen):
+    """NEW (25 Dec, issue 31): once per stage every troop on the field is tapped, for the abilities the
+    player starts (the Bomber's, for example)."""
+    if not _battle.get('ability_at') or time.time() < _battle['ability_at']:
+        return
+    _battle['ability_at'] = None
+    cards = deployed_cards(screen)
+    for x in cards:
+        tap(x, CARD_Y)
+        time.sleep(0.25)
+    _log(f'Troop abilities used ({len(cards)} cards)')
 
 
 # FIX (GitHub issue 4, 10 Dec: "Reinforcement Troops are sometimes not deployed in Phase 2"): a card
@@ -422,7 +464,7 @@ def _quick_surrender(vision):
     return True
 
 
-def attack_once(vision, pause_if_needed=None, quick=False):
+def attack_once(vision, pause_if_needed=None, quick=False, cfg=None):
     """One Builder Base battle (both stages). Returns True when it reached the end screen.
     quick=True (BB_QUICK_SURRENDER): one troop, then surrender. Returns RESTARTED when the game was
     restarted under the battle (GitHub issue 4)."""
@@ -450,6 +492,8 @@ def attack_once(vision, pause_if_needed=None, quick=False):
     if restarted_since(vision, restarts):
         _log('The game was restarted before the battle started: recovering')
         return RESTARTED
+    _battle.update(plan=(cfg or {}).get('BB_DEPLOY', 'line'), ability_at=None,
+                   ability=int((cfg or {}).get('BB_TROOP_ABILITY_SECONDS', 0) or 0))
     _deploy_stage(1)
     stage = 1
     seen_live_after_stage1 = False
@@ -511,6 +555,8 @@ def attack_once(vision, pause_if_needed=None, quick=False):
             next_leftover = time.time() + LEFTOVER_CHECK_SECONDS
             if _drop_unplayed(screen):
                 leftover_rounds += 1
+        if not countdown:
+            _use_troop_abilities(screen)
         if time.time() >= next_ability:
             tap(*MACHINE_CARD)
             next_ability = time.time() + ABILITY_TAP_SECONDS
@@ -563,7 +609,7 @@ def run_only(adb, vision, cfg, stats=None, pause_if_needed=None):
     attacks = int(cfg.get('BB_ATTACKS_PER_VISIT', 3) or 3)
     for i in range(attacks):
         _log(f'Builder Base only: battle {i + 1}/{attacks}')
-        result = attack_once(vision, pause_if_needed, quick=bool(cfg.get('BB_QUICK_SURRENDER', False)))
+        result = attack_once(vision, pause_if_needed, quick=bool(cfg.get('BB_QUICK_SURRENDER', False)), cfg=cfg)
         if result == RESTARTED:
             return RESTARTED           # the restart reloaded the game: start over, no second relaunch
         if not result:
@@ -593,13 +639,25 @@ def run(adb, vision, cfg, pause_if_needed=None):
     _save_state()
     if not go_to_builder_base(vision):
         # Still on the home village: skip this visit instead of restarting CoC.
-        return 'skipped' if not _on_bb(vision) else 'RECOVERY'
+        if _on_bb(vision):
+            return 'RECOVERY'
+        from smart.economy import _account
+        name = _account()[0]
+        _no_boat[name] = _no_boat.get(name, 0) + 1
+        if _no_boat[name] >= 2:             # FIX (25 Dec, issue 39): a young village has no Builder Base yet
+            _state['next_visit'] = max(_state['next_visit'], time.time() + NO_BOAT_RECHECK_SECONDS)
+            _save_state()
+            _log(f'The boat was not found {_no_boat[name]} times, next try in {NO_BOAT_RECHECK_SECONDS // 3600} h. '
+                 'The Builder Base opens at Town Hall 4')
+        return 'skipped'
+    from smart.economy import _account
+    _no_boat.pop(_account()[0], None)
     _dismiss_bonus(vision)
     _bb_chores(vision, cfg, pause_if_needed)
     attacks = int(cfg.get('BB_ATTACKS_PER_VISIT', 3) or 3)
     for i in range(attacks):
         _log(f'Builder Base battle {i + 1}/{attacks}')
-        result = attack_once(vision, pause_if_needed, quick=bool(cfg.get('BB_QUICK_SURRENDER', False)))
+        result = attack_once(vision, pause_if_needed, quick=bool(cfg.get('BB_QUICK_SURRENDER', False)), cfg=cfg)
         if result == RESTARTED:
             return RESTARTED           # the restart reloaded the game: start over, no second relaunch
         if not result:

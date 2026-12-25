@@ -165,13 +165,15 @@ def _run_subprocess(cmd, **A):
 
 
 def check_stop():
-    """Raise control.BotStopped once the user pressed Stop (see control.BotStopped)."""
+    """Raise control.BotStopped once the user pressed Stop (see control.BotStopped), and
+    control.RecoveryRequested after "Run recovery"."""
     try:
         import control
     except Exception:
         return
     if control.BotControl.stop_requested:
         raise control.BotStopped()
+    control.BotControl.check_recovery()
 
 
 def _input(cmd):
@@ -250,6 +252,7 @@ def wait_for_device(timeout=10):
     connect_emulator()
     start = time.time()
     last_status_log = 0
+    look_at = start + min(12, timeout / 3)         # nothing there by then: is it on another port?
     print(f'[ADB] Waiting up to {timeout} s for the emulator at {get_target_addr()}')
     while time.time() - start < timeout:
         if not _bot_running():
@@ -278,6 +281,11 @@ def wait_for_device(timeout=10):
             if serial == target and state == 'unauthorized':
                 saw_unauthorized = True
         now = time.time()
+        if now > look_at and not (saw_offline or saw_unauthorized):
+            look_at = now + 30
+            if _use_other_port():
+                last_status_log = 0
+                continue
         if now - last_status_log > 15:
             left = int(timeout - (now - start))
             if saw_unauthorized:
@@ -298,8 +306,45 @@ def wait_for_device(timeout=10):
     others = [serial for serial, state in _device_states_quiet().items() if state == 'device']
     hint = f' adb can see: {", ".join(others)} - pick that emulator/port in Settings.' if others else \
         ' Start the emulator (and enable ADB in its settings), or check the emulator and port in Settings.'
+    if _bluestacks_adb_off():
+        hint = ' ADB is switched off in BlueStacks: Settings, Advanced, Android Debug Bridge. Switch it on and ' \
+               'restart BlueStacks.'
     print(f'[ADB] No emulator answered at {get_target_addr()} within {timeout} s.{hint}')
     raise RuntimeError(f'No emulator answered at {get_target_addr()} within {timeout} s.{hint}')
+
+
+def _bluestacks_adb_off():
+    try:
+        import startup
+        return EMULATOR_NAME == 'bluestacks' and startup.bluestacks_ports()[1]
+    except Exception:
+        return False
+
+
+def _use_other_port():
+    """FIX (25 Dec, Discord): emulators change their port (BlueStacks after a restart, any of them with a second
+    window). When the chosen emulator answers on another one, use that and save it."""
+    if EMULATOR_HOST not in ('127.0.0.1', 'localhost') or os.environ.get('CRB_INSTANCE_DIR'):
+        return False                               # a bot of the farm belongs to exactly one window
+    try:
+        from crb import devices
+        from profiles.config_manager import ConfigManager
+        from smart import farm
+        manager = ConfigManager()
+        cfg = manager.load()
+        taken = [port for _name, port in farm.parse(str(cfg.get('SMART_FARM_INSTANCES') or ''), quiet=True)]
+        port = devices.find_port(_require_adb_path(), EMULATOR_NAME, ADB_PORT, taken)
+        if not port:
+            return False
+        print(f'[ADB] Nothing answers at port {ADB_PORT}, but the emulator is at port {port}. Using that one from now on')
+        set_port(port)
+        cfg['EMULATOR_PORT'] = port
+        manager.save(cfg)
+    except Exception as exc:
+        print(f'[ADB] Looking for another port failed: {exc.__class__.__name__}: {exc}')
+        return False
+    connect_emulator()
+    return True
 
 
 def _device_states_quiet():

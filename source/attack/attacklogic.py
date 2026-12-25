@@ -68,15 +68,23 @@ _HERO_TAP_DELAY_ENABLED = False
 _HERO_TAP_DELAY_SECONDS = 1
 _AIR_TROOP_WIDTH_ENABLED = False
 _AIR_TROOP_WIDTH = 300
+_HERO_ABILITY_AGAIN = True
+
+
+def hero_ability_again():
+    """The user wants an ability used again when it is ready again (HERO_ABILITY_AGAIN)."""
+    return _HERO_ABILITY_AGAIN
 
 
 def set_attack_runtime_settings(config=None):
     global _HERO_TAP_DELAY_ENABLED, _HERO_TAP_DELAY_SECONDS, _AIR_TROOP_WIDTH_ENABLED, _AIR_TROOP_WIDTH
+    global _HERO_ABILITY_AGAIN
     cfg = config
     _HERO_TAP_DELAY_ENABLED = False
     _HERO_TAP_DELAY_SECONDS = 1
     _AIR_TROOP_WIDTH_ENABLED = False
     _AIR_TROOP_WIDTH = 300
+    _HERO_ABILITY_AGAIN = True
     if not isinstance(cfg, dict):
         return None
     _HERO_TAP_DELAY_ENABLED = bool(cfg.get('HERO_TAP_DELAY_ENABLED', False))
@@ -85,6 +93,7 @@ def set_attack_runtime_settings(config=None):
     _AIR_TROOP_WIDTH_ENABLED = bool(cfg.get('AIR_TROOP_WIDTH_ENABLED', False))
     width = int(cfg.get('AIR_TROOP_WIDTH', 300) or 300)
     _AIR_TROOP_WIDTH = max(50, min(500, width))
+    _HERO_ABILITY_AGAIN = bool(cfg.get('HERO_ABILITY_AGAIN', True))
 
 
 def hero_retap_delay(default_seconds):
@@ -734,17 +743,46 @@ def sweep_leftover_troops(vision):
 
 
 def hero_not_deployed(screen, pos):
-    """A hero card in colour with no health bar above it: the hero is still in the bar. (A deployed
-    hero gets a green bar; a fallen one goes grey.) Measured 1 Dec: 0.86-0.90 colour and 0.00-0.02 bar
-    before the drop, 0.40 bar after."""
+    """A hero card in colour that is not raised: the hero is still in the bar. FIX (25 Dec): this looked
+    for green or red above the card, so grass there made a hero in the bar look deployed (it was never
+    dropped), and a deployed hero with a yellow health bar looked like one still in the bar. The Dragon
+    Duke is mostly grey even in colour (0.3 of his card), so he was never dropped here either."""
     x, y = int(pos[0]), int(pos[1])
-    bar = cv2.cvtColor(screen[max(0, y - 99):max(1, y - 79), max(0, x - 45):x + 45], cv2.COLOR_BGR2HSV)
     card = cv2.cvtColor(screen[y - 10:y + 45, max(0, x - 40):x + 40], cv2.COLOR_BGR2HSV)
-    if bar.size == 0 or card.size == 0:
+    if card.size == 0 or hero_card(screen, x):
         return False
-    green = ((bar[..., 0] >= 35) & (bar[..., 0] <= 85) & (bar[..., 1] > 120) & (bar[..., 2] > 120)).mean()
-    red = (((bar[..., 0] <= 8) | (bar[..., 0] >= 170)) & (bar[..., 1] > 120) & (bar[..., 2] > 120)).mean()
-    return float((card[..., 1] > 80).mean()) > 0.5 and float(green + red) < 0.1
+    return float((card[..., 1] > 80).mean()) > 0.2
+
+
+def hero_card(screen, x):
+    """What the card around bar x says about a deployed hero: 'ready' (raised, in colour: the ability can
+    be used), 'used' (raised, grey), or None (not a deployed hero). A deployed hero's card stands about
+    30 px higher than the others, with its health bar inside the top edge. The frame is purple while the
+    ability is ready and black afterwards; siege machines have a blue one. Measured 25 Dec."""
+    for cx in range(int(x) - 7, int(x) + 8):
+        if cx < 54 or cx + 54 > screen.shape[1]:
+            continue
+        sides = cv2.cvtColor(np.concatenate([screen[720:733, cx - 53:cx - 49],
+                                             screen[720:733, cx + 49:cx + 53]], axis=1), cv2.COLOR_BGR2HSV)
+        h, s, v = sides[..., 0], sides[..., 1], sides[..., 2]
+        ready = (h >= 122) & (h <= 137) & (s > 200) & (v > 45) & (v < 150)
+        used = (s < 45) & (v < 65)
+        state = None
+        left, right = ready[:, :4].mean() > 0.6, ready[:, 4:].mean() > 0.6
+        if left or right:                    # one side is enough: the Minion Prince's ear covers the other
+            rim = cv2.cvtColor(screen[884:888, cx - 42:cx + 42], cv2.COLOR_BGR2HSV)
+            if ((rim[..., 0] >= 118) & (rim[..., 0] <= 130) & (rim[..., 1] > 110)
+                    & (rim[..., 2] > 110)).mean() > 0.75:        # not the card next to it
+                state = 'ready'
+        elif used[:, :4].mean() > 0.6 and used[:, 4:].mean() > 0.6:
+            state = 'used'
+        if state is None:
+            continue
+        bar = cv2.cvtColor(screen[718:728, cx - 42:cx - 32], cv2.COLOR_BGR2HSV)
+        fill = ((bar[..., 0] <= 62) | (bar[..., 0] >= 174)) & (bar[..., 1] > 180) & (bar[..., 2] > 130)
+        if fill.any(axis=0).mean() >= 0.4:
+            return state
+    return None
 
 
 def sweep_heroes(vision, tabs, th_pos, side):

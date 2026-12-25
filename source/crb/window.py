@@ -327,6 +327,14 @@ class MainWindow(QMainWindow):
         row.addWidget(self.btn_pause)
         row.addWidget(self.btn_stop)
         lay.addLayout(row)
+        self.btn_recover = QPushButton()               # issue 38: for a bot that is stuck
+        self.btn_recover.setObjectName('Ghost')
+        self.btn_recover.setAccessibleName(tr('  Run recovery').strip())
+        self.btn_recover.setToolTip(tr('Stuck? The bot drops what it is doing and starts a new round. The game is '
+                                       'restarted when the village is not on the screen (F8)'))
+        self.btn_recover.clicked.connect(self.run_recovery)
+        self.btn_recover.hide()
+        lay.addWidget(self.btn_recover)
         return side
 
     # ================================================================== pages
@@ -456,7 +464,7 @@ class MainWindow(QMainWindow):
             ctl.valueChanged.connect(lambda v, k=key: self._changed(k, v))
         elif kind == 'choice':
             choices = self._choices(key)
-            names = key in ('CSV_ATTACK_SCRIPT', 'WAR_CSV_SCRIPT', 'START_PROFILE')   # file / account names
+            names = key in ('CSV_ATTACK_SCRIPT', 'WAR_CSV_SCRIPT', 'RANKED_CSV_SCRIPT', 'START_PROFILE')   # file / account names
             if len(choices) <= 3 and not names:
                 ctl = Segmented(choices)
             else:
@@ -476,7 +484,7 @@ class MainWindow(QMainWindow):
         meta = schema.BY_KEY[key]
         if meta.get('choices'):
             return list(meta['choices'])
-        if key in ('CSV_ATTACK_SCRIPT', 'WAR_CSV_SCRIPT'):
+        if key in ('CSV_ATTACK_SCRIPT', 'WAR_CSV_SCRIPT', 'RANKED_CSV_SCRIPT'):
             try:
                 from attack.csv_script import list_scripts
                 return [(s, s) for s in list_scripts()]
@@ -685,7 +693,7 @@ class MainWindow(QMainWindow):
 
         keys = Card(tr('Keyboard'), tr('Everything works without a mouse: Tab moves between controls, Space or Enter '
                     'flips a switch or presses a button.'), 'info', self.scheme)
-        lines = [N_('F5  Start'), N_('F6  Pause / resume'), N_('F7  Stop'), N_('Ctrl+1 … Ctrl+0  Go to a page'),
+        lines = [N_('F5  Start'), N_('F6  Pause / resume'), N_('F7  Stop'), N_('F8  Run recovery'), N_('Ctrl+1 … Ctrl+0  Go to a page'),
                  N_('Ctrl + / Ctrl −  Bigger / smaller text')]
         for text in [tr(ln) for ln in lines] + [f'Ctrl+B  {tr("Make the menu narrow or wide")}']:
             l = QLabel(text)
@@ -788,6 +796,8 @@ class MainWindow(QMainWindow):
         text = tr('  Resume') if self.paused else tr('  Pause')
         self.btn_pause.setText('' if self.collapsed else text)
         self.btn_pause.setAccessibleName(text.strip())
+        self.btn_recover.setText('' if self.collapsed else tr('  Run recovery'))
+        self.btn_recover.setIcon(icons.icon('refresh', theme.colors(self.scheme)['text'], 16))
         self.btn_pause.setIcon(icons.icon('play' if self.paused else 'pause', theme.colors(self.scheme)['text'], 16))
 
     def _fit_control_row(self):
@@ -877,6 +887,7 @@ class MainWindow(QMainWindow):
         QShortcut(QKeySequence('F5'), self, activated=self.start_all)
         QShortcut(QKeySequence('F6'), self, activated=self.toggle_pause)
         QShortcut(QKeySequence('F7'), self, activated=self.stop_all)
+        QShortcut(QKeySequence('F8'), self, activated=self.run_recovery)
         for seq in ('Ctrl++', 'Ctrl+='):
             QShortcut(QKeySequence(seq), self, activated=lambda: self._set_scale(self.scale + 0.1))
         QShortcut(QKeySequence('Ctrl+-'), self, activated=lambda: self._set_scale(self.scale - 0.1))
@@ -897,7 +908,7 @@ class MainWindow(QMainWindow):
                     continue
                 ctl = row.control
                 ctl.blockSignals(True)
-                if isinstance(ctl, Choice) and real in ('CSV_ATTACK_SCRIPT', 'WAR_CSV_SCRIPT', 'START_PROFILE'):
+                if isinstance(ctl, Choice) and real in ('CSV_ATTACK_SCRIPT', 'WAR_CSV_SCRIPT', 'RANKED_CSV_SCRIPT', 'START_PROFILE'):
                     ctl.set_choices(self._choices(real))
                 val = self.store.get(real, cfg)
                 if real == 'START_PROFILE' and val is None:
@@ -1037,6 +1048,13 @@ class MainWindow(QMainWindow):
         else:
             self.worker.pause()
 
+    def run_recovery(self):
+        if not self.worker.isRunning() or self._stopping:
+            return
+        control.BotControl.request_recovery()
+        if control.BotControl.paused:
+            self.worker.resume()
+
     def stop_bot(self):
         if not self.worker.isRunning() or self._stopping:
             return
@@ -1060,6 +1078,7 @@ class MainWindow(QMainWindow):
         self._show_start()
         self.btn_pause.setEnabled(on)
         self.btn_stop.setEnabled(on)
+        self.btn_recover.setVisible(on)
         self.hero_start.setEnabled(True)
         c = theme.colors(self.scheme)
         self.hero_start.setText(tr('  STOP') if on else tr('  START'))
@@ -1373,7 +1392,7 @@ class MainWindow(QMainWindow):
         self._smart_bridge = _SmartBridge(self)
         self._smart_bridge.action.connect(self._smart_action)      # runs on the GUI thread
         ctl = service.controller
-        for name in ('start', 'stop', 'pause', 'resume'):
+        for name in ('start', 'stop', 'pause', 'resume', 'recover'):
             setattr(ctl, name, lambda n=name: self._smart_bridge.action.emit(n))
         ctl.get_cfg = self.store.load
         ctl.is_running = self.worker.isRunning
@@ -1400,6 +1419,8 @@ class MainWindow(QMainWindow):
             self.toggle_pause()
         elif name == 'resume' and self.worker.isRunning() and control.BotControl.paused:
             self.toggle_pause()
+        elif name == 'recover':
+            self.run_recovery()
 
     def _smart_tools(self):
         card = Card(tr('Tools'), tr('Buttons for the features above.'), 'settings', self.scheme)

@@ -11,6 +11,7 @@ from smart import upgrade_names
 
 MAX_SCROLLS = 8
 MAX_SEARCH_LOOPS = 11
+WALL_SEARCH_SECONDS = 120      # one search through the list; a village with many rows took 9 minutes
 MAX_CLICKS = 15
 WALL_DEBUG = False
 COST_CHECK_Y_OFFSET = -38
@@ -240,6 +241,17 @@ def _row_price(screen, row):
         return None
 
 
+def _list_page(vision):
+    x1, y1, x2, y2 = fp.UPGRADE_LIST_REGION
+    page = cv2.cvtColor(vision.grab()[y1:y2, x1:x2], cv2.COLOR_BGR2GRAY)
+    return cv2.resize(page, None, fx=0.5, fy=0.5, interpolation=cv2.INTER_AREA).astype(np.int16)
+
+
+def _same_page(a, b):
+    """True when a swipe did not move the list (a running timer in a row may change)."""
+    return a is not None and b is not None and a.shape == b.shape and float((np.abs(a - b) > 25).mean()) < 0.01
+
+
 def _select_row_for(dev, vision, want, tried=None, failed=None, info=None, levels=(), refused=None):
     """FIX (18 Dec, GitHub issue 4: Builder Base elixir walls "never get upgraded"): the Build menu
     lists one "Wall x N" row per wall level and only some levels take elixir, but the lowest row on
@@ -310,6 +322,7 @@ def find_wall_entry(adb, vision, pause_if_needed=None, open_menu=None, new_ui=Tr
     v = vision
     dev = adb
     tried, failed, refused = [], [], []
+    give_up_at = time.time() + WALL_SEARCH_SECONDS
     for attempt in range(2):
         if open_menu:
             open_menu()
@@ -318,12 +331,22 @@ def find_wall_entry(adb, vision, pause_if_needed=None, open_menu=None, new_ui=Tr
         can_scroll = should_scroll_wall_list(v)
         if can_scroll:
             # Scroll builder/upgrade list fully to the bottom first.
+            still = 0
             for _ in range(MAX_SCROLLS):
+                before = _list_page(v)
                 _scroll_wall_list_down(dev)
                 time.sleep(0.5)
+                still = still + 1 if _same_page(before, _list_page(v)) else 0
+                if still >= 2:                     # the end of the list
+                    break
+        still = 0
         for _ in range(MAX_SEARCH_LOOPS):
             if callable(pause):
                 pause()
+            # FIX (25 Dec, Discord "the search takes 9 minutes"): stop at the top of the list and after 2 minutes
+            if time.time() > give_up_at:
+                print(f'[WALL]No wall to upgrade found in {WALL_SEARCH_SECONDS} s, looking again later')
+                return 'failed' if failed and not tried else 'other'
             time.sleep(1)
             wall_pos = v.find_wall_upgrade()
             if wall_pos and new_ui:
@@ -382,8 +405,12 @@ def find_wall_entry(adb, vision, pause_if_needed=None, open_menu=None, new_ui=Tr
             if not can_scroll:
                 print('[WALL]Scroll disabled in small panel mode')
                 break
+            before = _list_page(v)
             _scroll_wall_list_up(dev)
             time.sleep(1.5)
+            still = still + 1 if _same_page(before, _list_page(v)) else 0
+            if still >= 2:                         # the top of the list: every row was looked at
+                break
         if failed:
             return 'failed'
         if tried:

@@ -10,6 +10,7 @@
 # A row's cost is white when affordable and red when not. Tapping a row opens "Upgrade X to Level
 # N?" with a green Confirm button showing the cost. Lab / pet windows also offer "Confirm Hammer of
 # ..." (spends a magic item) - only the GREEN resource Confirm is ever pressed.
+import copy
 import os
 import time
 
@@ -321,7 +322,22 @@ def _try_card(vision, screen, card, kind, dry_run, free_before=None, cfg=None):
 
 
 def run_tab(vision, cfg, kind, free=None, dry_run=False):
-    """Start up to `free` upgrades from one tab. Returns how many were started."""
+    """Start up to `free` upgrades from one tab. Returns how many were started. With "Heroes first" or
+    "Town Hall first" the list is read once for those alone, then for everything else."""
+    first = planner.first_names(cfg, kind)
+    if not first or dry_run:
+        return _run_tab(vision, cfg, kind, free, dry_run)
+    _log(f'{kind}: looking for {", ".join(first)} first')
+    ahead = copy.copy(cfg)
+    ahead['UPGRADE_PICK_BUILDINGS'], ahead['AUTO_UPGRADE_ONLY'] = ','.join(first), ''
+    started = _run_tab(vision, ahead, kind, free)
+    left = None if free is None else free - started
+    if started >= MAX_PER_RUN or (left is not None and left <= 0):
+        return started
+    return started + _run_tab(vision, cfg, kind, left)
+
+
+def _run_tab(vision, cfg, kind, free=None, dry_run=False):
     _state['next_run'][_timer(cfg, kind)] = time.time() + planner.interval(cfg, INTERVAL_SECONDS)
     if not open_menu(vision):
         _log('Build menu did not open')

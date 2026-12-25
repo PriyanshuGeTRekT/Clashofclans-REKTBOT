@@ -91,7 +91,7 @@ def back_off(minutes):
 
 def do(action):
     fn = getattr(controller, action, None)
-    if action not in ('start', 'stop', 'pause', 'resume') or not callable(fn):
+    if action not in ('start', 'stop', 'pause', 'resume', 'recover') or not callable(fn):
         return False
     fn()
     return True

@@ -33,7 +33,7 @@ You also need an Android emulator set up as described in [Emulator setup](README
 
 ## Testing
 
-There is no full automated test suite for the bot itself, and pushes and pull requests don't run any checks. `python tools/test_picks.py`
+There is no full automated test suite for the bot itself, and pushes and pull requests don't run any checks. `python tools/test_fixes.py` checks the farming loop, hero cards, Run recovery, the port search and other fixes against a simulated game, without a game or an emulator. `python tools/test_picks.py`
 checks the upgrade lists, the wall level reader and the attack waves without a game. `python tools/test_farm.py` checks how the
 extra bots of a farm start, stop and close, and `python tools/test_emulators.py` (Windows) that a bot closes only its own emulator
 window, with small stand-in programs instead of real emulators. The one workflow,

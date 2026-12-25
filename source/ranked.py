@@ -78,6 +78,15 @@ def _attacks_left_today(cfg):
     return int(cfg.get('RANKED_MAX_PER_DAY', 14) or 14) - _state['attacks_today']
 
 
+def army_slot(cfg):
+    """The saved army for ranked battles, or None: the same as for farming. With "Current Army" for
+    farming nothing is switched: the bot could not put that army back afterwards."""
+    slot = cfg.get('RANKED_ARMY_SLOT', 'same')
+    if slot in ('same', '', None) or int(cfg.get('SELECTED_ARMY_SLOT', 0) or 0) == 8:
+        return None
+    return int(slot)
+
+
 def handle_battle_menu(vision, cfg):
     """Call while the Battle menu is open.
 
@@ -159,10 +168,14 @@ def run_match(adb, vision, cfg, attack_modules, pause_if_needed=None):
         confirm = vision.match_template_region(CONFIRM_ATTACK_REGION, 'ranked_confirm_attack', 0.8)
         if confirm:
             tap(*confirm)
-    strategy = str(cfg.get('RANKED_ATTACK_STRATEGY') or cfg.get('SELECTED_ATTACK_STRATEGY') or 'edragon')
+    strategy = str(cfg.get('RANKED_ATTACK_STRATEGY') or 'same')      # NEW (25 Dec, issue 27): its own plan
+    if strategy == 'same':
+        strategy = str(cfg.get('SELECTED_ATTACK_STRATEGY') or 'edragon')
     module = attack_modules.get(strategy) or attack_modules['edragon']
     ranked_cfg = copy.copy(cfg)
     ranked_cfg['SELECTED_ATTACK_STRATEGY'] = strategy
+    if cfg.get('RANKED_CSV_SCRIPT') and cfg.get('RANKED_ATTACK_STRATEGY') == 'csv':
+        ranked_cfg['CSV_ATTACK_SCRIPT'] = cfg['RANKED_CSV_SCRIPT']
     if not _wait(vision.is_in_battle, 60, 1.0):
         _log('Ranked battle screen did not load')
         return 'RECOVERY'

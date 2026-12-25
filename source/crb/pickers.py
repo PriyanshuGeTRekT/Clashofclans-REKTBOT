@@ -1,5 +1,5 @@
 # crb/pickers.py - "which ones" settings: a button that opens a window to tick names (buildings, research,
-# pets, equipment) or wall levels. The setting stays a comma separated text; empty means everything.
+# pets, equipment, Clan Games challenges) or wall levels. The setting stays a comma separated text; empty means everything.
 #
 # NEW (24 Dec, idea and first version from a contributor). The pictures are the ones the bot already has
 # (runtime/templates) or cut from its own screenshots (runtime/assets/upgrades); a name without one shows
@@ -12,12 +12,14 @@ from PySide6.QtWidgets import (QDialog, QDialogButtonBox, QGridLayout, QHBoxLayo
                                QScrollArea, QToolButton, QVBoxLayout, QWidget)
 
 from crb.i18n import N_, tr
-from smart import upgrade_names
+from smart import challenges, upgrade_names
 from utils.runtime_paths import resolve_resource_path
 
 GROUPS = {'Heroes': N_('Heroes'), 'Defenses': N_('Defenses'), 'Army': N_('Army'), 'Resources': N_('Resources'),
           'Traps': N_('Traps'), 'Troops': N_('Troops'), 'Spells': N_('Spells'),
-          'Siege machines': N_('Siege machines'), 'Squads': N_('Squads'), 'Pets': N_('Pets')}
+          'Siege machines': N_('Siege machines'), 'Squads': N_('Squads'), 'Pets': N_('Pets'),
+          'Loot and battles': N_('Loot and battles'), 'Destroy buildings': N_('Destroy buildings'),
+          'Hero hunting': N_('Hero hunting'), 'Super Troops': N_('Super Troops')}
 _open_window = None                    # the PickDialog that is open now
 KEYS = tuple(upgrade_names.LISTS) + ('WALL_LEVELS',)
 # names whose picture has another name in templates/tabs
@@ -37,6 +39,8 @@ def picture(key, name):
     """QPixmap of a name (or wall level), or None."""
     if key == 'WALL_LEVELS':
         files = [f'templates/walls/lvl{name}.png']
+    elif key == 'CG_PICK':
+        files = [f'templates/clangames/{challenges.FAMILY.get(name)}.png']
     else:
         words = re.sub(r'[^a-z ]', '', name.lower()).split()
         files = [f'assets/upgrades/{"".join(words)}.png']
@@ -142,7 +146,7 @@ class PickDialog(QDialog):
         self.other = QLineEdit()
         self.other.setPlaceholderText(tr('Other names, comma separated (new ones the list does not have yet)'))
         self.other.setAccessibleName(self.other.placeholderText())
-        self.other.setVisible(not self.walls)
+        self.other.setVisible(not self.walls and key != 'CG_PICK')       # the bot only knows the ones in the list
         self.other.textChanged.connect(self._count)
         lay.addWidget(self.other)
         foot = QHBoxLayout()

@@ -57,7 +57,18 @@ def _running_preset(choices):
     return choices[0]
 
 
+def _bluestacks_ports():
+    try:
+        import startup
+        return startup.bluestacks_ports()[0]
+    except Exception:
+        return []
+
+
 def _preset_for_port(port):
+    if port in _bluestacks_ports() and _running_preset(('other', 'bluestacks')) == 'bluestacks' \
+            and _running_preset(('ldplayer', 'bluestacks')) != 'ldplayer':
+        return 'bluestacks'
     if port in SHARED_PORTS:
         return _running_preset(SHARED_PORTS[port])
     return KNOWN_PORTS.get(port, ('other', ''))[0]
@@ -87,11 +98,53 @@ def _listening(port, host='127.0.0.1'):
         return False
 
 
+def _may_have_moved(emulator, port):
+    """Where the window that had this port can be now: a set of ports, or None for any port of the emulator.
+    Empty when the port still belongs to a window. That one is closed or still starting, and another window
+    that answers is another village: the bot must never move there by itself."""
+    port = int(port)
+    if emulator != 'bluestacks':              # the others give every window its own fixed port
+        owners = SHARED_PORTS.get(port) or KNOWN_PORTS.get(port, ('', ''))[:1]
+        return set() if emulator in owners else None
+    try:
+        import startup
+        windows = startup.bluestacks_windows()
+    except Exception:
+        windows = []
+    if not windows or any(now == port for _chosen, now in windows):
+        return set()
+    moved = {now for chosen, now in windows if chosen == port and now}
+    if moved or any(chosen == port for chosen, _now in windows):
+        return moved
+    return None if len(windows) == 1 else set()
+
+
+def find_port(adb_path, emulator, wrong_port, taken=()):
+    """The port the chosen emulator answers on when it is not the one in the settings, else None.
+
+    Only when there is no doubt: this window moved (see _may_have_moved), and one window answers or the game
+    is installed in only one of them. taken: ports of the other bots."""
+    allowed = _may_have_moved(emulator, wrong_port)
+    if allowed is not None and not allowed:
+        return None
+    skip = {str(p) for p in (wrong_port, *taken)}
+    found = []
+    for serial, label in scan(adb_path):
+        key, _host, port = preset_for(serial)
+        if port and port not in skip and '(' not in label and key == emulator and (allowed is None or int(port) in allowed):
+            found.append((serial, port))
+    if len(found) > 1:
+        found = [f for f in found if 'package:' in _run(
+            [adb_path, '-s', f[0], 'shell', 'pm', 'path', 'com.supercell.clashofclans'])]
+    return found[0][1] if len({p for _s, p in found}) == 1 else None
+
+
 def scan(adb_path):
     """[(serial, description)] of every device that answers (state 'device')."""
     # `adb connect` to a closed port takes ~2 s; a plain socket check takes milliseconds, in parallel.
+    ports = list(dict.fromkeys([*KNOWN_PORTS, *_bluestacks_ports()]))
     with ThreadPoolExecutor(max_workers=16) as pool:
-        open_ports = [p for p, ok in zip(KNOWN_PORTS, pool.map(_listening, KNOWN_PORTS)) if ok]
+        open_ports = [p for p, ok in zip(ports, pool.map(_listening, ports)) if ok]
     known = _devices(adb_path)
     for port in open_ports:
         if f'emulator-{port - 1}' in known:      # already listed by adb (LDPlayer): no second entry

@@ -6,6 +6,32 @@ Under *Fixed*, an entry usually names the problem that was fixed. The newest ver
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [Unreleased]
+
+### Added
+- **Clan Games options** (Clan & Events → Clan Games): tick the challenges the bot may play, the fewest points one must give, most points or easiest first, what to do when none fits, how long to wait before looking again, and at how many points to stop.
+- With **Only play for Clan Games**, choose what happens while no challenge can be played: close the game and rest, or keep attacking.
+- **Run recovery**, below Pause and Stop, with F8 and on the web dashboard: for a bot that is stuck. It drops what it is doing and starts a new round. The game is only restarted when the village is not on the screen.
+- **Use hero abilities again** (Attack → Fine tuning, on by default): equipment that can be used several times in one battle is used again as soon as it is ready.
+- Ranked battles can have their own strategy, script and saved army. The bot switches back to the farming army afterwards.
+- Builder Base: **Where to drop the troops** (one side or around the base) and **Use troop abilities after (seconds)**. Neither has been tried in a real Builder Base battle yet.
+- Upgrade order: **Heroes first** and **Town Hall first**.
+
+### Changed
+- When nothing answers on the set port, the bot looks for the emulator on other ports, reads the ports of BlueStacks from its settings, and saves the one it finds. When more than one window could be meant, it changes nothing. It also says so when ADB is switched off in BlueStacks.
+- With little gold, the bot empties every collector and then attacks for more, instead of waiting in the village.
+- Hero upgrades that wait during a war include the Dragon Duke.
+
+### Fixed
+- Clan Games: a running challenge was not recognised, and the bot closed the game although there was something to play.
+- Heroes stayed in the bar in some battles, because a card on grass or a grey hero looked as if it was already on the field.
+- The bot waited minutes for the end of a battle when the player had already gone back to the village.
+- On villages without saved armies (low Town Halls), the game was restarted again and again. The bot now attacks with the army that is trained.
+- The search for a wall to upgrade could take up to 9 minutes. It stops at the end of the list now, and after 2 minutes at the latest.
+- Accounts without a league were not found when adding or switching accounts, and an account between two pages of a long list could be missed.
+- A village without a Builder Base no longer looks for the boat on every visit.
+- After a restart of the game, the bot gives the village more time to load before it restarts the game once more.
+
 ## [2.1.31] - 2026-12-24
 
 ### Changed

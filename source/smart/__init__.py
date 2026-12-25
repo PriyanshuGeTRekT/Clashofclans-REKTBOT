@@ -31,7 +31,7 @@ def _guard(name, default=None):
             try:
                 return fn(*args, **kwargs)
             except BaseException as e:          # noqa: BLE001 - re-raise the bot's own control flow
-                if e.__class__.__name__ in ('BotStopped', 'KeyboardInterrupt', 'SystemExit'):
+                if e.__class__.__name__ in ('BotStopped', 'RecoveryRequested', 'KeyboardInterrupt', 'SystemExit'):
                     raise
                 now = time.time()
                 if now - _last_error.get(name, 0) > 60:

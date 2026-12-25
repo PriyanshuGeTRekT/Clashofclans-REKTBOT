@@ -9,6 +9,11 @@ class BotStopped(BaseException):
     must not swallow it). Replaces killing the thread, which can deadlock Python."""
 
 
+class RecoveryRequested(BaseException):
+    """Raised the same way once "Run recovery" was pressed (issue 38). main.py catches it, runs the recovery
+    and starts a new round."""
+
+
 class BotControl:
     running = True
     paused = False
@@ -18,6 +23,18 @@ class BotControl:
     worker = None  # set to the Qt BotWorker by ui.bot_worker
     # 'Another device is connecting' hold: the bot does nothing until this time (0 = no hold).
     hold_until = 0.0
+    recovery_requested = False
+    recovery_thread = None        # the bot's thread, while it is somewhere a request can end what it does
+
+    @classmethod
+    def request_recovery(A):
+        A.hold_until = 0.0
+        A.recovery_requested = True
+
+    @classmethod
+    def check_recovery(A):
+        if A.recovery_requested and A.recovery_thread == threading.get_ident():
+            raise RecoveryRequested()
 
     @classmethod
     def emit_config(A, cfg, profile=None):

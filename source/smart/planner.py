@@ -1,14 +1,15 @@
 # smart/planner.py - upgrade planning helpers used by upgrades.py.
 #
 #   never idle        look for a free builder / lab every few minutes instead of every 30
-#   upgrade order     start the cheapest (or the most expensive) affordable upgrade on screen first
-#   war-aware heroes  while a clan war is on, do not start King / Queen / Warden / Champion / Prince
+#   upgrade order     start the cheapest (or the most expensive) affordable upgrade on screen first, or
+#                     heroes / the Town Hall before everything else
+#   war-aware heroes  while a clan war is on, do not start King / Queen / Warden / Champion / Prince / Duke
 #                     upgrades (an upgrading hero cannot fight)
 import re
 
 from smart import upgrade_names
 
-HERO_WORDS = ('king', 'queen', 'warden', 'champion', 'prince')
+HERO_WORDS = ('king', 'queen', 'warden', 'champion', 'prince', 'duke')
 WAR_BUTTON_REGION = (0, 500, 220, 660)        # home screen war button with its countdown
 WINDOW_TITLE_REGION = (300, 20, 1300, 200)    # upgrade window: the building / hero name
 COST_X = (1400, 1570)
@@ -151,6 +152,20 @@ def block_hero_upgrade(cfg, vision, window):
 FILTER_KINDS = ('builders', 'bb_builders')
 TITLE_X = (1238, 1470)
 _said = set()
+
+
+def first_names(cfg, kind):
+    """NEW (25 Dec, issue 24): the names that "Which upgrade first" puts ahead of all others on this tab,
+    never one that the user did not choose. Empty: no such order."""
+    mode = str((cfg or {}).get('SMART_UPGRADE_ORDER', 'list'))
+    if mode not in ('heroes', 'townhall') or upgrade_names.SETTING.get(kind) != 'UPGRADE_PICK_BUILDINGS':
+        return []
+    first = dict(upgrade_names.BUILDINGS)['Heroes'] if mode == 'heroes' else ('Town Hall',)
+    ticked, typed = _wanted(cfg, kind)
+    if not ticked and not typed:
+        return list(first)
+    chosen = upgrade_names.wanted('UPGRADE_PICK_BUILDINGS', ','.join(ticked + typed))
+    return [n for n in first if n in chosen]
 
 
 def _say_once(key, msg):
