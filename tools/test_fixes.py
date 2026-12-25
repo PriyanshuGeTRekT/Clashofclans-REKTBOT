@@ -501,6 +501,18 @@ class Ports(unittest.TestCase):
         self.assertIsNone(self.find([21503, 21513], games=(21503, 21513), wrong=5555, emulator='memu'))
         self.assertEqual(self.find([21503, 21513], games=(21513,), wrong=5555, emulator='memu'), '21513')
 
+    def test_the_message_names_the_other_window(self):
+        clock, out = Clock(), io.StringIO()
+        empty = types.SimpleNamespace(returncode=0, stderr='', stdout='List of devices attached\n')
+        with mock.patch.object(devices, 'find_port', lambda *a: None), mock.patch('time.time', clock.time), \
+                mock.patch('time.sleep', clock.sleep), mock.patch.object(adb, '_require_adb_path', lambda: 'adb'), \
+                mock.patch.object(adb, '_read_adb_device_states', lambda *a, **k: {}), \
+                mock.patch.object(adb, 'connect_emulator', lambda: None), mock.patch.object(adb, '_bot_running', lambda: True), \
+                mock.patch.object(adb, '_run_subprocess', lambda *a, **k: empty), contextlib.redirect_stdout(out), \
+                mock.patch.object(devices, 'scan', lambda a: [('127.0.0.1:5575', 'BlueStacks #2')]):
+            with self.assertRaisesRegex(RuntimeError, '127.0.0.1:5575'):
+                adb.wait_for_device(timeout=60)
+
     def test_the_bot_goes_there_and_remembers(self):
         saved, clock, port = {}, Clock(), adb.ADB_PORT
         states = lambda *a, **k: {'127.0.0.1:5565': 'device'} if str(adb.ADB_PORT) == '5565' else {}     # noqa: E731

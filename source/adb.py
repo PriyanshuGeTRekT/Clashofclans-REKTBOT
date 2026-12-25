@@ -303,7 +303,7 @@ def wait_for_device(timeout=10):
         time.sleep(2)
     # FIX: this used to end with a bare "wait_for_device timeout" after two minutes of
     # "No ready device yet..." spam. Say what is wrong and what the bot can see instead.
-    others = [serial for serial, state in _device_states_quiet().items() if state == 'device']
+    others = [serial for serial, state in _device_states_quiet().items() if state == 'device'] or _other_windows()
     hint = f' adb can see: {", ".join(others)} - pick that emulator/port in Settings.' if others else \
         ' Start the emulator (and enable ADB in its settings), or check the emulator and port in Settings.'
     if _bluestacks_adb_off():
@@ -311,6 +311,16 @@ def wait_for_device(timeout=10):
                'restart BlueStacks.'
     print(f'[ADB] No emulator answered at {get_target_addr()} within {timeout} s.{hint}')
     raise RuntimeError(f'No emulator answered at {get_target_addr()} within {timeout} s.{hint}')
+
+
+def _other_windows():
+    """Emulator windows on other ports that adb does not know yet, for the message when nothing answers."""
+    try:
+        from crb import devices
+        return [serial for serial, label in devices.scan(_require_adb_path())
+                if '(' not in label and serial != get_target_addr()]
+    except Exception:
+        return []
 
 
 def _bluestacks_adb_off():
