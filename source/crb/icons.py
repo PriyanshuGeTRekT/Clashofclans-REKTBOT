@@ -6,6 +6,7 @@ from PySide6.QtSvg import QSvgRenderer
 _STROKE = 'fill="none" stroke="{c}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"'
 
 PATHS = {
+    'menu': '<path d="M4 6h16M4 12h16M4 18h16"/>',
     'dashboard': '<rect x="3" y="3" width="8" height="10" rx="2"/><rect x="13" y="3" width="8" height="6" rx="2"/>'
                  '<rect x="13" y="11" width="8" height="10" rx="2"/><rect x="3" y="15" width="8" height="6" rx="2"/>',
     'attack': '<path d="M14.5 3.5 20.5 3.5 20.5 9.5 9 21 3 15Z"/><path d="M7 13l4 4"/><path d="M3 21l3-3"/>',
@@ -82,15 +83,32 @@ def icon(name, color, size=20):
     return QIcon(pixmap(name, color, size))
 
 
-def logo_pixmap(path, size):
-    renderer = QSvgRenderer(path)
-    ratio = 2.0
-    img = QImage(int(size * ratio), int(size * ratio), QImage.Format_ARGB32_Premultiplied)
+def _render_logo(path, size):
+    """Render an SVG or an unchanged raster source into a square icon canvas."""
+    img = QImage(size, size, QImage.Format_ARGB32_Premultiplied)
     img.fill(Qt.transparent)
     p = QPainter(img)
     p.setRenderHint(QPainter.Antialiasing)
-    renderer.render(p)
-    p.end()
+    try:
+        if str(path).lower().endswith('.svg'):
+            renderer = QSvgRenderer(path)
+            if not renderer.isValid():
+                raise ValueError('Invalid SVG logo')
+            renderer.render(p)
+        else:
+            source = QImage(str(path))
+            if source.isNull():
+                raise ValueError('Invalid raster logo')
+            source = source.scaled(size, size, Qt.KeepAspectRatio, Qt.SmoothTransformation)
+            p.drawImage((size-source.width())//2, (size-source.height())//2, source)
+    finally:
+        p.end()
+    return img
+
+
+def logo_pixmap(path, size):
+    ratio = 2.0
+    img = _render_logo(path, int(size * ratio))
     pm = QPixmap.fromImage(img)
     pm.setDevicePixelRatio(ratio)
     return pm
@@ -100,16 +118,9 @@ def write_app_icons(svg_path, out_dir):
     """Render the logo to icon.png and a multi-size icon.ico (used by shortcuts and the window)."""
     import os
     os.makedirs(out_dir, exist_ok=True)
-    renderer = QSvgRenderer(svg_path)
     images = []
     for s in (16, 24, 32, 48, 64, 128, 256):
-        img = QImage(s, s, QImage.Format_ARGB32)
-        img.fill(Qt.transparent)
-        p = QPainter(img)
-        p.setRenderHint(QPainter.Antialiasing)
-        renderer.render(p)
-        p.end()
-        images.append(img)
+        images.append(_render_logo(svg_path, s))
     images[-1].save(os.path.join(out_dir, 'crb_icon.png'))
     _write_ico(images, os.path.join(out_dir, 'crb_icon.ico'))
     return os.path.join(out_dir, 'crb_icon.ico')

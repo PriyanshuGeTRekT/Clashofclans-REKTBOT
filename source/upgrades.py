@@ -42,7 +42,7 @@ MAX_SCROLLS_CHOSEN = 16              # with only some upgrades chosen: down to t
 MAX_PER_RUN = 3
 INTERVAL_SECONDS = 1800
 
-_state = {'next_run': {}, 'skip_rows': set()}
+_state = {'next_run': {}, 'skip_rows': set(), 'halt_tabs': {}}
 
 
 def _log(msg):
@@ -290,6 +290,8 @@ def _try_card(vision, screen, card, kind, dry_run, free_before=None, cfg=None):
     if not allowed:
         _close_window(vision)
         return False
+    if kind in ('lab', 'pets', 'equipment', 'bb_lab'):
+        return _try_verified_upgrade(vision, window, sig, kind, dry_run, free_before, cfg)
     confirm = _green_confirm(vision, window)
     if not confirm:
         _state['skip_rows'].add(sig)    # crafting station, max level, ... : skip this session
@@ -321,6 +323,57 @@ def _try_card(vision, screen, card, kind, dry_run, free_before=None, cfg=None):
     return True
 
 
+def _try_verified_upgrade(vision, window, signature, kind, dry_run, free_before, cfg=None):
+    from upgrade_status import read_status, verified_change
+    before = read_status(window)
+    if before.state != 'available':
+        _state['skip_rows'].add(signature)
+        _log(f'{kind}: {before.state}: {before.detail}; no confirmation tapped')
+        if before.state in ('unknown', 'in_progress'):
+            _state['halt_tabs'][kind] = before.state
+        _close_window(vision)
+        return False
+    if kind == 'lab' and (cfg or {}).get('LAB_PICK_TYPES', False):
+        from smart.upgrade_selection import research_allowed
+        if not research_allowed(cfg, before.title or before.detail):
+            _log('lab: upgrade window name is unreadable or not selected; no confirmation tapped')
+            _close_window(vision)
+            return False
+    confirm = _green_confirm(vision, window)
+    if not confirm:
+        _state['skip_rows'].add(signature)
+        _log(f'{kind}: no affordable resource confirmation, saved {_save(window, "skip")}')
+        _close_window(vision)
+        return False
+    if dry_run:
+        _log(f'{kind}: dry run, would confirm at {confirm}')
+        _close_window(vision)
+        return True
+    tap(*confirm)  # exactly one purchase attempt; no retry on an uncertain result
+    time.sleep(1.5)
+    after = vision.grab()
+    status = read_status(after)
+    if verified_change(before, status):
+        _log(f'{kind}: upgrade verified ({status.state}): {status.detail}')
+        _close_window(vision)
+        close_menu(vision)
+        return True
+    # A closed dialog plus a decreased slot counter is also concrete evidence.
+    if kind != 'equipment' and free_before is not None and not vision.match_template(
+            after, 'upgrade_window_close', 0.55, region=WINDOW_CLOSE_REGION):
+        now = _free_count(vision, kind, after)
+        if now is not None and now < free_before:
+            _log(f'{kind}: upgrade verified by slot counter ({free_before} -> {now})')
+            close_menu(vision)
+            return True
+    _state['halt_tabs'][kind] = 'unverified_result'
+    _log(f'{kind}: result unverified ({status.state}); stopping this tab without retry; '
+         f'saved {_save(after, "unverified")}')
+    _close_window(vision)
+    close_menu(vision)
+    return False
+
+
 def run_tab(vision, cfg, kind, free=None, dry_run=False):
     """Start up to `free` upgrades from one tab. Returns how many were started. With "Heroes first" or
     "Town Hall first" the list is read once for those alone, then for everything else."""
@@ -339,6 +392,7 @@ def run_tab(vision, cfg, kind, free=None, dry_run=False):
 
 def _run_tab(vision, cfg, kind, free=None, dry_run=False):
     _state['next_run'][_timer(cfg, kind)] = time.time() + planner.interval(cfg, INTERVAL_SECONDS)
+    _state['halt_tabs'].pop(kind, None)
     if not open_menu(vision):
         _log('Build menu did not open')
         return 0
@@ -370,6 +424,10 @@ def _run_tab(vision, cfg, kind, free=None, dry_run=False):
                 if dry_run or started >= min(free, MAX_PER_RUN):
                     close_menu(vision)
                     return started
+            if kind in _state['halt_tabs']:
+                _log(f'{kind}: scan paused after {_state["halt_tabs"][kind]}')
+                close_menu(vision)
+                return started
             # Closing an upgrade window also closes the Build menu: reopen it on the same tab
             # and rescan from the top (the list changes after an upgrade starts).
             if not open_menu(vision):

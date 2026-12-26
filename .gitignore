@@ -9,3 +9,5 @@ runtime/Tools/platform-tools/
 dist/
 runtime/instances/
 /app_manifest.json
+/artifacts/
+/backups/

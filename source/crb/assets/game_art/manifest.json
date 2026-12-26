@@ -1,0 +1,175 @@
+{
+  "source_project": "MyBot-MBR_v8.3.0_b26.12.22 (1)",
+  "source_file": "lib/MBRBot.dll",
+  "source_sha256": "9c22e28a445eefc52eee89cd6faa23a0a587a17756379c891b0183baed044bb8",
+  "symbol_table": "COCBot/MBR Global Variables.au3",
+  "buildings": {
+    "laboratory": {
+      "file": "laboratory.png",
+      "symbol": "eIcnLabUpgrade",
+      "resource_id": 313,
+      "size": [
+        64,
+        64
+      ]
+    },
+    "clan_castle": {
+      "file": "clan_castle.png",
+      "symbol": "eIcnCC",
+      "resource_id": 9,
+      "size": [
+        64,
+        64
+      ]
+    },
+    "pet_house": {
+      "file": "pet_house.png",
+      "symbol": "eIcnPetHouse",
+      "resource_id": 289,
+      "size": [
+        64,
+        64
+      ]
+    },
+    "town_hall": {
+      "file": "town_hall.png",
+      "source_page": "https://cocwiki.com/buildings/town-hall",
+      "url": "https://cocwiki.com/images/game/th19/town-hall-19-168057.webp",
+      "size": [
+        437,
+        480
+      ],
+      "sha256_original": "da823cab261c7d85eb1dcdbcb03301544b2dbd2078a3684e2d32c786cbc133f5"
+    },
+    "builder_s_hut": {
+      "file": "builder_s_hut.png",
+      "source_page": "https://cocwiki.com/buildings/builders-hut",
+      "url": "https://cocwiki.com/images/game/th19/builders-hut-9-168207.webp",
+      "size": [
+        278,
+        383
+      ],
+      "sha256_original": "a62545203215eb849bad13b53e0bb1e475a61401e8434dfa9599d60d7a1ba98c"
+    },
+    "gold_storage": {
+      "file": "gold_storage.png",
+      "source_page": "https://cocwiki.com/buildings/gold-storage",
+      "url": "https://cocwiki.com/images/game/th19/gold-storage-20-168181.webp",
+      "size": [
+        438,
+        480
+      ],
+      "sha256_original": "8af82000b741c7386f548733e8bf4cdff0395c2f1d8c02a45fe55c24f263d8d0"
+    }
+  },
+  "pets": {
+    "lassi": {
+      "file": "lassi.png",
+      "symbol": "eIcnPetLassi",
+      "resource_id": 283,
+      "size": [
+        128,
+        128
+      ]
+    },
+    "electro_owl": {
+      "file": "electro_owl.png",
+      "symbol": "eIcnPetElectroOwl",
+      "resource_id": 284,
+      "size": [
+        128,
+        128
+      ]
+    },
+    "mighty_yak": {
+      "file": "mighty_yak.png",
+      "symbol": "eIcnPetMightyYak",
+      "resource_id": 285,
+      "size": [
+        128,
+        128
+      ]
+    },
+    "unicorn": {
+      "file": "unicorn.png",
+      "symbol": "eIcnPetUnicorn",
+      "resource_id": 286,
+      "size": [
+        128,
+        128
+      ]
+    },
+    "frosty": {
+      "file": "frosty.png",
+      "symbol": "eIcnPetFrosty",
+      "resource_id": 305,
+      "size": [
+        128,
+        128
+      ]
+    },
+    "diggy": {
+      "file": "diggy.png",
+      "symbol": "eIcnPetDiggy",
+      "resource_id": 306,
+      "size": [
+        128,
+        128
+      ]
+    },
+    "poison_lizard": {
+      "file": "poison_lizard.png",
+      "symbol": "eIcnPetPoisonLizard",
+      "resource_id": 307,
+      "size": [
+        128,
+        128
+      ]
+    },
+    "phoenix": {
+      "file": "phoenix.png",
+      "symbol": "eIcnPetPhoenix",
+      "resource_id": 308,
+      "size": [
+        128,
+        128
+      ]
+    },
+    "spirit_fox": {
+      "file": "spirit_fox.png",
+      "symbol": "eIcnSpiritFox",
+      "resource_id": 349,
+      "size": [
+        128,
+        128
+      ]
+    },
+    "angry_jelly": {
+      "file": "angry_jelly.png",
+      "symbol": "eIcnAngryJelly",
+      "resource_id": 375,
+      "size": [
+        128,
+        128
+      ]
+    },
+    "sneezy": {
+      "file": "sneezy.png",
+      "symbol": "eIcnPetSneezy",
+      "resource_id": 401,
+      "size": [
+        128,
+        128
+      ]
+    },
+    "greedy_raven": {
+      "file": "greedy_raven.png",
+      "symbol": "eIcnGreedyRaven",
+      "resource_id": 430,
+      "size": [
+        64,
+        64
+      ]
+    }
+  }
+}

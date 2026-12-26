@@ -131,6 +131,11 @@ class ConfigManager:
             if not isinstance(global_cfg, dict):
                 global_cfg = _global_defaults()
                 self.save(global_cfg, None)
+        from profiles.legacy_2132 import migrate
+        converted = migrate(global_cfg)
+        if converted != global_cfg:
+            global_cfg = converted
+            self.save(global_cfg, None)
         if self._ensure_global_defaults(global_cfg):
             self.save(global_cfg, None)
         for key in global_cfg:
@@ -149,6 +154,10 @@ class ConfigManager:
             if not isinstance(profile_cfg, dict):
                 profile_cfg = _profile_defaults()
                 self.save(profile_cfg, name)
+        converted = migrate(profile_cfg)
+        if converted != profile_cfg:
+            profile_cfg = converted
+            self.save(profile_cfg, name)
         if self._ensure_profile_defaults(profile_cfg, global_cfg):
             self.save(profile_cfg, name)
         for key in profile_cfg:

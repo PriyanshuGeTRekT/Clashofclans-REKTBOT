@@ -16,7 +16,10 @@ class Stats:
         A.stars_1 = 0
         A.stars_2 = 0
         A.stars_3 = 0
-        A.townhalls = {}             # NEW (24 Dec): Town Hall level -> attacks; None: not recognised
+        A.townhall_attacks = {level: 0 for level in range(1, 20)}
+        A.townhall_attacks[None] = 0
+        A.townhalls = A.townhall_attacks
+        # Both consumers share one counter; None means not recognised.
         A.walls_upgraded = 0
         A.troops_donated = 0
         A.spells_donated = 0
@@ -52,9 +55,11 @@ class Stats:
             A.stars_3 += 1
 
     def record_townhall(A, name):
-        """name: 'th17' as vision.last_th_name has it, or None."""
-        level = int(name[2:]) if name and name[:2] == 'th' and name[2:].isdigit() else None
-        A.townhalls = {**A.townhalls, level: A.townhalls.get(level, 0) + 1}     # the window reads it meanwhile
+        if isinstance(name, str):
+            name = int(name[2:]) if name.startswith('th') and name[2:].isdigit() else None
+        level = name if type(name) is int and 1 <= name <= 19 else None
+        A.townhall_attacks = {**A.townhall_attacks, level: A.townhall_attacks.get(level, 0) + 1}
+        A.townhalls = A.townhall_attacks
 
     def update_hourly_rates(A):
         now = time.time()
