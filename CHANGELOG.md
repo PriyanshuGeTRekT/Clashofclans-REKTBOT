@@ -6,12 +6,25 @@ Under *Fixed*, an entry usually names the problem that was fixed. The newest ver
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
-## Unreleased
+## [2.1.33] - 2026-12-26
 
 ### Added
-- Community activity and completed-attack resource statistics, shared in the background. Sharing is enabled by default and can be disabled in Appearance.
+- Optional free Clock Tower boost check on arrival (#46). Requires the ready icon and a readable English Free Boost button. No second confirmation is accepted.
+- Elixir Cart checks every N Builder Base battles when resource collection is enabled. Zero keeps end-of-visit collection.
+- Optional Frost and Graveyard card positions for Clan Capital raids (#45). Frost looks for groups of buildings and Graveyard aims at one prominent structure. These are visual estimates, not defense levels.
+- Optional [village rotation](README.md#village-rotation) with separate 15-minute timers, storage limits and account switching. Clan Capital visits do not use Home Village time ([#44](https://github.com/PriyanshuGeTRekT/Clashofclans-REKTBOT/issues/44)). Tested offline.
+- SATTAM9 contributed a collapsible sidebar, dashboard sections, settings search, Arabic layout improvements and upgrade checks in [#41](https://github.com/PriyanshuGeTRekT/Clashofclans-REKTBOT/pull/41).
+- A [personal use license](source/LICENSE.txt) for the maintainer's work and [third-party credits](source/THIRD_PARTY_NOTICES.txt).
+- Community activity and completed-attack resource statistics, shared in the background. Sharing with clashvip.io is enabled by default and can be disabled in Appearance & Help (SATTAM9, #42).
 - Website statistics and daily English Discord image reports. Offline reports are queued and repeated deliveries are deduplicated.
-- No personal or game account details are included in client reports; server configuration and Discord credentials remain private.
+- Reports use an installation ID and include the app version and activity state. They do not include player names or screenshots.
+
+### Fixed
+- Search retries empty loot readings twice, then skips if Next is visible or starts recovery. A visible Next button can also corroborate a weaker battle-button match.
+- Builder Base now checks for troops left on blue cards even when the swap badge is missing, and retries on fresh frames. This targets [#43](https://github.com/PriyanshuGeTRekT/Clashofclans-REKTBOT/issues/43), where some Barbarians stayed in the bar at Builder Hall 3. Tested on simulated screens only.
+- On Windows, closing the app before starting the bot could cause a crash on exit.
+- When an extra bot in a farm had to be stopped by force, starting it again straight away could leave it stopped. The app now waits for Windows to finish closing it before restarting it.
+- Restarting the app now preserves the updater and the Python process waiting to relaunch it (SATTAM9, #41).
 
 ## [2.1.32] - 2026-12-25
 
@@ -391,6 +404,7 @@ Choosing upgrades and wall levels, waves, Town Hall counts and the narrow menu s
 - Installers for Windows, macOS and Linux.
 - More reliable: reconnects when the emulator drops, restarts a frozen emulator, Stop is instant and safe.
 
+[2.1.33]: https://github.com/PriyanshuGeTRekT/Clashofclans-REKTBOT/releases/tag/v2.1.33
 [2.1.32]: https://github.com/PriyanshuGeTRekT/Clashofclans-REKTBOT/releases/tag/v2.1.32
 [2.1.31]: https://github.com/PriyanshuGeTRekT/Clashofclans-REKTBOT/releases/tag/v2.1.31
 [2.1.30]: https://github.com/PriyanshuGeTRekT/Clashofclans-REKTBOT/releases/tag/v2.1.30

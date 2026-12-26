@@ -6,6 +6,16 @@ To talk something over first, join [our Discord server](https://discord.gg/AA4f5
 Before you start, please read [Fair play](README.md#fair-play): bots are against Supercell's Terms of Service, and accounts
 that use them can be banned. Test on an account you can afford to lose.
 
+## Rights and permissions
+
+Read the [personal use license](source/LICENSE.txt) and [third-party notices](source/THIRD_PARTY_NOTICES.txt). Submit only work you have permission to contribute. Identify any outside material and include its license and required notices.
+
+For a new contribution you own, include this statement in the pull request if you agree:
+
+> I keep ownership of my contribution and give PriyanshuGeTRekT nonexclusive, worldwide, royalty-free permission to use, modify, distribute and license my contribution as part of Clash Rekt Bot under the linked personal use license, version 1.0.
+
+If you prefer other terms, describe them before submitting code. This request does not change the rights in past contributions.
+
 ## Run it from source
 
 ```bash

@@ -213,9 +213,19 @@ def _end(names, seconds=CLOSE_SECONDS):
             proc.kill()
         except psutil.Error:
             pass
-    for name, _proc in procs:
+    # TerminateProcess on Windows returns before the process has finished exiting.
+    # Wait under the launch lock. If a process survives, keep tracking it.
+    if left:
+        _gone, left = psutil.wait_procs(left, timeout=2)
+    pending = []
+    for name, proc in procs:
+        if proc in left:
+            pending.append(name)
+            _log(f'{name} is still closing')
+            continue
         _procs.pop(name, None)
         _log(f'{name} closed')
+    return pending
 
 
 def launch(spec, base_cfg=None, headless=False, autostart=True, main_port=None):
@@ -248,7 +258,9 @@ def _launch(spec, base_cfg, headless, autostart, main_port, with_stops):
             results.append((name, port, f'already running (pid {old[0]})'))
             continue
         if old:                                          # its port or "without a window" was changed
-            _end([name])
+            if _end([name]):
+                results.append((name, port, 'still closing, try again shortly'))
+                continue
         inst = prepare(name, port, base_cfg)
         for left in ('command', 'command.taken'):
             try:

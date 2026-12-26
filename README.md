@@ -255,6 +255,26 @@ Account names are read with Tesseract OCR. Without it the accounts are still fou
 ### Sceneries
 Nothing to do. The first time the bot needs your village at the right size (for collecting, the Helper Hut and so on), it calibrates the zoom for your scenery, which takes about a minute. The result is remembered. If you change scenery, it recalibrates by itself. **Emulator → Forget zoom calibration** starts over.
 
+### Builder Base visits
+
+**Use free Clock Tower boost** looks for the ready icon on arrival and reads the English action label using local OCR. If the free offer is unclear or a second confirmation is needed, the bot skips it. **Elixir Cart every N battles** requires **Collect resources**. Set it to zero to keep the end-of-visit check only.
+
+### Clan Capital spell placement
+
+Under **Clan & Events**, count every battle card from the left, starting with 1. For example, with one troop card followed by Frost and Graveyard, enter 2 for Frost and 3 for Graveyard. Use different positions and check them whenever you change your army. Zero keeps the original grid for that card.
+
+Frost aims at clusters and Graveyard at a prominent building. This experimental option uses contrast and detail, so it can mistake scenery for buildings and cannot read defense levels. If there is no clear target, the configured spell is held back. The visit, spell and search changes in 2.1.33 were tested offline.
+
+### Village rotation
+
+Under **Builder Base**, turn on **Builder Base battles** and **Rotate villages, then accounts** for each profile where you want this schedule. The default is off.
+
+- Home Village runs for up to 15 minutes or until all home storages are full. Clan Capital raids, contributions and Forge visits do not use Home Village time.
+- Builder Base gets a separate 15 minutes. Enter the Builder Gold and Builder Elixir capacities to return early when all configured limits are reached. Zero ignores a resource. Both are zero by default, so the timer alone applies until you enter capacities.
+- The bot finishes a battle in progress, returns home and switches to the next enabled account if multi-account mode is on. Otherwise it starts another cycle on the same account. If all villages are full it rests before checking again.
+
+Both timers are adjustable. Rotation replaces the usual visit interval, battle count and account switch rules for this profile. Clan Games only, Builder Base only and donation-only modes take priority. A recovery that starts a new farming session restarts the Home Village timer.
+
 ## Smart features (all optional)
 
 The **Smart** page adds extra brains. Every switch is **off** until you turn it on, and with all of them off the bot behaves exactly as before. None of it uses AI or an online service, except the Telegram and Discord options, which talk to Telegram and Discord.
@@ -278,7 +298,11 @@ The **Smart** page adds extra brains. Every switch is **off** until you turn it 
 | **Web dashboard / headless** | Status, the emulator screen, the log and Start / Pause / Stop as a web page (`http://127.0.0.1:8765/`). Opening it to your network needs a password. `runtime/run_bot.py --headless` runs the bot with no window. |
 | **Farm** | One extra bot per emulator instance (`name=port, name=port`; a name may contain spaces, for example `MuMu Player 12=16416`), each with its own settings, accounts and logs in `runtime/instances/<name>/` (spaces become `_` in the folder name). **START** and **STOP** work for all of them, and closing the app closes them too. |
 
-The Telegram remote sends status and screenshots to Telegram, and the Discord option sends attack results to your webhook. Nothing else leaves your computer.
+The Telegram remote sends status and screenshots to Telegram, and the Discord option sends attack results to your webhook. See [Privacy and files](#privacy-and-files) for the separate community statistics setting.
+
+### Using donation-only mode on several emulators
+
+For existing accounts, turn on **Clan & Events → Donations → Donation-only mode** in the main settings before creating new instances under **Smart → Farm**. Assign each running emulator a distinct name and port. New instances inherit donation settings on first use. Existing instances keep their own settings, so check each one separately. This does not create accounts or join or leave clans.
 
 ## Updating Clash Rekt Bot
 
@@ -381,7 +405,9 @@ All paths are inside the app's folder (see [First start](#first-start) for where
 - **Logs and screenshots:** `runtime/logs/`. Each session's log is kept for 7 days.
 - **Updates:** `.crb/updates/` (the previous version for **Go back**, and `updater.log`).
 
-Nothing is sent anywhere unless you switch on a [Smart feature](#smart-features-all-optional) that says so (Telegram, Discord): by default the bot only talks to your emulator, plus the update check, which downloads release information from GitHub (turn it off in Appearance & Help → Updates). **Join our Discord** only opens the invite in your browser.
+**Community statistics are on by default in 2.1.33.** The app registers with `clashvip.io` and uses an installation ID and token to report the app version, whether the bot is idle, running or paused, completed attacks and loot totals. It queues reports locally when offline. To stop reporting and clear the queue, turn off **Appearance & Help → Community statistics → Share community statistics**. Previously submitted totals remain. The local preference and queue are in `runtime/community-stats.json` and `runtime/community-stats.sqlite3`. Keep the database private.
+
+The updater checks GitHub for releases. You can turn that off under **Appearance & Help → Updates**. Telegram and Discord notifications are optional [Smart features](#smart-features-all-optional). **Join our Discord** opens the invite in your browser.
 
 **Uninstall:**
 - **Windows:** **Settings → Apps → Clash Rekt Bot → Uninstall**. Your settings and logs stay in the install folder until you delete it.
@@ -442,6 +468,12 @@ More videos on the [GET REKT YouTube channel](https://www.youtube.com/channel/UC
     <img alt="Star history chart" src="https://api.star-history.com/svg?repos=PriyanshuGeTRekT/Clashofclans-REKTBOT&type=Date">
   </picture>
 </a>
+
+## License
+
+You can use the covered code for free for personal, noncommercial purposes, make private changes and submit contributions here. Resale, redistribution and rebranding require prior written permission. Please link to the [official releases](https://github.com/PriyanshuGeTRekT/Clashofclans-REKTBOT/releases) when sharing the bot.
+
+See the [personal use license](source/LICENSE.txt) and [third-party notices](source/THIRD_PARTY_NOTICES.txt). The license covers only material the maintainer has the rights to license. GitHub's public viewing and forking rights remain unchanged.
 
 ## Contributing
 

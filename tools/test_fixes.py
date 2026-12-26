@@ -133,6 +133,53 @@ class Heroes(unittest.TestCase):
         self.assertLessEqual(len(self._seconds(lambda now, n: 'ready', seconds=400)), cards.ABILITY_TAPS)
 
 
+class Shutdown(unittest.TestCase):
+    def check_exit(self, platform, started, normal_exit):
+        from crb import app
+        window = mock.Mock()
+        os_stub = mock.Mock(name='os')
+        os_stub.name = platform
+        with mock.patch.dict(sys.modules, {'crb.window': types.SimpleNamespace(MainWindow=lambda: window)}), \
+                mock.patch.object(app, 'create_app') as create, mock.patch.object(app, 'os', os_stub), \
+                mock.patch.object(app, 'cleanup_children') as cleanup, mock.patch('time.sleep'), \
+                mock.patch('faulthandler.disable'):
+            create.return_value.exec.return_value = 7
+
+            def hook(w):
+                if started:
+                    w.worker.started.connect.call_args.args[0]()
+
+            if normal_exit:
+                with self.assertRaises(SystemExit) as exit_info:
+                    app.run(hook)
+                self.assertEqual(exit_info.exception.code, 7)
+                os_stub._exit.assert_not_called()
+            else:
+                app.run(hook)
+                os_stub._exit.assert_called_once_with(7)
+            cleanup.assert_called_once_with()
+
+    def test_idle_windows_exit(self):
+        self.check_exit('nt', False, True)
+
+    def test_windows_after_a_worker_ran(self):
+        self.check_exit('nt', True, False)
+
+    def test_other_platforms_unchanged(self):
+        self.check_exit('posix', False, False)
+
+
+class ReleaseFiles(unittest.TestCase):
+    def test_notices_reach_existing_updaters(self):
+        from updates import engine
+        root = Path(ROOT)
+        files = engine.collect_files(root)
+        for name in ('source/LICENSE.txt', 'source/THIRD_PARTY_NOTICES.txt'):
+            self.assertIn(name, files)
+        self.assertEqual((root / 'LICENSE.txt').read_text(encoding='utf-8'),
+                         (root / 'source/LICENSE.txt').read_text(encoding='utf-8'))
+
+
 class BuilderBase(unittest.TestCase):
     def _bar(self, states):
         screen = battle((95, 100, 60))
@@ -153,6 +200,41 @@ class BuilderBase(unittest.TestCase):
     def test_cards_that_are_out(self):
         xs = builder_base.CARD_XS
         self.assertEqual(builder_base.deployed_cards(self._bar(['out', 'bar', 'dead', 'out'])), [xs[0], xs[3]])
+
+    def test_partial_stack_without_swap_badge(self):
+        xs = builder_base.CARD_XS
+        screen = self._bar(['out', 'bar', 'dead', 'bar'])
+        self.assertEqual(builder_base.unplayed_cards(screen), [xs[1], xs[3]])
+        # The first position can be a troop slot if the hero isn't unlocked.
+        x = builder_base.MACHINE_CARD[0]
+        screen[740:890, x - 54:x + 54] = bgr(110, 180, 254)
+        self.assertEqual(builder_base.unplayed_cards(screen), [x, xs[1], xs[3]])
+        self.assertEqual(builder_base.unplayed_cards(battle((110, 180, 254))), [])
+
+    def test_reinforcement_with_swap_badge(self):
+        screen = self._bar(['dead', 'out'])
+        x = builder_base.CARD_XS[2]
+        screen[842:855, x + 8:x + 52] = bgr(60, 220, 240)
+        self.assertEqual(builder_base.unplayed_cards(screen), [x])
+
+    def test_partial_stack_stops_when_the_card_changes(self):
+        """Issue 43: three units left after the initial drop, then the card turns green."""
+        clock, taps = Clock(), []
+        waiting, played = self._bar(['bar', 'out']), self._bar(['out', 'out'])
+        final = self._bar(['dead', 'dead'])
+        frames = iter([waiting] * 4 + [played] * 3 + [final])
+        vision = types.SimpleNamespace(
+            grab=lambda: next(frames),
+            match_template_region=lambda *a: (1, 1),
+            match_template=lambda frame, name, *a, **kw:
+                (2, 2) if frame is final and name == 'bb_return_home' else None)
+        with mock.patch.object(builder_base, 'time', clock), mock.patch.object(builder_base, 'zoom_out', return_value=True), \
+                mock.patch.object(builder_base, 'tap', lambda x, y: taps.append((x, y))), \
+                mock.patch.object(builder_base, '_dismiss_bonus'), contextlib.redirect_stdout(io.StringIO()):
+            self.assertTrue(builder_base.attack_once(vision))
+        xs, y = builder_base.CARD_XS, builder_base.CARD_Y
+        self.assertEqual(taps.count((xs[0], y)), 4)
+        self.assertEqual(taps.count((xs[1], y)), 1)
 
     def test_around_the_base(self):
         for stage in (1, 2):
@@ -251,6 +333,79 @@ class Game:
             self.battle_at = self.clock.now
 
 
+class December26(unittest.TestCase):
+    def test_cluster_and_single_building(self):
+        from raid_targets import target, buildings
+        points = [(350, 400, .6), (440, 400, .5), (1020, 240, .9)]
+        self.assertEqual(target(points, 'frost'), (350, 400))
+        self.assertEqual(target(points, 'graveyard'), (1020, 240))
+        self.assertEqual(target(points, 'frost', [(350, 400)]), (1020, 240))
+        self.assertIsNone(target([], 'graveyard'))
+        frame = np.full((900, 1600, 3), (30, 150, 70), np.uint8)
+        self.assertEqual(buildings(frame), [])
+        frame[325:410, 510:600] = (20, 35, 40)
+        for x in range(515, 600, 9):
+            cv2.line(frame, (x, 327), (x, 407), (60, 155, 225), 3)
+        self.assertTrue(buildings(frame))
+
+    def test_spell_never_uses_grid(self):
+        import capital
+        view = mock.Mock()
+        with mock.patch.object(capital, '_live_cards', return_value=[1]), \
+             mock.patch('raid_targets.buildings', return_value=[(400, 360, .8)]), \
+             mock.patch.object(capital, 'tap') as tap, mock.patch.object(adb, 'tap_batch_small') as batch, \
+             mock.patch.object(capital.time, 'sleep'):
+            capital._deploy_all(view, {'CAPITAL_FROST_SLOT': 2})
+            batch.assert_not_called()
+            self.assertEqual(tap.call_args_list, [mock.call(capital.CARD_XS[1], capital.CARD_Y),
+                                                  mock.call(400, 360)])
+            capital._deploy_all(view, {})
+            self.assertTrue(batch.called)
+
+    def test_clock_requires_explicit_free_action(self):
+        def line(text, y, conf=93):
+            return [dict(text=text, left=750, top=y, width=100, height=26, conf=conf)]
+        title = line('Clock Tower (Level 7)', 104)
+        free = line('Free Boost', 280)
+        self.assertEqual(builder_base._free_button([title, free]), (800, 833))
+        for lines in ([free], [title, free, free], [title, line('Boost', 280)],
+                      [title, line('Free Boost', 280, 52)], [title, line('Boost for 20', 280)],
+                      [title, line('Clock Tower Potion', 280)], [title, line('Free Boost', 90)]):
+            self.assertIsNone(builder_base._free_button(lines))
+
+    def test_clock_offer_changed(self):
+        view = mock.Mock()
+        view.match_template_region.return_value = (440, 310)
+        view.match_template.return_value = None
+        frame = np.zeros((900, 1600, 3), np.uint8)
+        view.grab.side_effect = [frame, frame + 100, frame]
+        with mock.patch('upgrade_ocr.locate_tesseract', return_value='test'), \
+             mock.patch('upgrade_ocr.word_lines'), mock.patch.object(builder_base.time, 'sleep'), \
+             mock.patch.object(builder_base, '_free_button', return_value=(810, 814)), \
+             mock.patch.object(builder_base, 'tap') as tap:
+            builder_base._boost_clock(view)
+            tap.assert_called_once_with(440, 310)
+
+    def test_cart_schedule(self):
+        cfg = {'COLLECT_RESOURCES': True, 'BB_CART_EVERY': 2}
+        self.assertEqual([i for i in range(1, 6) if builder_base._cart_due(i, cfg)], [2, 4])
+        self.assertFalse(builder_base._cart_due(2, {'BB_CART_EVERY': 2}))
+        self.assertFalse(builder_base._cart_due(2, {'COLLECT_RESOURCES': True}))
+
+    def test_next_alone_does_not_start_attack(self):
+        from vision import Vision
+        frame = np.zeros((900, 1600, 3), np.uint8)
+        view = Vision.__new__(Vision)
+        view.grab = lambda: frame
+        template = cv2.imread(os.path.join(ROOT, 'runtime/templates/next_button.png'), 0)
+        view.templates = {'next_button': {'img': template}}
+        self.assertFalse(view.has_battle_next())
+        h, w = template.shape
+        frame[610:610+h, 1350:1350+w] = template[:, :, None]
+        self.assertTrue(view.has_battle_next())
+        self.assertFalse(view.is_in_battle())
+
+
 class Farming(unittest.TestCase):
     def play(self, game, cfg=None, rounds=2, minutes=120, ranked_left=0):
         """run_farming until `rounds` battles were played. Returns (what it returned, minutes, the log)."""
@@ -319,6 +474,33 @@ class Farming(unittest.TestCase):
                 result = 'PLAYED'
             return result, (clock.now - 1_800_000_000) / 60, out.getvalue()
 
+    def test_rotation_visits_builder_before_switching_profile(self):
+        game = Game()
+        game.is_loot_full = lambda: dict(gold=True, elixir=True, dark=True)
+        cfg = dict(BB_ROTATE=True, BB_ATTACKS_ENABLED=True, MULTI_VILLAGE_ENABLED=True)
+        main = types.SimpleNamespace(active_profiles=['A', 'B'], current_profile_index=0,
+                                     loot_full_confirmed_profiles=set())
+        with mock.patch.dict(sys.modules, {'main': main}), \
+                mock.patch.object(builder_base, 'run', return_value='done') as visit:
+            result, _, log = self.play(game, cfg)
+        self.assertEqual(result, 'PROFILE_SWITCH', log)
+        visit.assert_called_once()
+        self.assertEqual(game.battles, 0)
+
+    def test_rotation_does_not_cycle_through_full_accounts(self):
+        game = Game()
+        game.is_loot_full = lambda: dict(gold=True, elixir=True, dark=True)
+        cfg = dict(BB_ROTATE=True, BB_ATTACKS_ENABLED=True, MULTI_VILLAGE_ENABLED=True)
+        main = types.SimpleNamespace(active_profiles=['A', 'B'], current_profile_index=1,
+                                     loot_full_confirmed_profiles={'A'})
+        with mock.patch.dict(sys.modules, {'main': main}), \
+                mock.patch.object(builder_base, 'run', return_value='full'), \
+                mock.patch.object(farming.scheduler, '_idle', return_value=True) as rest:
+            result, _, log = self.play(game, cfg)
+        self.assertEqual(result, 'RECOVERY', log)
+        rest.assert_called_once()
+        self.assertFalse(main.loot_full_confirmed_profiles)
+
     def test_normal_round(self):
         game = Game()
         result, _minutes, log = self.play(game)
@@ -348,6 +530,24 @@ class Farming(unittest.TestCase):
             self.assertEqual((result, game.battles), ('PLAYED', 2), log)
             self.assertGreaterEqual(game.collected, 1)
             self.assertLess(minutes, 8, log)
+
+    def test_no_loot_or_next_recovers(self):
+        game = Game(loot=0)
+        game.has_battle_next = mock.Mock(return_value=False)
+        result, minutes, log = self.play(game)
+        self.assertEqual(result, 'RECOVERY', log)
+        game.has_battle_next.assert_called_once()
+        self.assertEqual(game.battles, 0)
+
+    def test_repeated_zero_loot_skips_then_attacks(self):
+        game = Game()
+        game.has_battle_next = mock.Mock(return_value=True)
+        game.stable_loot_read = mock.Mock(side_effect=[None, (0, 0, 0), (0, 0, 0)] +
+                                         [(500000, 500000, 0)] * 5)
+        result, minutes, log = self.play(game)
+        self.assertEqual((result, game.battles), ('PLAYED', 2), log)
+        game.has_battle_next.assert_called_once()
+        self.assertIn('skipping this base', log)
 
     def test_no_gold_for_the_search(self):
         """Nothing is found because the search cannot be paid: wait for the collectors, then try again."""
@@ -601,6 +801,66 @@ class Order(unittest.TestCase):
             self.assertNotIn('UPGRADE_PICK_BUILDINGS', cfg)
 
 
+class Rotation(unittest.TestCase):
+    def test_off_by_default_and_only_modes_win(self):
+        enabled = farming.village_rotation.enabled
+        self.assertFalse(enabled({'BB_ATTACKS_ENABLED': True}))
+        cfg = dict(BB_ROTATE=True, BB_ATTACKS_ENABLED=True)
+        self.assertTrue(enabled(cfg))
+        for mode in (dict(BB_ONLY=True), dict(DONATE_ONLY=True), dict(CLAN_GAMES=True, CG_ONLY=True),
+                     dict(BB_ATTACKS_ENABLED=False)):
+            self.assertFalse(enabled(dict(cfg, **mode)))
+
+    def test_separate_timers_exclude_capital(self):
+        now = [0]
+        with mock.patch('time.monotonic', lambda: now[0]):
+            rotation = farming.village_rotation.Rotation(dict(BB_HOME_MINUTES=15, BB_VISIT_MINUTES=10))
+            now[0] += 300
+            with rotation.capital_visit():
+                now[0] += 1200
+            now[0] += 599
+            self.assertFalse(rotation.home_due())
+            now[0] += 1
+            self.assertTrue(rotation.home_due())
+            rotation.start_builder()
+            now[0] += 599
+            self.assertFalse(rotation.builder_due())
+            now[0] += 1
+            self.assertTrue(rotation.builder_due())
+
+    def test_both_configured_capacities_must_be_reached(self):
+        rotation = farming.village_rotation.Rotation(dict(BB_GOLD_CAP=3000, BB_ELIXIR_CAP=2000))
+        vision = mock.Mock()
+        vision.read_loot.side_effect = [None, (3000, 1999), (3100, 2000)]
+        self.assertFalse(rotation.builder_full(vision))
+        self.assertFalse(rotation.builder_full(vision))
+        self.assertTrue(rotation.builder_full(vision))
+        self.assertFalse(farming.village_rotation.Rotation({}).builder_full(vision))
+
+    def test_timed_battles_finish_before_returning_home(self):
+        now = [0]
+        def attack(*args, **kwargs):
+            now[0] += 35
+            return True
+        cfg = dict(BB_VISIT_MINUTES=1, BB_ATTACKS_PER_VISIT=1)
+        stats = types.SimpleNamespace(total_attacks=0)
+        with contextlib.ExitStack() as stack:
+            stack.enter_context(mock.patch('time.monotonic', lambda: now[0]))
+            stack.enter_context(contextlib.redirect_stdout(io.StringIO()))
+            stack.enter_context(mock.patch.object(farming.scheduler, 'gate', return_value=None))
+            for name in ('go_to_builder_base', '_save_state', '_dismiss_bonus', '_bb_chores',
+                         '_notify_battle', '_wait', '_bb_collect_after', 'go_home'):
+                stack.enter_context(mock.patch.object(builder_base, name, return_value=True))
+            stack.enter_context(mock.patch.object(builder_base, 'attack_once', attack))
+            stack.enter_context(mock.patch.dict(builder_base._state))
+            rotation = farming.village_rotation.Rotation(cfg)
+            self.assertEqual(builder_base.run(None, None, cfg, rotation=rotation, stats=stats), 'done')
+            self.assertEqual(stats.total_attacks, 2)
+            self.assertEqual(now[0], 70)
+            self.assertEqual(builder_base.run(None, None, cfg), 'done')
+            self.assertEqual(now[0], 105)  # ordinary visits still respect the count
+
+
 class Settings(unittest.TestCase):
     def test_every_new_setting_is_complete(self):
         import defaults
@@ -608,7 +868,8 @@ class Settings(unittest.TestCase):
         shown = {k for page in schema.PAGES for k in str(page).replace("'", ' ').replace(',', ' ').split()}
         for key in ('CG_PICK', 'CG_MIN_POINTS', 'CG_FIRST', 'CG_NOTHING', 'CG_WAITING', 'CG_LOOK_MINUTES', 'CG_STOP_AT',
                     'HERO_ABILITY_AGAIN', 'RANKED_ATTACK_STRATEGY', 'RANKED_CSV_SCRIPT', 'RANKED_ARMY_SLOT', 'BB_DEPLOY',
-                    'BB_TROOP_ABILITY_SECONDS'):
+                    'BB_TROOP_ABILITY_SECONDS', 'BB_ROTATE', 'BB_HOME_MINUTES', 'BB_VISIT_MINUTES',
+                    'BB_GOLD_CAP', 'BB_ELIXIR_CAP'):
             meta = schema.BY_KEY[key]
             self.assertIn(key, shown)
             self.assertTrue(meta['help'], key)

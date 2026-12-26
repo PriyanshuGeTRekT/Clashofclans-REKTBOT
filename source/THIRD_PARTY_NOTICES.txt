@@ -1,0 +1,23 @@
+Clash Rekt Bot | Third-party notices and credits
+
+The personal use license does not establish ownership of every file.
+Keep existing notices and consult each component's terms. This list is
+illustrative. A credit by itself is not permission to redistribute code.
+
+- MoonShadowKeeper contributed changes to remote control and upgrades
+  in pull request #30. SATTAM9 contributed desktop, restart, upgrade and
+  statistics changes in pull requests #41 and #42. See the Git history
+  for individual contributions and other authors.
+- Parts of the code identify ACBot Basic v1.6.7 as their origin, including
+  source/adb.py and source/ui2_zoom.py. The project license does not
+  grant rights to underlying ACBot material.
+- The project uses third-party libraries listed in requirements.txt and
+  tools such as Android platform tools and uiautomator2. Their own license
+  files and notices apply. The website's Inter font license is included
+  alongside its font files.
+- Game images, names and trademarks belong to their respective owners.
+  Clash of Clans is a trademark of Supercell Oy. This project is not
+  affiliated with, endorsed by or connected to Supercell.
+
+Project history and pull requests
+https://github.com/PriyanshuGeTRekT/Clashofclans-REKTBOT

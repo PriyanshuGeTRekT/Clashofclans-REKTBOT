@@ -1,0 +1,45 @@
+Clash Rekt Bot Personal Use License, version 1.0
+Copyright (c) 2026 PriyanshuGeTRekT. All rights reserved except as stated below.
+
+Scope
+
+These terms cover only original code and documentation in this version of
+Clash Rekt Bot for which PriyanshuGeTRekT holds the necessary rights. They
+apply to that material in source and packaged form, including the covered
+portions of modified copies. They do not change the terms of earlier releases.
+
+What you may do
+
+You may download, install, run, study, back up and privately modify the
+covered material free of charge for your own personal, noncommercial use.
+You may share the changes necessary to propose a contribution to the official
+project through its issues and pull requests, including a fork for that purpose.
+Keep the copyright, license and attribution notices with your copies.
+
+What requires prior written permission
+
+Except for the permissions above and rights preserved below, you need prior
+written permission from PriyanshuGeTRekT to do any of the following:
+
+- Sell, license to others, rent out or otherwise use the covered material
+  commercially, including as part of a paid product or hosted service.
+- Publish, redistribute or mirror the covered material or modified versions,
+  whether free or paid, including through a repackaged installer.
+- Rebrand the covered material or offer it under a different name.
+
+You may link to official releases. For permission, contact PriyanshuGeTRekT
+through https://github.com/PriyanshuGeTRekT/Clashofclans-REKTBOT and describe
+the intended use. A request alone does not grant permission.
+
+Other rights
+
+These terms do not restrict rights under applicable law or the GitHub Terms
+of Service, including the right to view and fork public repositories on GitHub.
+They do not grant rights in third-party contributions, upstream or reconstructed
+code, dependencies, tools, fonts, artwork, game content or trademarks. Those
+materials remain subject to their respective rights and license terms.
+See THIRD_PARTY_NOTICES.txt in the source directory for examples.
+
+The covered material is provided as is, without warranty of any kind. To the
+extent permitted by applicable law, the copyright holder is not liable for
+loss or damage arising from its use.

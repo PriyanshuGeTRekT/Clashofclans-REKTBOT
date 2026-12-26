@@ -256,6 +256,9 @@ def check_and_switch_profile_if_needed(profile_manager, adb, vision, global_conf
     global current_profile_index, last_profile_switch, pending_under_attack_check, active_config, switch_failed
     if not (active_config.get('MULTI_VILLAGE_ENABLED', False) and active_profiles and last_profile_switch):
         return False
+    import village_rotation
+    if not force and village_rotation.enabled(active_config):
+        return False                 # farming requests the switch after the boat returns
     if (active_config.get('SWITCH_ON_LOOT_FULL', False) or
             active_config.get('SWITCH_ON_BUILDERS_BUSY', False)) and not force:   # farming decides these
         return False

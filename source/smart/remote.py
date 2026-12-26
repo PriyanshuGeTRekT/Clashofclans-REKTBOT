@@ -232,11 +232,12 @@ def discord_test(cfg):
 
 def notify_bb_battle(cfg, number, total):
     """A short message after each Builder Base battle (the home-village message never covered them)."""
+    progress = f'{number}/{total}' if total is not None else str(number)
     if (cfg or {}).get('SMART_DISCORD_NOTIFY_ATTACKS'):
-        threading.Thread(target=discord_send, args=(cfg, f'Builder Base battle {number}/{total} done.'),
+        threading.Thread(target=discord_send, args=(cfg, f'Builder Base battle {progress} done.'),
                          daemon=True).start()
     if (cfg or {}).get('SMART_TELEGRAM_NOTIFY_ATTACKS'):
-        notify(f'Builder Base battle {number}/{total} done.')
+        notify(f'Builder Base battle {progress} done.')
 
 
 def notify_attack(cfg, entry):

@@ -15,6 +15,8 @@ from attack import dragon as attack_dragon
 from attack import csv_script as attack_csv
 import war
 import builder_base
+import village_rotation
+from contextlib import nullcontext
 import ranked
 import scheduler
 import battle_end
@@ -114,6 +116,7 @@ def run_farming(adb, vision, stats, active_config, pause_if_needed,
     if cg_only:                            # NEW (23 Dec, issue 19): nothing but Clan Games
         cfg = dict(cfg, **{key: False for key in CG_ONLY_SKIPS})
 
+    rotation = village_rotation.Rotation(cfg) if village_rotation.enabled(cfg) else None
     HOME = 'HOME'
     CHOOSE_ARMY = 'CHOOSE_ARMY'
     ARMY_DROPDOWN = 'ARMY_DROPDOWN'
@@ -125,6 +128,7 @@ def run_farming(adb, vision, stats, active_config, pause_if_needed,
     BATTLE_END = 'BATTLE_END'
     MAX_UI_RETRIES = 4
     MAX_SEARCH_FAILS = 11
+    zero_reads = 0
 
     state = HOME
     army_for = 'farm'                    # which saved army is chosen: 'farm' or 'ranked'
@@ -378,16 +382,43 @@ def run_farming(adb, vision, stats, active_config, pause_if_needed,
             if builder_timers.due(cfg, changed=bool(started)):
                 builder_timers.run(vision, cfg)   # NEW (24 Dec, issue 14 / PR 30): times for Telegram /builders
             if forge.due(cfg):                    # NEW (23 Dec, issue 22): the Clan Capital Forge
-                forge.run(vision, cfg)
+                with rotation.capital_visit() if rotation else nullcontext():
+                    forge.run(vision, cfg)
                 if not full_action:
                     continue                      # storages may have room now: look at everything again
                 zoom_out()                        # a switch or Builder Base visit is already decided
                 time.sleep(0.5)
             if cg and cg.consume_cg_army_restore_pending():
                 army_selected = False
-            if full_action == 'PROFILE_SWITCH':
+            if rotation:
+                full = rotation.home_full(vision)
+                if full or rotation.home_due():
+                    import main
+                    result = builder_base.run(adb, vision, cfg, pause_if_needed, rotation=rotation, stats=stats)
+                    if result in ('RECOVERY', 'END_CONDITION'):
+                        return result
+                    if result == builder_base.RESTARTED:
+                        continue
+                    blocked = full and result in ('full', 'skipped')
+                    if cfg.get('MULTI_VILLAGE_ENABLED') and len(main.active_profiles) > 1:
+                        name = main.active_profiles[main.current_profile_index]
+                        if blocked:
+                            main.loot_full_confirmed_profiles.add(name)
+                        else:
+                            main.loot_full_confirmed_profiles.discard(name)
+                        if not set(main.active_profiles) <= main.loot_full_confirmed_profiles:
+                            return 'PROFILE_SWITCH'
+                        main.loot_full_confirmed_profiles.clear()
+                    if blocked:
+                        # No available village. Don't loop on the boat while both are full.
+                        minutes = max(1, int(cfg.get('SMART_ECON_IDLE_MINUTES', 30) or 30))
+                        rested = scheduler._idle(minutes * 60, 'No village has storage space available', pause_if_needed)
+                        return 'RECOVERY' if rested else 'END_CONDITION'
+                    rotation.restart_home()
+                    continue
+            if not rotation and full_action == 'PROFILE_SWITCH':
                 return 'PROFILE_SWITCH'
-            if full_action == 'BUILDER_BASE':
+            if not rotation and full_action == 'BUILDER_BASE':
                 bb_result = builder_base.run(adb, vision, cfg, pause_if_needed)
                 if bb_result in ('RECOVERY', 'skipped'):
                     from smart import economy as _economy
@@ -395,7 +426,7 @@ def run_farming(adb, vision, stats, active_config, pause_if_needed,
                 if bb_result == 'RECOVERY':
                     return 'RECOVERY'
                 continue
-            if profile_manager and global_config and recovery:
+            if not rotation and profile_manager and global_config and recovery:
                 import main
                 if cfg.get('MULTI_VILLAGE_ENABLED', False) and main.active_profiles and main.last_profile_switch:
                     should_switch = False
@@ -460,14 +491,16 @@ def run_farming(adb, vision, stats, active_config, pause_if_needed,
                 if war_result == 'attacked':
                     continue
             if capital.contribute_due(cfg):  # NEW (22 Dec, issue 11): Capital Gold into the Capital Treasury
-                if capital.contribute(vision) == 'RECOVERY':
-                    return 'RECOVERY'
+                with rotation.capital_visit() if rotation else nullcontext():
+                    if capital.contribute(vision) == 'RECOVERY':
+                        return 'RECOVERY'
                 continue
             if capital.due(cfg):  # new: Clan Capital raid attacks (raid weekends)
-                if capital.run(adb, vision, cfg, pause_if_needed) == 'RECOVERY':
-                    return 'RECOVERY'
+                with rotation.capital_visit() if rotation else nullcontext():
+                    if capital.run(adb, vision, cfg, pause_if_needed) == 'RECOVERY':
+                        return 'RECOVERY'
                 continue
-            if builder_base.due(cfg):  # new: Builder Base battles every BB_INTERVAL_MINUTES
+            if not rotation and builder_base.due(cfg):  # new: Builder Base battles every BB_INTERVAL_MINUTES
                 if builder_base.run(adb, vision, cfg, pause_if_needed) == 'RECOVERY':
                     return 'RECOVERY'
                 continue
@@ -653,6 +686,7 @@ def run_farming(adb, vision, stats, active_config, pause_if_needed,
                     tap(*fp.HOME_SEND_TROOP_REQUEST)
                     time.sleep(0.6)
             click_point(adb, fp.HOME_CONFIRM_ATTACK_BUTTON)
+            zero_reads = 0
             print('[SEARCH]Searching')
             state = SEARCHING
             continue
@@ -661,18 +695,23 @@ def run_farming(adb, vision, stats, active_config, pause_if_needed,
         elif state == SEARCHING:
             if vision.is_in_battle():
                 retry_count = 0
-                loot = vision.stable_loot_read()
-                if not loot:
-                    print('[SEARCH]Loot read failed, retrying search...')
-                    click_point(adb, fp.BATTLE_NEXT_BUTTON)
-                    time.sleep(2)
-                    continue
-                gold, elixir, dark = loot
+                gold, elixir, dark = vision.stable_loot_read() or (0, 0, 0)
                 print(f'[SEARCH]G:{gold} E:{elixir} D:{dark}')
                 if gold == 0 and elixir == 0 and dark == 0:
                     R()
-                    time.sleep(1)
+                    zero_reads += 1
+                    if zero_reads >= 3:
+                        if not vision.has_battle_next():
+                            print('[SEARCH] Three empty loot reads without Next, recovering')
+                            return 'RECOVERY'
+                        print('[SEARCH] Three empty loot reads, skipping this base')
+                        click_point(adb, fp.BATTLE_NEXT_BUTTON)
+                        zero_reads = 0
+                        time.sleep(2)
+                    else:
+                        time.sleep(1)
                     continue
+                zero_reads = 0
                 if low_gold_recovery:
                     low_gold_recovery = False
                     skip_count = 0
@@ -712,6 +751,7 @@ def run_farming(adb, vision, stats, active_config, pause_if_needed,
                     print('[SEARCH]Loot bad, skipping')
                     click_point(adb, fp.BATTLE_NEXT_BUTTON)
             else:
+                zero_reads = 0
                 retry_count += 1
                 # FIX: "Unable to attack Village! Try again later." (shown while the server still
                 # holds a previous battle, e.g. after CoC was killed mid-attack). Go home and wait

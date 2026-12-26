@@ -13,6 +13,10 @@ os.environ.setdefault('QT_QPA_PLATFORM', 'offscreen')
 sys.path[:0] = [os.path.join(target, 'source'), os.path.join(target, 'source', 'ui')]
 os.chdir(os.path.join(target, 'runtime'))
 
+# Never count build machines as users or send synthetic activity.
+import community_stats  # noqa: E402
+community_stats._enabled = False
+
 MODULES = ['adb', 'startup', 'vision', 'main', 'farming', 'zoomnorm', 'ui2_zoom', 'builder_base', 'collect',
            'upgrades', 'ranked', 'war', 'attack.lootmax', 'attack.edragon', 'attack.dragon', 'attack.csv_script',
            'crb.theme', 'crb.window', 'crb.app', 'ui.bot_worker', 'profiles.profile_manager']
@@ -36,4 +40,9 @@ app.processEvents()
 w.grab().save(shot)
 sys.__stdout__.write(f'window OK, screenshot {shot}\n')
 sys.__stdout__.flush()
+if os.name == 'nt':
+    w.close()
+    app.processEvents()
+    crb.app.cleanup_children()
+    sys.exit(0)
 os._exit(0)

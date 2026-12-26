@@ -147,7 +147,9 @@ PAGES = [
     ]),
     ('builder', 'Builder Base', 'Builder Base battles and upgrades.', [
         ('Battles', '', 'attack', ['BB_ATTACKS_ENABLED', 'BB_ATTACKS_PER_VISIT', 'BB_INTERVAL_MINUTES', 'BB_ONLY', 'BB_DEPLOY',
-                                    'BB_TROOP_ABILITY_SECONDS', 'BB_QUICK_SURRENDER']),
+                                    'BB_TROOP_ABILITY_SECONDS', 'BB_QUICK_SURRENDER', 'BB_FREE_CLOCK_BOOST', 'BB_CART_EVERY']),
+        ('Village rotation', 'Finish the current battle before changing villages.', 'clock',
+         ['BB_ROTATE', 'BB_HOME_MINUTES', 'BB_VISIT_MINUTES', 'BB_GOLD_CAP', 'BB_ELIXIR_CAP']),
         ('Upgrades', 'Spend Builder Base resources on visits.', 'builder', ['BB_AUTO_UPGRADE', 'BB_KEEP_BUILDERS', 'BB_UPGRADE_WALLS', 'BB_WALL_MIN_LOOT', 'BB_AUTO_LAB']),
     ]),
     ('clan', 'Clan & Events', 'Donations, Clan Games and the Clan Capital.', [
@@ -155,7 +157,7 @@ PAGES = [
                                    'DONATE_ONLY_POLL_SECONDS']),
         ('Clan Games', '', 'star', ['CLAN_GAMES', 'CG_PICK', 'CG_FIRST', 'CG_TROOP_CHALLENGES', 'CG_MIN_POINTS', 'CG_NOTHING',
                                     'CG_LOOK_MINUTES', 'CG_STOP_AT', 'CG_ONLY', 'CG_WAITING']),
-        ('Clan Capital', '', 'village', ['CAPITAL_RAIDS_ENABLED', 'CAPITAL_MAX_RAIDS', 'CAPITAL_CONTRIBUTE', 'FORGE_COLLECT', 'FORGE_CRAFT']),
+        ('Clan Capital', '', 'village', ['CAPITAL_RAIDS_ENABLED', 'CAPITAL_MAX_RAIDS', 'CAPITAL_FROST_SLOT', 'CAPITAL_GRAVEYARD_SLOT', 'CAPITAL_CONTRIBUTE', 'FORGE_COLLECT', 'FORGE_CRAFT']),
     ]),
     ('schedule', 'Schedule', 'When the bot plays, rests and stops.', [
         ('Play hours', 'Outside these hours the game is closed.', 'clock',

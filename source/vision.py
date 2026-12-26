@@ -539,6 +539,14 @@ class Vision:
             print('[VISION] NOT home village ❌')
         return False
 
+    def has_battle_next(self, screen=None):
+        if screen is None:
+            screen = self.grab()
+        if screen.shape[:2] != (900, 1600):
+            return False
+        gray = cv2.cvtColor(screen[530:748, 1280:], cv2.COLOR_BGR2GRAY)
+        return self.match_any_template(gray, ['next_button'], threshold=0.87)[0]
+
     def is_in_battle(A):
         screen = A.grab()
         h, w, _c = screen.shape
@@ -549,6 +557,9 @@ class Vision:
         gray = cv2.cvtColor(roi, cv2.COLOR_BGR2GRAY)
         matched, key = A.match_any_template(
             gray, template_keys=['end_battle', 'end_battle0.8', 'surrender_battle'], threshold=0.9)
+        if not matched and A.has_battle_next(screen):
+            matched, key = A.match_any_template(
+                gray, ['end_battle', 'end_battle0.8', 'surrender_battle'], threshold=0.75)
         if ATTACK_DEBUG and matched:
             print(f'[VISION] Battle detected via {key}')
         return matched

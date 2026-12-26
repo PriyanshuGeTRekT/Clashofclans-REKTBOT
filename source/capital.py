@@ -206,7 +206,7 @@ def _live_cards(screen):
             if float(hsv[770:860, x - 40:x + 40, 2].mean()) > CARD_LIVE_BRIGHTNESS]
 
 
-def _deploy_all(vision=None):
+def _deploy_all(vision=None, cfg=None):
     """Play every card of the raid battle bar. Returns how many cards still have something left.
 
     FIX (20 Nov, two raid attacks ended at 0 %): the first slot (the troops) was never tapped, the
@@ -215,13 +215,35 @@ def _deploy_all(vision=None):
     followed by a grid of spots from the middle of the map outwards: taps outside the highlighted
     area are ignored by the game, the others drop a squad each. Repeated while a card stays lit."""
     from adb import tap_batch_small
+    from raid_targets import buildings, spell_slots, target
+    slots = spell_slots(cfg or {}, len(CARD_XS))
+    used = {i: [] for i in slots}
     for round_no in range(DEPLOY_ROUNDS):
-        live = _live_cards(vision.grab()) if vision is not None else list(range(len(CARD_XS)))
+        screen = vision.grab() if vision is not None else None
+        live = _live_cards(screen) if screen is not None else list(range(len(CARD_XS)))
         if not live:
             return 0
         shift = (0, 0) if round_no % 2 == 0 else (DEPLOY_STEP[0] // 2, DEPLOY_STEP[1] // 2)
         spots = [(x + shift[0], y + shift[1]) for x, y in DEPLOY_SPOTS]
+        # Aim configured spells before troop effects obscure the buildings. Never
+        # send an untargeted spell down the troop grid, even on a retry.
+        spells = [i for i in live if i in slots]
+        if spells and screen is not None:
+            points = buildings(screen)
+            for i in spells:
+                spot = target(points, slots[i], used[i])
+                if spot and i in _live_cards(vision.grab()):
+                    tap(CARD_XS[i], CARD_Y)
+                    time.sleep(0.25)
+                    if i in _live_cards(vision.grab()):
+                        tap(*spot)
+                        used[i].append(spot)
+                        time.sleep(0.3)
         for i in live:
+            if i in slots:
+                continue
+            if spells and vision is not None and i not in _live_cards(vision.grab()):
+                continue
             tap(CARD_XS[i], CARD_Y)
             time.sleep(0.25)
             # every spot twice: on a fresh district the highlighted area is a narrow strip that only
@@ -261,13 +283,13 @@ def _confirm_attack(vision):
     time.sleep(1.0)
 
 
-def _raid_battle(vision):
+def _raid_battle(vision, cfg=None):
     """Deploy everything, then wait for the end screen ('Map' button) and tap it."""
     _confirm_attack(vision)
     # wait for the battle screen: a lit card in the bar (the district loads for a few seconds)
     _wait(lambda: bool(_live_cards(vision.grab())), 20, 1.0)
     time.sleep(1.0)
-    left = _deploy_all(vision)
+    left = _deploy_all(vision, cfg)
     _log('Everything deployed' if not left else f'{left} card(s) could not be played completely')
     start = time.time()
     while time.time() - start < BATTLE_TIMEOUT_SECONDS:
@@ -336,7 +358,7 @@ def run(adb, vision, cfg, pause_if_needed=None):
         if not attacked:
             _log('No district can be attacked now (all destroyed, or no raid attacks left)')
             break
-        if not _raid_battle(vision):
+        if not _raid_battle(vision, cfg):
             return 'RECOVERY'
         attacks += 1
     _log(f'{attacks} raid attack(s) made')

@@ -138,6 +138,37 @@ class Farm(unittest.TestCase):
         self.assertLess(time.time() - t, 6)
         self.assertEqual(farm.running(), [])
 
+    def test_forced_close_waits_for_process_exit(self):
+        from unittest.mock import MagicMock, patch
+        import psutil
+        process = MagicMock()
+        process.children.return_value = []
+        # Model the interval on Windows between requesting termination and exit.
+        waits = [([], [process]), ([process], [])]
+        with patch.object(farm, '_alive', return_value=(123, '5557', False)), \
+                patch.object(farm, 'tell'), patch.object(psutil, 'Process', return_value=process), \
+                patch.object(psutil, 'wait_procs', side_effect=waits) as wait:
+            farm._end(['a'], seconds=1)
+        process.kill.assert_called_once()
+        self.assertEqual(wait.call_count, 2)
+        self.assertEqual(wait.call_args.args[0], [process])
+        self.assertGreater(wait.call_args.kwargs['timeout'], 0)
+
+    def test_changed_port_cannot_replace_a_process_that_survived_kill(self):
+        from unittest.mock import MagicMock, patch
+        import psutil
+        process = MagicMock()
+        process.children.return_value = []
+        farm._procs['a'] = process
+        with patch.object(farm, '_alive', return_value=(123, '5557', False)), \
+                patch.object(farm, 'tell'), patch.object(psutil, 'Process', return_value=process), \
+                patch.object(psutil, 'wait_procs', return_value=([], [process])), \
+                patch.object(farm, 'prepare') as prepare:
+            result = farm.launch('a=5561')
+        prepare.assert_not_called()
+        self.assertIn('still closing', result[0][2])
+        self.assertIs(farm._procs['a'], process)
+
     def test_start_while_the_old_ones_still_close(self):
         first = farm.launch('a=5557')[0][2]
         self.heard('a', 1)

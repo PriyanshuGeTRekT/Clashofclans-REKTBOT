@@ -143,15 +143,19 @@ def _deploy_stage(stage):
     _battle['ability_at'] = time.time() + _battle['ability'] if _battle.get('ability') else None
 
 
+def _on_field(strip):
+    green = ((strip[..., 0] >= 36) & (strip[..., 0] <= 48) & (strip[..., 1] > 140)
+             & (strip[..., 1] < 200) & (strip[..., 2] > 165) & (strip[..., 2] < 215))
+    return green.mean() > 0.8
+
+
 def deployed_cards(screen):
     """x positions of the troop cards whose troops are on the field: their background is green (blue
     before the drop, grey when they have fallen). Measured on recorded battles, 25 Dec."""
     found = []
     for x in CARD_XS:
         hsv = cv2.cvtColor(screen[770:815, x - 49:x - 42], cv2.COLOR_BGR2HSV)
-        green = ((hsv[..., 0] >= 36) & (hsv[..., 0] <= 48) & (hsv[..., 1] > 140) & (hsv[..., 1] < 200)
-                 & (hsv[..., 2] > 165) & (hsv[..., 2] < 215))
-        if green.mean() > 0.8:
+        if _on_field(hsv):
             found.append(x)
     return found
 
@@ -177,28 +181,40 @@ _battle = {'line': STAGE_LINES[1]}
 UNPLAYED_BADGE = (8, 52, 842, 878)          # x offsets from the card centre, y range
 UNPLAYED_SHARE = 0.18
 LEFTOVER_CHECK_SECONDS = 6
-LEFTOVER_ROUNDS = 4                          # per stage
+FAST_RETRIES = 4                             # partial stacks, one fresh frame per retry
+LEFTOVER_ROUNDS = FAST_RETRIES + 4           # keep slower retries for late reinforcements
+
+
+def _waiting_card(hsv, x):
+    """A blue card can still hold troops after its swap badge disappears (issue 43)."""
+    # Same clear strip as deployed_cards. Require a distinct edge so a blue background
+    # in an empty slot doesn't look like a card. The first slot can also hold troops.
+    strip = hsv[770:815, x - 60:x - 42]
+    blue = ((strip[..., 0] >= 100) & (strip[..., 0] <= 120)
+            & (strip[..., 1] > 130) & (strip[..., 2] > 200))
+    return blue[:, 11:].mean() > 0.8 and blue[:, :5].mean() < 0.3
 
 
 def unplayed_cards(screen):
-    """x positions of the battle bar cards that were never played."""
+    """Card centres that still have units available, including partially used camps."""
     hsv = cv2.cvtColor(screen, cv2.COLOR_BGR2HSV)
     dx1, dx2, y1, y2 = UNPLAYED_BADGE
     out = []
     # FIX (18 Dec, issue 4 video: hero never placed in stage 2): the hero card carries the same badge
     # while it waits in the bar, but only the troop slots were checked.
     for x in (MACHINE_CARD[0],) + tuple(CARD_XS):
+        # The green background of a deployed card can overlap the badge colour.
+        # Tapping it would trigger its ability before the configured delay.
+        if _on_field(hsv[770:815, x - 49:x - 42]):
+            continue
         b = hsv[y1:y2, x + dx1:x + dx2]
         share = ((b[..., 0] >= 35) & (b[..., 0] <= 85) & (b[..., 1] > 120) & (b[..., 2] > 150)).mean()
-        if share >= UNPLAYED_SHARE:
+        if share >= UNPLAYED_SHARE or _waiting_card(hsv, x):
             out.append(x)
     return out
 
 
-def _drop_unplayed(screen):
-    cards = unplayed_cards(screen)
-    if not cards:
-        return 0
+def _drop_unplayed(cards):
     points = _line_points(_battle['line'], len(cards))
     _log(f'{len(cards)} card(s) still in the bar, dropping them')
     for x, point in zip(cards, points):
@@ -206,7 +222,6 @@ def _drop_unplayed(screen):
         time.sleep(0.25)
         tap(*point)
         time.sleep(0.3)
-    return len(cards)
 
 
 BOAT_SCALES = (1.0, 0.9, 0.8, 0.7, 0.6, 0.5, 0.4, 1.1, 1.2)
@@ -499,7 +514,7 @@ def attack_once(vision, pause_if_needed=None, quick=False, cfg=None):
     seen_live_after_stage1 = False
     start = time.time()
     next_ability = time.time() + ABILITY_TAP_SECONDS
-    next_leftover = time.time() + LEFTOVER_CHECK_SECONDS
+    next_leftover = time.time() + 1
     leftover_rounds = 0
     frozen = _FreezeCheck()
     damage_prev, damage_at, hero_retry_at, ended = None, time.time(), 0.0, False
@@ -527,9 +542,12 @@ def attack_once(vision, pause_if_needed=None, quick=False, cfg=None):
         countdown = vision.match_template(screen, 'bb_battle_starts_label', 0.75, region=BB_TIMER_REGION)
         if stage == 1 and not countdown:
             seen_live_after_stage1 = True
+        # Check the bar once per frame. Once retries are exhausted a stuck card
+        # must not disable the no-progress timeout for the rest of the battle.
+        waiting = unplayed_cards(screen) if not ended and leftover_rounds < LEFTOVER_ROUNDS else []
         if countdown:
             damage_at, hero_retry_at = time.time(), 0.0
-        elif not ended and not unplayed_cards(screen):
+        elif not ended and not waiting:
             still = time.time() - damage_at
             if not hero_retry_at and still >= STUCK_SECONDS:
                 _log(f'Nothing has changed for {int(still)} s: dropping the hero again')
@@ -548,16 +566,16 @@ def attack_once(vision, pause_if_needed=None, quick=False, cfg=None):
             stage = 2
             _deploy_stage(2)
             next_ability = time.time() + ABILITY_TAP_SECONDS
-            next_leftover = time.time() + LEFTOVER_CHECK_SECONDS
+            next_leftover = time.time() + 1
             leftover_rounds = 0
             continue
-        if time.time() >= next_leftover and leftover_rounds < LEFTOVER_ROUNDS:
-            next_leftover = time.time() + LEFTOVER_CHECK_SECONDS
-            if _drop_unplayed(screen):
-                leftover_rounds += 1
-        if not countdown:
+        if waiting and time.time() >= next_leftover:
+            _drop_unplayed(waiting)
+            leftover_rounds += 1
+            next_leftover = time.time() + (1 if leftover_rounds < FAST_RETRIES else LEFTOVER_CHECK_SECONDS)
+        if not countdown and not ended:
             _use_troop_abilities(screen)
-        if time.time() >= next_ability:
+        if not ended and time.time() >= next_ability and MACHINE_CARD[0] not in waiting:
             tap(*MACHINE_CARD)
             next_ability = time.time() + ABILITY_TAP_SECONDS
         time.sleep(1.0)
@@ -565,10 +583,73 @@ def attack_once(vision, pause_if_needed=None, quick=False, cfg=None):
     return False
 
 
+def _free_button(lines):
+    """Only an explicit free action under the selected Clock Tower, never a generic Boost."""
+    labels = []
+    for line in lines:
+        text = ' '.join(row['text'].strip().casefold() for row in line)
+        if min(float(row['conf']) for row in line) < 65:
+            continue
+        left = min(int(row['left']) for row in line)
+        right = max(int(row['left']) + int(row['width']) for row in line)
+        top = min(int(row['top']) for row in line)
+        bottom = max(int(row['top']) + int(row['height']) for row in line)
+        labels.append((text, (left + right) // 2, (top + bottom) // 2))
+    if not any((s == 'clock tower' or s.startswith('clock tower (level ')) and 560 <= x <= 1040
+               and y < 195 for s, x, y in labels):
+        return None
+    free = [(x, y + 540) for s, x, y in labels
+            if s in ('free boost', 'boost for free') and 300 < x < 1300 and 195 <= y <= 335]
+    return free[0] if len(free) == 1 else None
+
+
+def _boost_clock(vision):
+    from pathlib import Path
+    from upgrade_ocr import locate_tesseract, word_lines
+    from utils.runtime_paths import app_root
+    if not _on_bb(vision):
+        return
+    icon = vision.match_template_region((180, 100, 1400, 720), 'bb_clock_tower_ready', 0.93)
+    if not icon:
+        return
+    exe = locate_tesseract(app_root()) or locate_tesseract(Path(__file__).resolve().parents[1] / 'runtime')
+    if not exe:
+        _log('Free Clock Tower boost skipped: OCR unavailable')
+        return
+    tap(*icon)
+    time.sleep(1)
+    try:
+        panel = vision.grab()[540:900].copy()
+        button = _free_button(word_lines(panel, exe))
+        if button:
+            # Do not act on stale OCR if another dialog appeared during recognition.
+            x, y = button
+            old = panel[y-560:y-520, x-60:x+60]
+            new = vision.grab()[y-20:y+20, x-60:x+60]
+            if old.shape == new.shape and cv2.absdiff(old, new).mean() < 5:
+                tap(*button)
+                _log('Tapped Free Boost on the Clock Tower')
+                time.sleep(1)
+                return
+        _log('Free Clock Tower boost skipped: no verified free button')
+    except Exception as exc:
+        _log(f'Clock Tower check skipped: {exc}')
+    finally:
+        # Never confirm a second offer, even if the free button was recognized.
+        _close_dialogs(vision)
+
+
+def _cart_due(completed, cfg):
+    every = int(cfg.get('BB_CART_EVERY') or 0)
+    return every > 0 and completed % every == 0 and bool(cfg.get('COLLECT_RESOURCES'))
+
+
 def _bb_chores(vision, cfg, pause_if_needed=None):
     """Collect and upgrade while on the Builder Base (Pro: BB collectors, master builder, Star Lab)."""
     import collect
     import upgrades
+    if cfg.get('BB_FREE_CLOCK_BOOST'):
+        _boost_clock(vision)
     if cfg.get('COLLECT_RESOURCES', False):
         collect.run_bb(vision)
     if upgrades.due(cfg, 'bb_builders') or upgrades.due(cfg, 'bb_lab') or upgrades.due(cfg, 'bb_walls'):
@@ -585,6 +666,11 @@ def _bb_collect_after(vision, cfg):
     zoom_out()
     time.sleep(0.5)
     collect.run_bb(vision)
+    _collect_cart(vision)
+
+
+def _collect_cart(vision):
+    import collect
     # FIX (GitHub issue 4): the Elixir Cart does exist (top edge of the map, filled by a Defense
     # Reward per attack); it was never collected.
     try:
@@ -619,6 +705,8 @@ def run_only(adb, vision, cfg, stats=None, pause_if_needed=None):
             stats.total_attacks += 1      # end conditions count these battles
         if not _wait(lambda: _back_on_bb(vision), 20):
             return 'RECOVERY'
+        if i + 1 < attacks and _cart_due(i + 1, cfg):
+            _collect_cart(vision)
     _bb_collect_after(vision, cfg)
     return 'done'
 
@@ -631,10 +719,8 @@ def _notify_battle(cfg, number, total):
         _log(f'battle message not sent: {e.__class__.__name__}: {e}')
 
 
-def run(adb, vision, cfg, pause_if_needed=None):
-    """Visit the Builder Base, make up to BB_ATTACKS_PER_VISIT battles, return home.
-
-    Returns 'done' or 'RECOVERY'."""
+def run(adb, vision, cfg, pause_if_needed=None, *, rotation=None, stats=None):
+    """Visit the Builder Base. In rotation mode, time and capacity replace the battle count."""
     _state['next_visit'] = time.time() + 60 * int(cfg.get('BB_INTERVAL_MINUTES', 60) or 60)
     _save_state()
     if not go_to_builder_base(vision):
@@ -652,18 +738,39 @@ def run(adb, vision, cfg, pause_if_needed=None):
         return 'skipped'
     from smart.economy import _account
     _no_boat.pop(_account()[0], None)
+    if rotation:
+        rotation.start_builder()
     _dismiss_bonus(vision)
     _bb_chores(vision, cfg, pause_if_needed)
     attacks = int(cfg.get('BB_ATTACKS_PER_VISIT', 3) or 3)
-    for i in range(attacks):
-        _log(f'Builder Base battle {i + 1}/{attacks}')
+    i = 0
+    outcome = 'done'
+    while rotation or i < attacks:
+        if rotation:
+            import scheduler
+            if callable(pause_if_needed):
+                pause_if_needed()
+            gate = scheduler.gate(stats, cfg, pause_if_needed)
+            if gate:
+                return gate
+            if rotation.builder_due():
+                break
+            if rotation.builder_full(vision):
+                outcome = 'full'
+                break
+        i += 1
+        _log(f'Builder Base battle {i}' if rotation else f'Builder Base battle {i}/{attacks}')
         result = attack_once(vision, pause_if_needed, quick=bool(cfg.get('BB_QUICK_SURRENDER', False)), cfg=cfg)
         if result == RESTARTED:
             return RESTARTED           # the restart reloaded the game: start over, no second relaunch
         if not result:
             return 'RECOVERY'
-        _notify_battle(cfg, i + 1, attacks)
+        _notify_battle(cfg, i, None if rotation else attacks)
+        if rotation and stats is not None:
+            stats.total_attacks += 1
         if not _wait(lambda: _back_on_bb(vision), 20):
             return 'RECOVERY'
+        if (rotation or i < attacks) and _cart_due(i, cfg):
+            _collect_cart(vision)
     _bb_collect_after(vision, cfg)
-    return 'done' if go_home(vision) else 'RECOVERY'
+    return outcome if go_home(vision) else 'RECOVERY'

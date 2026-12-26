@@ -21,6 +21,12 @@ def read_panel_text(image, executable):
     return _ocr_image(roi, executable)
 
 def _ocr_image(roi, executable, psm=11):
+    return '\n'.join(' '.join(row['text'].strip() for row in line)
+                     for line in word_lines(roi, executable, psm))
+
+
+def word_lines(roi, executable, psm=11):
+    """Return text and bounds together so callers can verify the button they tap."""
     ok, png = cv2.imencode('.png', roi)
     if not ok:
         raise ValueError('Could not prepare the screenshot')
@@ -41,5 +47,5 @@ def _ocr_image(roi, executable, psm=11):
         if not word or confidence < 35:
             continue
         key = (item['block_num'], item['par_num'], item['line_num'])
-        groups.setdefault(key, []).append(word)
-    return '\n'.join(' '.join(words) for words in groups.values())
+        groups.setdefault(key, []).append(item)
+    return list(groups.values())

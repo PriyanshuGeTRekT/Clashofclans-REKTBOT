@@ -93,11 +93,22 @@ def run(window_hook=None):
     app = create_app()
     from crb.window import MainWindow
     window = MainWindow()
+    worker_started = False
+
+    def remember_start():
+        nonlocal worker_started
+        worker_started = True
+
+    window.worker.started.connect(remember_start)
     if window_hook:
         window_hook(window)
     window.show()
     code = app.exec()
     cleanup_children()
+    # When no worker ran, Qt can release its resources during normal Python shutdown.
+    # A hard exit here can crash the Windows process while unloading Qt libraries.
+    if os.name == 'nt' and not worker_started:
+        raise SystemExit(code)
     # uiautomator2's reader thread sits in a native read until its adb child (just ended above) closes;
     # give it a moment, and keep faulthandler from logging the process teardown itself (an access
     # violation reported while os._exit unloads modules under a blocked thread, 11 Nov). All state is

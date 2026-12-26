@@ -243,6 +243,9 @@ def idle_gate(cfg, vision, full, pause_if_needed=None):
     # "Do not farm what is already full" rests too when everything is full: attacking would keep nothing
     if not ((cfg or {}).get('SMART_ECON_IDLE_WHEN_FULL') or (cfg or {}).get('SMART_SPEND_AWARE')) or not full:
         return None
+    import village_rotation
+    if village_rotation.enabled(cfg):
+        return None  # farming decides after chores, without scheduling a second full-storage action
     account, accounts = _account()
     if not all(full.get(k) for k in ('gold', 'elixir', 'dark')):
         _full['bb_done'].discard(account)            # room again: next time start over
