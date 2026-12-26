@@ -589,6 +589,9 @@ class MainWindow(ResponsiveWindowMixin, QMainWindow):
         self.lang_restart.setVisible(False)
         lay.addWidget(card)
 
+        from crb.community_stats_ui import build_card as community_card
+        lay.addWidget(community_card(self.scheme))
+
         keys = Card(tr('Keyboard'), tr('Everything works without a mouse: Tab moves between controls, Space or Enter '
                     'flips a switch or presses a button.'), 'info', self.scheme)
         lines = [N_('F5  Start'), N_('F6  Pause / resume'), N_('F7  Stop'), N_('Ctrl+1 … Ctrl+0  Go to a page'),

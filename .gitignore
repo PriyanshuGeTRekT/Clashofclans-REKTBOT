@@ -11,3 +11,11 @@ runtime/instances/
 /app_manifest.json
 /artifacts/
 /backups/
+runtime/community-stats.json
+runtime/community-stats.sqlite3*
+website/community-stats/bot-stats-private/config.php
+website/community-stats/bot-stats-private/discord-config.php
+website/community-stats/bot-stats-private/*-state.json
+website/community-stats/bot-stats-private/*.lock
+website/community-stats/bot-stats-private/discord-*.png
+website/community-stats/**/*.zip

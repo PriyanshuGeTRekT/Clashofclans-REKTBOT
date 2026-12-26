@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Clash Rekt Community Stats</title><link rel="stylesheet" href="styles.css"><script src="app.js" defer></script></head><body><div id="crb-stats-redesign" dir="ltr" lang="en" aria-label="Clash Rekt community statistics">
+
+<header><span class="cr-brand" dir="ltr">CLASH REKT <span style="font-weight:400">/ COMMUNITY</span></span><div class="cr-controls"><span class="cr-badge" data-text="demo"></span><button type="button" class="cr-language" id="cr-language">???????</button></div></header>
+<main>
+  <h2 data-text="title"></h2><p class="cr-muted" data-text="subtitle"></p>
+  <div class="cr-live"><span class="cr-online"><span class="cr-dot" aria-hidden="true"></span><span data-text="online"></span> <b>—</b></span><span><span data-text="peak"></span> <b>—</b></span><span class="cr-update" data-text="updated"></span></div>
+  <div class="cr-heading"><h3 data-text="lifetime"></h3><span class="cr-muted" data-text="lifetimeDates"></span></div>
+  <div class="cr-totals">
+    <section class="cr-box"><span class="cr-muted" data-text="downloads"></span><strong class="cr-value" id="cr-total-downloads"></strong><span class="cr-muted" data-text="downloadNote"></span></section>
+    <section class="cr-box"><span class="cr-muted" data-text="attacks"></span><strong class="cr-value" id="cr-total-attacks"></strong><span class="cr-muted" data-text="completedOnly"></span></section>
+    <section class="cr-box cr-resources"><span class="cr-muted" data-text="resources"></span><div class="cr-resource-grid"><div><span class="cr-muted" data-text="gold"></span><strong class="cr-value" id="cr-total-gold"></strong></div><div><span class="cr-muted" data-text="elixir"></span><strong class="cr-value" id="cr-total-elixir"></strong></div><div><span class="cr-muted" data-text="dark"></span><strong class="cr-value" id="cr-total-dark"></strong></div></div></section>
+  </div>
+  <section class="cr-section">
+    <div class="cr-section-top"><div><h3 data-text="activity"></h3><p class="cr-muted" id="cr-date-label"></p></div><div class="cr-controls cr-period-controls">
+      <label><span data-text="metric"></span><select id="cr-metric"><option value="attacks" data-text="attacks"></option><option value="active" data-text="active"></option><option value="downloads" data-text="downloads"></option><option value="gold" data-text="gold"></option><option value="elixir" data-text="elixir"></option><option value="dark" data-text="dark"></option></select></label>
+      <label><span data-text="period"></span><select id="cr-period"><option value="today" data-text="today"></option><option value="week" data-text="week"></option><option value="month" data-text="month" selected></option><option value="quarter" data-text="quarter"></option><option value="thisyear" data-text="thisyear"></option><option value="year" data-text="year"></option><option value="all" data-text="all"></option><optgroup id="cr-year-options"></optgroup><option value="custom" data-text="custom"></option></select></label>
+      <label><span data-text="compare"></span><select id="cr-compare"><option value="previous" data-text="previous"></option><option value="year" data-text="previousYear"></option><option value="none" data-text="noComparison"></option></select></label>
+    </div></div>
+    <div class="cr-range" id="cr-range" hidden><label><span data-text="from"></span> <input type="date" id="cr-from"  ></label><label><span data-text="to"></span> <input type="date" id="cr-to"  ></label></div>
+    <p id="cr-error" class="cr-error" data-text="invalid" role="alert" hidden></p>
+    <div class="cr-activity-body" aria-live="polite">
+      <div class="cr-activity-summary"><div><p class="cr-muted" id="cr-selected-label"></p><p class="cr-feature" id="cr-selected-total"></p><p class="cr-muted" data-text="selectedPeriod"></p><p class="cr-trend" id="cr-change"></p></div><div class="cr-active-summary"><span class="cr-muted" data-text="activePeriod"></span><strong id="cr-active-total"></strong><span class="cr-muted" data-text="uniqueNote"></span></div></div>
+      <div class="cr-chart"><svg id="cr-chart-svg" role="img"></svg><div class="cr-chart-meta" id="cr-chart-meta"><span><i class="cr-legend-line" aria-hidden="true"></i><span data-text="current"></span></span><span id="cr-previous-legend"><i class="cr-legend-line previous" aria-hidden="true"></i><span data-text="comparison"></span></span><span id="cr-group-label"></span></div></div>
+    </div>
+    <details><summary data-text="details"></summary><label style="display:block;margin-top:10px"><input type="checkbox" id="cr-full"> <span data-text="fullNumbers"></span></label><table class="cr-table"><thead><tr><th data-text="date"></th><th data-text="current"></th><th id="cr-table-previous" data-text="comparison"></th></tr></thead><tbody id="cr-rows"></tbody></table></details>
+  </section>
+</main>
+<footer><span data-text="privacy"></span><span data-text="coverage"></span></footer>
+</div>
+<noscript>Enable JavaScript to display community statistics.</noscript></body></html>

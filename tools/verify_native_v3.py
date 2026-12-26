@@ -14,6 +14,8 @@ from crb.store import SettingsStore
 from crb.updates_ui import UpdateController
 from ui import bot_worker
 from stats import Stats
+# Synthetic statistics must never start the reporting worker.
+patch('community_stats._start').start()
 OUT=ROOT/'artifacts/native-v3';OUT.mkdir(parents=True,exist_ok=True)
 app=QApplication([])
 for name in ('segoeui.ttf','segoeuib.ttf','tahoma.ttf'):QFontDatabase.addApplicationFont('C:/Windows/Fonts/'+name)

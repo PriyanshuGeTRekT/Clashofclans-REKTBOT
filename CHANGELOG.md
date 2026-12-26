@@ -6,6 +6,13 @@ Under *Fixed*, an entry usually names the problem that was fixed. The newest ver
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## Unreleased
+
+### Added
+- Community activity and completed-attack resource statistics, shared in the background. Sharing is enabled by default and can be disabled in Appearance.
+- Website statistics and daily English Discord image reports. Offline reports are queued and repeated deliveries are deduplicated.
+- No personal or game account details are included in client reports; server configuration and Discord credentials remain private.
+
 ## [2.1.32] - 2026-12-25
 
 ### Added
