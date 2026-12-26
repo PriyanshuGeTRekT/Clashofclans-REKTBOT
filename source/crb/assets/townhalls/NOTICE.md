@@ -1,0 +1,1 @@
+Town Hall thumbnails are used by the session statistics UI only. Source: https://cocwiki.com/buildings/town-hall . Clash of Clans artwork belongs to Supercell and its respective owners. No ownership of the artwork is claimed.

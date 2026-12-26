@@ -1,0 +1,1 @@
+Electro Dragon thumbnail used by attack settings headings. Extracted from the user-provided MyBot-MBR v8.3.0 resource catalog (eIcnElectroDragon); game artwork belongs to Supercell. See ../game_art/NOTICE.md for source context.

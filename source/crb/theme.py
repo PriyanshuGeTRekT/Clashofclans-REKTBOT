@@ -28,19 +28,19 @@ APP_VERSION = _read_version()
 SCHEMES = {
     'night': {
         'name': 'Rekt Night',
-        'bg': '#0B0E1A', 'surface': '#131830', 'surface2': '#1B2142', 'surface3': '#252C55',
-        'border': '#2C3463', 'text': '#ECEFFA', 'muted': '#A3ABCF', 'faint': '#6E77A3',
-        'primary': '#FF3B5C', 'primary_hover': '#FF6079', 'primary_text': '#FFFFFF',
-        'gold': '#FFB938', 'success': '#22D39A', 'warning': '#FFB938', 'danger': '#FF3B5C',
-        'info': '#4CC2FF', 'focus': '#FFD166', 'track_off': '#3A4273', 'knob': '#FFFFFF',
-        'log_bg': '#080A14',
+        'bg': '#101317', 'surface': '#191E24', 'surface2': '#20262E', 'surface3': '#29313B',
+        'border': '#303843', 'text': '#F3F5F7', 'muted': '#9BA8B7', 'faint': '#778494',
+        'primary': '#EDC56C', 'primary_hover': '#F4D68E', 'primary_text': '#251C0B',
+        'gold': '#EDC56C', 'success': '#72D4AA', 'warning': '#EDC56C', 'danger': '#F58D8D',
+        'info': '#4CC2FF', 'focus': '#FFD166', 'track_off': '#4A5563', 'knob': '#FFFFFF',
+        'log_bg': '#101317',
     },
     'day': {
         'name': 'Rekt Day',
-        'bg': '#F3F5FB', 'surface': '#FFFFFF', 'surface2': '#EEF1F9', 'surface3': '#E1E6F3',
-        'border': '#CDD3E6', 'text': '#141831', 'muted': '#4C5478', 'faint': '#7A82A6',
-        'primary': '#D81E45', 'primary_hover': '#EE3158', 'primary_text': '#FFFFFF',
-        'gold': '#B97800', 'success': '#0E9F6E', 'warning': '#B97800', 'danger': '#D81E45',
+        'bg': '#EFF1F5', 'surface': '#FFFFFF', 'surface2': '#F7F8FA', 'surface3': '#E9EDF2',
+        'border': '#D7DCE4', 'text': '#192331', 'muted': '#58667A', 'faint': '#707F91',
+        'primary': '#B27A16', 'primary_hover': '#C38C27', 'primary_text': '#FFFFFF',
+        'gold': '#B97800', 'success': '#0E9F6E', 'warning': '#B97800', 'danger': '#B27A16',
         'info': '#0B79C2', 'focus': '#1F5BFF', 'track_off': '#B9C0D8', 'knob': '#FFFFFF',
         'log_bg': '#FFFFFF',
     },
@@ -56,6 +56,7 @@ SCHEMES = {
 }
 
 _FONTS = {'display': 'Bangers', 'ui': 'Inter'}
+_LANG_FONT = None
 
 
 def load_fonts(assets_dir):
@@ -91,6 +92,8 @@ _SCRIPT_FONTS = {
 
 def use_language_fonts(lang):
     """Fallback fonts for the language's script (call after load_fonts, before the window is styled)."""
+    global _LANG_FONT
+    _LANG_FONT = None
     if lang not in _SCRIPT_FONTS:          # Latin and Cyrillic: the system's own fallback is fine
         return []
     wanted = _SCRIPT_FONTS[lang]
@@ -98,7 +101,8 @@ def use_language_fonts(lang):
     fams = [f for f in wanted if f in available]
     if fams:
         # the UI font only: on the display font the taller fallback lines clipped the wordmark (Arabic)
-        QFont.insertSubstitutions(ui_family(), fams)
+        QFont.insertSubstitutions(_FONTS['ui'], fams)
+        _LANG_FONT = fams[0]
     return fams
 
 
@@ -107,7 +111,7 @@ def display_family():
 
 
 def ui_family():
-    return _FONTS['ui']
+    return _LANG_FONT or _FONTS['ui']
 
 
 def mono_family():
@@ -155,12 +159,15 @@ def stylesheet(scheme, scale=1.0, rtl=False):
     return f"""
 * {{ font-family: '{ui_family()}'; color: {c['text']}; }}
 QMainWindow, QWidget#Root {{ background: {c['bg']}; }}
-QWidget#Sidebar {{ background: {c['surface']}; border-right: 1px solid {c['border']}; }}
+QWidget#Sidebar {{ background: {c['surface']}; border-{'left' if rtl else 'right'}: 1px solid {c['border']}; }}
 QWidget#Content, QScrollArea, QScrollArea > QWidget > QWidget#Page {{ background: {c['bg']}; border: none; }}
 QScrollArea#NavArea, QWidget#NavList {{ background: transparent; border: none; }}
 QLabel {{ background: transparent; }}
-QLabel#Wordmark {{ font-family: '{display_family()}'; font-size: {pt(25)}; letter-spacing: 1px; }}
-QLabel#PageTitle {{ font-family: '{display_family()}'; font-size: {pt(26)}; letter-spacing: 1px; }}
+QFrame#ControlBar {{ background: {c['surface']}; border: 1px solid {c['border']}; border-radius: 12px; }}
+QPushButton#SidebarToggle {{ background: {c['surface2']}; color: {c['primary']}; border: 1px solid {c['border']}; padding: 7px 4px; }}
+QLineEdit#SettingsSearch {{ background: {c['surface']}; min-height: 26px; }}
+QLabel#Wordmark {{ font-family: '{ui_family()}'; font-size: {pt(15)}; font-weight: 800; letter-spacing: 1px; }}
+QLabel#PageTitle {{ font-family: '{ui_family()}'; font-size: {pt(22)}; font-weight: 700; }}
 QLabel#PageSubtitle {{ color: {c['muted']}; font-size: {pt(10.5)}; }}
 QLabel#CardTitle {{ font-size: {pt(12.5)}; font-weight: 700; }}
 QLabel#CardHint, QLabel#Help {{ color: {c['muted']}; font-size: {pt(9.5)}; }}
@@ -168,13 +175,16 @@ QLabel#RowTitle {{ font-size: {pt(10.5)}; font-weight: 600; }}
 QLabel#StatValue {{ font-size: {pt(18)}; font-weight: 700; }}
 QLabel#StatLabel {{ color: {c['muted']}; font-size: {pt(9)}; text-transform: uppercase; letter-spacing: 1px; }}
 QLabel#Dim {{ color: {c['faint']}; }}
+QLabel#CompactValue {{ font-size: {pt(13)}; font-weight: 700; }}
+QLabel#ProfileBadge {{ color: {c['muted']}; border: 1px solid {c['border']}; border-radius: 8px; padding: 7px 10px; font-size: {pt(9)}; }}
+QPushButton#DrawerBackdrop {{ background: rgba(0,0,0,125); border: none; border-radius: 0px; }}
 QFrame#Card {{ background: {c['surface']}; border: 1px solid {c['border']}; border-radius: 14px; }}
-QFrame#Tile {{ background: {c['surface2']}; border: 1px solid {c['border']}; border-radius: 12px; }}
+QFrame#Tile {{ background: {c['surface']}; border: 1px solid {c['border']}; border-radius: 12px; }}
 QFrame#Divider {{ background: {c['border']}; max-height: 1px; min-height: 1px; border: none; }}
 
 QPushButton {{
     background: {c['surface2']}; border: 1px solid {c['border']}; border-radius: 10px;
-    padding: 8px 16px; font-size: {pt(10.5)}; font-weight: 600; min-height: 22px;
+    padding: 7px 11px; font-size: {pt(10.5)}; font-weight: 600; min-height: 22px;
 }}
 QPushButton:hover {{ background: {c['surface3']}; }}
 QPushButton:pressed {{ background: {c['border']}; }}
@@ -188,14 +198,21 @@ QPushButton#Discord:hover {{ background: #4752C4; }}
 QPushButton#Discord:focus {{ border: {focus_w}px solid {c['focus']}; }}
 QPushButton#Big {{ font-size: {pt(14)}; font-weight: 800; padding: 14px 18px; border-radius: 14px; }}
 QPushButton#Danger {{ color: {c['danger']}; border-color: {c['danger']}; }}
+QPushButton#Pause {{ color: {c['gold']}; border-color: {c['gold']}; }}
+QPushButton#Pause:disabled, QPushButton#Danger:disabled {{ color: {c['muted']}; border-color: {c['border']}; background: {c['surface']}; }}
+QFrame#TownHallCell {{ background: {c['surface2']}; border: 1px solid {c['border']}; border-radius: 9px; }}
+QFrame#TownHallCell[active="true"] {{ background: {c['surface3']}; }}
+QLabel#TownHallCount {{ color: {c['text']}; font-size: {pt(13)}; font-weight: 700; }}
+QFrame#TownHallCell[active="false"] QLabel {{ color: {c['faint']}; }}
+
 QPushButton#Ghost {{ background: transparent; border: 1px solid transparent; }}
 QPushButton#UpdateBadge {{ background: transparent; color: {c['gold']}; border: 1px solid {c['gold']}; border-radius: 12px; padding: 3px 10px; font-weight: 700; }}
 QPushButton#UpdateBadge:hover {{ background: {c['surface2']}; }}
 QPushButton#Ghost:hover {{ background: {c['surface2']}; }}
 
 QPushButton#Nav {{
-    text-align: left; padding: 10px 14px; border-radius: 10px; border: 1px solid transparent;
-    background: transparent; font-size: {pt(11)}; font-weight: 600; color: {c['muted']};
+    text-align: {'right' if rtl else 'left'}; padding: 10px 8px; border-radius: 10px; border: 1px solid transparent;
+    background: transparent; font-size: {pt(10.5)}; font-weight: 600; color: {c['muted']};
 }}
 QPushButton#Nav:hover {{ background: {c['surface2']}; color: {c['text']}; }}
 QPushButton#Nav:checked {{ background: {c['surface3']}; color: {c['text']}; border-{'right' if rtl else 'left'}: 4px solid {c['primary']}; }}

@@ -1,0 +1,15 @@
+{
+  "images": [
+    {
+      "file": "donated.png",
+      "url": "https://cocwiki.com/images/game/troops/barbarian.webp",
+      "source_page": "https://cocwiki.com/troops/barbarian"
+    },
+    {
+      "file": "requests.png",
+      "url": "https://cocwiki.com/images/game/th19/clan-castle-15-168175.webp",
+      "source_page": "https://cocwiki.com/buildings/clan-castle"
+    }
+  ],
+  "walls_source": "runtime/assets/wallsupgraded.png"
+}

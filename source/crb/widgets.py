@@ -4,9 +4,9 @@
 # name/description (screen readers) and a tooltip; toggles work with Space/Enter; numbers have
 # visible -/+ buttons (no tiny spin arrows) and accept typing; hit targets are >= 36 px.
 from PySide6.QtCore import Property, QEasingCurve, QPropertyAnimation, QRectF, QSize, Qt, Signal
-from PySide6.QtGui import QColor, QPainter, QPen
+from PySide6.QtGui import QColor, QPainter, QPen, QPixmap
 from PySide6.QtWidgets import (QAbstractButton, QButtonGroup, QComboBox, QFrame,
-                               QHBoxLayout, QLabel, QLineEdit, QPushButton, QSizePolicy,
+                               QHBoxLayout, QBoxLayout, QLabel, QLineEdit, QPushButton, QSizePolicy,
                                QVBoxLayout, QWidget)
 
 from crb import icons, theme
@@ -212,6 +212,13 @@ class Segmented(QWidget):
             lay.addWidget(b)
             self._values.append(value)
         self.group.idClicked.connect(lambda i: self.valueChanged.emit(self._values[i]))
+        lay.setDirection(QBoxLayout.TopToBottom)
+
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        buttons=self.group.buttons()
+        need=sum(b.minimumSizeHint().width() for b in buttons)+4*max(0,len(buttons)-1)
+        self.layout().setDirection(QBoxLayout.LeftToRight if self.width()>=need else QBoxLayout.TopToBottom)
 
     def value(self):
         i = self.group.checkedId()
@@ -274,14 +281,15 @@ class Card(QFrame):
         super().__init__(parent)
         self.setObjectName('Card')
         self.body = QVBoxLayout(self)
-        self.body.setContentsMargins(20, 16, 20, 16)
+        self.body.setContentsMargins(22, 18, 22, 18)
         self.body.setSpacing(6)
         if title:
             head = QHBoxLayout()
             head.setSpacing(10)
             if icon_name:
                 ic = QLabel()
-                ic.setPixmap(icons.pixmap(icon_name, theme.colors(scheme)['primary'], 22))
+                from crb.design import section_pixmap
+                ic.setPixmap(section_pixmap(icon_name, scheme, 34))
                 head.addWidget(ic)
             t = QLabel(title)
             t.setObjectName('CardTitle')
@@ -332,6 +340,14 @@ class SettingRow(QWidget):
         control.setAccessibleName(title)
         control.setAccessibleDescription(help_text or '')
         control.setToolTip(help_text or title)
+        lay.setDirection(QBoxLayout.TopToBottom)
+
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        need=max(560,self.control.minimumSizeHint().width()+220)
+        vertical=self.width()<need
+        self.layout().setDirection(QBoxLayout.TopToBottom if vertical else QBoxLayout.LeftToRight)
+        self.layout().setAlignment(self.control, Qt.AlignLeading if vertical else Qt.AlignTrailing | Qt.AlignVCenter)
 
     def set_available(self, ok, reason=''):
         self.control.setEnabled(ok)
@@ -341,15 +357,21 @@ class SettingRow(QWidget):
 
 
 class StatTile(QFrame):
-    def __init__(self, label, icon_name, color, parent=None):
+    def __init__(self, label, icon_name, color, parent=None, *, artwork=None):
         super().__init__(parent)
         self.setObjectName('Tile')
         lay = QVBoxLayout(self)
-        lay.setContentsMargins(14, 12, 14, 12)
+        lay.setContentsMargins(12, 10, 12, 10)
         lay.setSpacing(2)
         top = QHBoxLayout()
         ic = QLabel()
-        ic.setPixmap(icons.pixmap(icon_name, color, 18))
+        image = QPixmap(str(artwork)) if artwork else QPixmap()
+        if not image.isNull():
+            image = image.scaled(48, 48, Qt.KeepAspectRatio, Qt.SmoothTransformation)
+            image.setDevicePixelRatio(2)
+            ic.setPixmap(image)
+        else:
+            ic.setPixmap(icons.pixmap(icon_name, color, 18))
         top.addWidget(ic, 0, Qt.AlignTop)
         lab = QLabel(i18n.upper(label))      # upper case here: CSS uppercase gets Turkish i wrong
         lab.setObjectName('StatLabel')
@@ -362,12 +384,14 @@ class StatTile(QFrame):
         lay.addWidget(self.value)
         self.sub = QLabel('')
         self.sub.setObjectName('Help')
+        self.sub.setVisible(False)
         lay.addWidget(self.sub)
-        self.setMinimumWidth(150)
+        self.setMinimumWidth(125)
 
     def set(self, value, sub=''):
         self.value.setText(value)
         self.sub.setText(sub)
+        self.sub.setVisible(bool(sub))
 
 
 class StatusPill(QLabel):
@@ -393,7 +417,7 @@ class StatusPill(QLabel):
         self._state = state
         c = theme.colors(self._scheme)
         color = {'Running': c['success'], 'Paused': c['warning'], 'Stopped': c['muted'],
-                 'Idle': c['muted'], 'Error': c['danger'], 'Starting': c['info']}.get(state, c['info'])
+                 'Idle': c['muted'], 'Error': c['danger'], 'Starting': c['info'], 'Stopping': c['warning']}.get(state, c['info'])
         # the narrow menu has room for one sign: a different one per state, not the colour alone
         sign = {'Running': '►', 'Paused': 'II', 'Stopped': '■', 'Error': '!', 'Starting': '…', 'Stopping': '…'}
         self.setText(sign.get(state, '●') if self._short else f'● {tr(state)}')

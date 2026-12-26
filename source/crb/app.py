@@ -68,8 +68,17 @@ def cleanup_children():
             from updates.client import KEEP_PIDS          # the updater waits for this app to close
         except Exception:
             KEEP_PIDS = set()
+        # Windows venv python(w).exe can be a launcher with the real interpreter
+        # underneath it. Preserve the entire restart/updater tree, not just its
+        # launcher, or shutdown kills the interpreter waiting to relaunch us.
+        protected = set(KEEP_PIDS)
+        for pid in tuple(protected):
+            try:
+                protected.update(c.pid for c in psutil.Process(pid).children(recursive=True))
+            except psutil.Error:
+                pass
         kids = [c for c in psutil.Process(os.getpid()).children(recursive=True)
-                if not is_emulator(c) and c.pid not in KEEP_PIDS]
+                if not is_emulator(c) and c.pid not in protected]
         for c in kids:
             try:
                 c.terminate()
