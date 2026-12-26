@@ -1,0 +1,53 @@
+
+#crb-stats-redesign{--cr-bg:#101317;--cr-panel:#191e24;--cr-surface:#20262e;--cr-line:#303843;--cr-text:#f3f5f7;--cr-dim:#aab5c3;--cr-gold:#edc56c;--cr-green:#72d4aa;--cr-red:#f58d8d;background:var(--cr-bg);color:var(--cr-text);font:14px/1.6 Tahoma,Arial,sans-serif;border-radius:16px;overflow:hidden}
+#crb-stats-redesign *{box-sizing:border-box}
+#crb-stats-redesign header{display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap;padding:19px 26px;border-bottom:1px solid var(--cr-line)}
+#crb-stats-redesign .cr-brand{font-weight:800;color:var(--cr-gold);letter-spacing:1.2px;font-size:18px}
+#crb-stats-redesign .cr-controls{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+#crb-stats-redesign button,#crb-stats-redesign select,#crb-stats-redesign input[type=date]{font:inherit;background:var(--cr-surface);color:var(--cr-text);border:1px solid var(--cr-line);border-radius:8px;padding:8px 11px;min-height:40px;max-width:100%;color-scheme:dark}
+#crb-stats-redesign button:focus-visible,#crb-stats-redesign select:focus-visible,#crb-stats-redesign summary:focus-visible{outline:2px solid var(--cr-gold);outline-offset:3px}
+#crb-stats-redesign .cr-language{color:var(--cr-gold)}
+#crb-stats-redesign .cr-badge{font-size:11px;color:var(--cr-dim)}
+#crb-stats-redesign main{padding:23px 26px}
+#crb-stats-redesign h2{font-size:26px;line-height:1.5;margin:0 0 3px}
+#crb-stats-redesign h3{font-size:16px;margin:0}
+#crb-stats-redesign p{margin:0}
+#crb-stats-redesign .cr-muted{color:var(--cr-dim);font-size:12px}
+#crb-stats-redesign .cr-live{display:flex;align-items:center;gap:20px;flex-wrap:wrap;margin-top:18px;padding:12px 15px;background:var(--cr-panel);border:1px solid var(--cr-line);border-radius:10px;font-size:12px}
+#crb-stats-redesign .cr-online{color:var(--cr-green);font-weight:700}
+#crb-stats-redesign .cr-dot{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--cr-green);margin-inline-end:7px}
+#crb-stats-redesign .cr-update{margin-inline-start:auto;color:var(--cr-dim)}
+#crb-stats-redesign .cr-heading{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;margin:22px 0 12px}
+#crb-stats-redesign .cr-totals{display:grid;grid-template-columns:1fr 1fr 2fr;gap:12px}
+#crb-stats-redesign .cr-box{background:var(--cr-panel);border:1px solid var(--cr-line);border-radius:12px;padding:16px 18px;min-width:0}
+#crb-stats-redesign .cr-value{display:block;font-size:27px;line-height:1.5;font-weight:700;font-variant-numeric:tabular-nums;margin:5px 0 0;overflow-wrap:anywhere}
+#crb-stats-redesign .cr-resource-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:5px}
+#crb-stats-redesign .cr-resource-grid .cr-value{font-size:21px;color:var(--cr-gold)}
+#crb-stats-redesign .cr-section{margin-top:22px;background:var(--cr-panel);border:1px solid var(--cr-line);border-radius:12px;overflow:hidden}
+#crb-stats-redesign .cr-section-top{padding:17px 18px;border-bottom:1px solid var(--cr-line);display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap}
+#crb-stats-redesign label{font-size:12px;color:var(--cr-dim)}
+#crb-stats-redesign label select{display:block;margin-top:4px;font-size:12px}
+#crb-stats-redesign .cr-period-controls{align-items:flex-end;gap:10px}
+#crb-stats-redesign .cr-range{display:flex;gap:12px;flex-wrap:wrap;padding:15px 18px 0}
+#crb-stats-redesign [hidden]{display:none!important}
+#crb-stats-redesign .cr-error{padding:12px 18px;color:var(--cr-red);font-size:12px}
+#crb-stats-redesign .cr-activity-body{padding:18px;display:grid;grid-template-columns:200px minmax(0,1fr);gap:22px;align-items:start}
+#crb-stats-redesign .cr-feature{font-size:32px;color:var(--cr-gold);line-height:1.4;margin:5px 0;font-weight:700;overflow-wrap:anywhere}
+#crb-stats-redesign .cr-trend{font-size:12px;margin-top:9px;color:var(--cr-green)}
+#crb-stats-redesign .cr-active-summary{margin-top:19px;padding-top:13px;border-top:1px solid var(--cr-line)}
+#crb-stats-redesign .cr-active-summary strong{font-size:19px;display:block;margin:3px 0}
+#crb-stats-redesign .cr-chart{min-width:0;direction:ltr}
+#crb-stats-redesign svg{display:block;width:100%;height:230px;overflow:visible}
+#crb-stats-redesign .cr-chart-meta{display:flex;gap:16px;flex-wrap:wrap;align-items:center;margin:3px 0 0;direction:inherit;font-size:11px;color:var(--cr-dim)}
+#crb-stats-redesign .cr-legend-line{display:inline-block;width:18px;height:0;border-top:2px solid var(--cr-gold);margin-inline-end:6px;vertical-align:middle}
+#crb-stats-redesign .cr-legend-line.previous{border-top-style:dashed;border-top-color:var(--cr-dim)}
+#crb-stats-redesign details{border-top:1px solid var(--cr-line);padding:13px 18px}
+#crb-stats-redesign summary{font-size:12px;font-weight:700;min-height:24px}
+#crb-stats-redesign .cr-table{width:100%;border-collapse:collapse;font-size:12px;margin-top:12px}
+#crb-stats-redesign .cr-table th,#crb-stats-redesign .cr-table td{padding:8px 4px;border-bottom:1px solid var(--cr-line);text-align:start;font-weight:400}
+#crb-stats-redesign .cr-table th{color:var(--cr-dim)}
+#crb-stats-redesign footer{display:flex;gap:10px;flex-wrap:wrap;justify-content:space-between;padding:14px 26px;border-top:1px solid var(--cr-line);font-size:11px;color:var(--cr-dim)}
+@media(max-width:850px){#crb-stats-redesign .cr-totals{grid-template-columns:1fr 1fr}#crb-stats-redesign .cr-resources{grid-column:1/-1}#crb-stats-redesign .cr-activity-body{grid-template-columns:1fr;gap:12px}#crb-stats-redesign .cr-activity-summary{display:flex;gap:20px;flex-wrap:wrap;align-items:center}#crb-stats-redesign .cr-active-summary{margin:0;padding:0;border:0}#crb-stats-redesign .cr-feature{font-size:27px}}
+@media(max-width:420px){#crb-stats-redesign main{padding:17px 14px}#crb-stats-redesign header{padding:15px 14px}#crb-stats-redesign .cr-value{font-size:23px}#crb-stats-redesign .cr-resource-grid{grid-template-columns:1fr;gap:7px}#crb-stats-redesign .cr-resource-grid>div{display:flex;align-items:center;justify-content:space-between;gap:10px}#crb-stats-redesign .cr-box{padding:13px}#crb-stats-redesign h2{font-size:22px}#crb-stats-redesign .cr-section-top{padding:14px}#crb-stats-redesign .cr-update{margin-inline-start:0}}
+
+body{margin:0;background:#101317;padding:18px}#crb-stats-redesign{max-width:1200px;margin:auto}

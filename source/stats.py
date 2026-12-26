@@ -28,6 +28,11 @@ class Stats:
         A._cached_gold_hr = 0
         A._cached_elixir_hr = 0
         A._cached_dark_hr = 0
+        try:
+            import community_stats
+            community_stats.observe(A)
+        except Exception:
+            pass
 
     @property
     def elapsed_seconds(self):
@@ -60,6 +65,11 @@ class Stats:
         level = name if type(name) is int and 1 <= name <= 19 else None
         A.townhall_attacks = {**A.townhall_attacks, level: A.townhall_attacks.get(level, 0) + 1}
         A.townhalls = A.townhall_attacks
+        try:
+            import community_stats
+            community_stats.record(A)
+        except Exception:
+            pass
 
     def update_hourly_rates(A):
         now = time.time()

@@ -4,6 +4,9 @@ import sys,unittest
 sys.path[:0]=[str(Path(__file__).resolve().parents[1]/'source')]
 from profiles.legacy_2132 import migrate
 from stats import Stats
+from unittest.mock import patch
+# Synthetic statistics must never start the reporting worker.
+patch('community_stats._start').start()
 
 class CompatibilityTests(unittest.TestCase):
     def test_waves_map_to_upstream_limits(self):

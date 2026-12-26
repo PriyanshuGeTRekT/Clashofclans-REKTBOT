@@ -1,0 +1,58 @@
+<?php
+declare(strict_types=1);
+$root=dirname(__DIR__).'/website/community-stats/bot-stats-private';
+require $root.'/server.php';
+$db=new PDO('sqlite::memory:');$db->setAttribute(PDO::ATTR_ERRMODE,PDO::ERRMODE_EXCEPTION);
+$db->exec('PRAGMA foreign_keys=ON');
+$schema=preg_replace('/ ENGINE=InnoDB DEFAULT CHARSET=utf8mb4/','',file_get_contents($root.'/schema.sql'));
+$db->exec($schema);$checks=0;
+function check(bool $ok,string $name):void{global $checks;if(!$ok)throw new RuntimeException($name);$checks++;}
+$one=str_repeat('a',32);$two=str_repeat('b',32);
+foreach([$one,$two] as $id)bs_query($db,'INSERT INTO bs_installations (id,token_hash,created_at) VALUES (?,?,?)',[$id,str_repeat('c',64),bs_now()]);
+check(bs_day('2025-02-29')===null,'invalid date');check(bs_day('2024-02-29')==='2024-02-29','leap date');
+check(bs_previous_year('2024-02-29')==='2023-02-28','previous year clamp');
+$event=['id'=>'11111111-1111-4111-8111-111111111111','at'=>time(),'attacks'=>1,'gold'=>500000,'elixir'=>400000,'dark'=>5000];
+$first=bs_ingest($db,$one,[$event]);$retry=bs_ingest($db,$one,[$event]);
+check($first['accepted']===$retry['accepted'],'same acknowledgement');
+check((int)bs_query($db,'SELECT SUM(attacks) FROM bs_daily_totals')->fetchColumn()===1,'retry counted once');
+check((int)bs_query($db,'SELECT SUM(gold) FROM bs_daily_totals')->fetchColumn()===500000,'loot counted once');
+$new=$event;$new['id']='22222222-2222-4222-8222-222222222222';
+try{bs_ingest($db,$two,[$new,$event]);throw new RuntimeException('owner check missing');}catch(InvalidArgumentException $e){}
+check((int)bs_query($db,'SELECT SUM(attacks) FROM bs_daily_totals')->fetchColumn()===1,'transaction rollback');
+check((int)bs_query($db,'SELECT COUNT(*) FROM bs_events')->fetchColumn()===1,'event rollback');
+$invalid=$new;$invalid['gold']=100000001;
+try{bs_ingest($db,$one,[$invalid]);throw new RuntimeException('bounds missing');}catch(InvalidArgumentException $e){}
+check((int)bs_query($db,'SELECT COUNT(*) FROM bs_events')->fetchColumn()===1,'invalid batch untouched');
+$expired=$new;$expired['at']=time()-31*86400;
+check(bs_ingest($db,$one,[$expired])['expired']===[$new['id']],'expired reports rejected');
+bs_heartbeat($db,$one,['state'=>'running','version'=>'2.1.32']);
+bs_heartbeat($db,$two,['state'=>'paused','version'=>'2.1.32']);
+check(bs_online($db)===1,'paused excluded from running');
+bs_heartbeat($db,$two,['state'=>'running','version'=>'2.1.32']);
+check(bs_online($db)===2,'running heartbeat');
+check((int)bs_query($db,'SELECT peak_online FROM bs_daily_totals WHERE activity_day=?',[gmdate('Y-m-d')])->fetchColumn()===2,'observed peak');
+bs_heartbeat($db,$two,['state'=>'idle','version'=>'2.1.32']);check(bs_online($db)===1,'idle excluded');
+bs_query($db,'UPDATE bs_installations SET last_seen=? WHERE id=?',[gmdate('Y-m-d H:i:s',time()-301),$one]);
+check(bs_online($db)===0,'stale excluded');
+$today=gmdate('Y-m-d');$yesterday=gmdate('Y-m-d',time()-86400);$before=gmdate('Y-m-d',time()-2*86400);
+bs_total_day($db,$before);bs_insert($db,'INSERT INTO bs_active_days VALUES (?,?)',[$yesterday,$one]);
+check(bs_active_range($db,$yesterday,$today)===2,'unique range not daily sum');
+bs_query($db,'INSERT INTO bs_download_snapshots VALUES (?,?,?)',[$before,100,bs_now()]);
+bs_query($db,'INSERT INTO bs_download_snapshots VALUES (?,?,?)',[$today,140,bs_now()]);
+$series=bs_series($db,$before,$today);check($series[0]['downloads']===null,'no made-up historical baseline');check($series[2]['downloads']===null,'missing day not assigned to today');
+bs_query($db,'INSERT INTO bs_download_snapshots VALUES (?,?,?)',[$yesterday,125,bs_now()]);
+$series=bs_series($db,$before,$today);check($series[1]['downloads']===25&&$series[2]['downloads']===15,'daily deltas');
+$stats=bs_stats($db,['from'=>$today,'to'=>$today,'compare'=>'previous']);
+check($stats['lifetime']['downloads']==='140','lifetime downloads');check($stats['active']===2,'active distinct');
+check($stats['buckets'][0]['gold']==='500000','reported gold');check($stats['comparison_from']===$yesterday,'comparison range');
+check($stats['buckets'][0]['active']===2&&$stats['comparison_buckets'][0]['active']===1,'bucket uniques');
+bs_query($db,'UPDATE bs_daily_totals SET gold=? WHERE activity_day=?',['9007199254740993',$today]);
+$stats=bs_stats($db,['from'=>$today,'to'=>$today]);check($stats['lifetime']['gold']==='9007199254740993','64-bit resource totals preserved');
+check(count(bs_boundaries('2024-01-01','2026-12-26'))===3,'year grouping');
+check(count(bs_boundaries('2025-01-15','2025-04-14'))===4,'partial month grouping');
+bs_insert($db,'INSERT INTO bs_cache VALUES (?,?,?)',['metadata:all-release-assets-v1',json_encode(['baseline_day'=>$yesterday]),'9999-12-31 23:59:59']);
+$series=bs_series($db,$before,$today);
+check($series[0]['downloads']===null&&$series[1]['downloads']===null,'scope change is not counted as new downloads');
+check($series[2]['downloads']===15,'new daily downloads resume after baseline');
+check(bs_stats($db,['from'=>$today,'to'=>$today])['lifetime']['downloads']==='140','scope marker does not change lifetime total');
+echo "PASS: $checks service checks (SQLite adapter; live MySQL still requires Hostinger health check)\n";

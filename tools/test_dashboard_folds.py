@@ -12,6 +12,8 @@ from PySide6.QtCore import Qt
 from crb import theme,i18n,schema
 from crb.window import MainWindow
 from stats import Stats
+# Synthetic statistics must never start the reporting worker.
+patch('community_stats._start').start()
 app=QApplication.instance() or QApplication([])
 for name in ('segoeui.ttf','segoeuib.ttf'):QFontDatabase.addApplicationFont('C:/Windows/Fonts/'+name)
 theme.load_fonts(str(ROOT/'runtime/assets'))
