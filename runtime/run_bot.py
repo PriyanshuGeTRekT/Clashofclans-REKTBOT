@@ -159,6 +159,13 @@ def main():
             diag("QT", f"{mode.name}: {message}")
 
     qInstallMessageHandler(qt_handler)
+    # Paint one loading surface before importing the bot's heavier libraries.
+    # Keep a strong reference: QApplication must outlive every Qt widget.
+    startup_app = None
+    if not opts.classic and not opts.headless:
+        from crb.app import create_app, show_startup_splash
+        startup_app = create_app()
+        show_startup_splash(startup_app)
     _install_worker_hooks()
 
     diag("LAUNCH", f"python={sys.version.split()[0]} autostart={opts.autostart} "

@@ -330,7 +330,8 @@ class SettingRow(QWidget):
         self.title.setWordWrap(True)
         self.title.setBuddy(control)
         text.addWidget(self.title)
-        self.help = QLabel(help_text or '')
+        # Parent before setVisible: an unparented label opens its own native window.
+        self.help = QLabel(help_text or '', self)
         self.help.setObjectName('Help')
         self.help.setWordWrap(True)
         self.help.setVisible(bool(help_text))

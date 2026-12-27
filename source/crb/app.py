@@ -46,6 +46,39 @@ def create_app():
     return app
 
 
+
+def show_startup_splash(app):
+    """Display a single branded surface while the main window is constructed."""
+    from PySide6.QtCore import Qt
+    from PySide6.QtGui import QColor, QFont, QPainter, QPixmap
+    from PySide6.QtWidgets import QSplashScreen
+    image = QPixmap(460, 220)
+    image.fill(QColor('#121723'))
+    painter = QPainter(image)
+    painter.setPen(QColor('#f2f4f8'))
+    painter.setFont(QFont('Segoe UI', 23, QFont.Bold))
+    painter.drawText(image.rect().adjusted(20, 35, -20, -65), Qt.AlignCenter,
+                     'CLASH REKT BOT')
+    painter.setPen(QColor('#b4bfce'))
+    painter.setFont(QFont('Segoe UI', 11))
+    painter.drawText(image.rect().adjusted(20, 110, -20, -20), Qt.AlignCenter,
+                     'Loading...')
+    painter.end()
+    # Fit the supplied still image without cropping or distorting it.
+    from PySide6.QtCore import QSize
+    banner = QPixmap(os.path.join(ASSETS, 'startup-banner.png'))
+    if not banner.isNull():
+        screen = app.primaryScreen().availableGeometry()
+        image = banner.scaled(QSize(min(720, int(screen.width() * .8)),
+                                    min(405, int(screen.height() * .8))),
+                              Qt.KeepAspectRatio, Qt.SmoothTransformation)
+    splash = QSplashScreen(image)
+    app._startup_splash = splash
+    splash.show()
+    splash.repaint()
+    app.processEvents()
+
+
 def cleanup_children():
     """End helper processes the bot started (adb readers, popup watcher) but never the emulator."""
     if not os.environ.get('CRB_INSTANCE_DIR'):
@@ -102,7 +135,15 @@ def run(window_hook=None):
     window.worker.started.connect(remember_start)
     if window_hook:
         window_hook(window)
+    # Resolve layouts before the first visible frame.
+    if window.layout():
+        window.layout().activate()
     window.show()
+    splash = getattr(app, '_startup_splash', None)
+    if splash is not None:
+        splash.finish(window)
+        splash.deleteLater()
+        app._startup_splash = None
     code = app.exec()
     cleanup_children()
     # When no worker ran, Qt can release its resources during normal Python shutdown.

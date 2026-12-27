@@ -6,6 +6,15 @@ Under *Fixed*, an entry usually names the problem that was fixed. The newest ver
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## Unreleased
+
+### Fixed
+
+- Keep help labels parented during startup so they do not flash as separate windows.
+- Show a static startup banner until the main interface is ready.
+- Request recovery when Lootmax cannot identify an army, while retaining the verified unknown-card fallback introduced in 2.1.34.
+- Improve Clan Capital district and Attack-button detection, verify confirmation and battle loading, and save diagnostics on entry failure. Troop deployment and spell behavior are unchanged.
+
 ## [2.1.34] - 2026-12-27
 
 ### Fixed
