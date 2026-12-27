@@ -962,6 +962,7 @@ class MainWindow(ResponsiveWindowMixin, QMainWindow):
         self._refresh_dashboard_summaries()
         import main
         stats = getattr(main, 'GLOBAL_STATS', None) or getattr(self.worker, 'stats', None)
+        self.builder_dashboard.refresh(stats, self.running, self.paused)
         if not stats:
             return
         try:

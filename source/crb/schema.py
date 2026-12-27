@@ -122,7 +122,7 @@ PAGES = [
          ['LOOTMAX_ENABLED', 'LOOTMAX_ARMY_SLOT', 'LOOTMAX_TARGET_DAMAGE', 'LOOTMAX_USE_ABILITIES',
           'LOOTMAX_HUMANIZE', 'WAVES_ENABLED', 'WAVES_COUNT', 'WAVES_PAUSE', 'WAVES_ORDER', 'WAVES_KEEP']),
         ('Strategy', 'Pick the attack plan that matches your army.', 'attack',
-         ['SELECTED_ATTACK_STRATEGY', 'CSV_ATTACK_SCRIPT', 'CSV_USE_REDLINE', 'SELECTED_ARMY_SLOT']),
+         ['HOME_ATTACK_ONLY', 'SELECTED_ATTACK_STRATEGY', 'CSV_ATTACK_SCRIPT', 'CSV_USE_REDLINE', 'SELECTED_ARMY_SLOT']),
         ('Which bases to attack', 'Bases with less loot than this are skipped (Next).', 'gold',
          ['ATTACK_MIN_GOLD', 'ATTACK_MIN_ELIXIR', 'ATTACK_MIN_DARK', 'XP_FARMING']),
         ('End battles early', 'Leave a battle once it has done enough, to save time.', 'clock',

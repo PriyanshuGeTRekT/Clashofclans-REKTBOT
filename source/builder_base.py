@@ -16,6 +16,7 @@ import random
 import time
 
 import cv2
+import builder_status
 
 from adb import swipe, tap
 from ui2_zoom import zoom_out
@@ -55,6 +56,7 @@ AROUND_SPOTS = {
 }
 ABILITY_TAP_SECONDS = 12        # FIX (18 Dec, issue 4): every 5 s gave "You need to wait before using the
                                 # hero ability again!" in most battles
+TROOP_ABILITY_TAP_SECONDS = 9
 BATTLE_TIMEOUT_SECONDS = 420     # two 3-minute stages plus loading
 
 STATE_FILE = os.path.join('logs', 'bb_state.json')   # keeps the visit interval across bot restarts
@@ -123,6 +125,7 @@ def _deploy_stage(stage):
     lines = STAGE_LINES_ZOOMED_OUT if zoomed else STAGE_LINES
     line = lines.get(stage, lines[1])
     _battle['line'] = line
+    _battle.update(stage=stage, zoomed=zoomed, leftover_attempts={})
     points = _line_points(line, len(CARD_XS) + 1)
     if zoomed and _battle.get('plan') == 'around':
         spots = AROUND_SPOTS.get(stage, AROUND_SPOTS[1])
@@ -149,28 +152,47 @@ def _on_field(strip):
     return green.mean() > 0.8
 
 
+def _ability_card(hsv, x):
+    """A full-width green ribbon belongs to a deployed unit's ability.
+
+    The icon can cover the old side-strip probe (notably the question-mark
+    ability). Its ribbon also includes a dark green gradient, unlike the small
+    swap badge on a waiting unit. Do not use that bottom badge as deployment proof.
+    """
+    ribbon = hsv[758:775, x - 43:x + 43]
+    green = ((ribbon[..., 0] >= 35) & (ribbon[..., 0] <= 55)
+             & (ribbon[..., 1] > 120) & (ribbon[..., 2] > 35))
+    return green.size > 0 and green.mean() > .85
+
+
 def deployed_cards(screen):
     """x positions of the troop cards whose troops are on the field: their background is green (blue
     before the drop, grey when they have fallen). Measured on recorded battles, 25 Dec."""
     found = []
+    hsv = cv2.cvtColor(screen, cv2.COLOR_BGR2HSV)
     for x in CARD_XS:
-        hsv = cv2.cvtColor(screen[770:815, x - 49:x - 42], cv2.COLOR_BGR2HSV)
-        if _on_field(hsv):
+        if _ability_card(hsv, x) or _on_field(hsv[770:815, x - 49:x - 42]):
             found.append(x)
     return found
 
 
 def _use_troop_abilities(screen):
-    """NEW (25 Dec, issue 31): once per stage every troop on the field is tapped, for the abilities the
-    player starts (the Bomber's, for example)."""
+    """Tap deployed troop abilities periodically after the configured first delay.
+
+    Some BB cards switch attack mode on each tap; they must remain in the cycle
+    rather than being mistaken for troops still awaiting deployment.
+    """
     if not _battle.get('ability_at') or time.time() < _battle['ability_at']:
         return
-    _battle['ability_at'] = None
-    cards = deployed_cards(screen)
+    waiting = set(unplayed_cards(screen))
+    cards = [x for x in deployed_cards(screen) if x not in waiting]
     for x in cards:
         tap(x, CARD_Y)
         time.sleep(0.25)
-    _log(f'Troop abilities used ({len(cards)} cards)')
+    # Schedule from completion, so a slow capture or pause cannot cause a burst
+    # of catch-up taps. The initial setting remains a delay; zero stays off.
+    _battle['ability_at'] = time.time() + TROOP_ABILITY_TAP_SECONDS
+    _log(f'Troop abilities used ({len(cards)} cards); next check in {TROOP_ABILITY_TAP_SECONDS} s')
 
 
 # FIX (GitHub issue 4, 10 Dec: "Reinforcement Troops are sometimes not deployed in Phase 2"): a card
@@ -192,7 +214,15 @@ def _waiting_card(hsv, x):
     strip = hsv[770:815, x - 60:x - 42]
     blue = ((strip[..., 0] >= 100) & (strip[..., 0] <= 120)
             & (strip[..., 1] > 130) & (strip[..., 2] > 200))
-    return blue[:, 11:].mean() > 0.8 and blue[:, :5].mean() < 0.3
+    if blue[:, 11:].mean() > 0.8 and blue[:, :5].mean() < 0.3:
+        return True
+    # Partial camps (e.g. Baby Dragon) have artwork covering the side strip.
+    # Their blue count header remains clear; require a dark outside edge too.
+    header = hsv[742:763, x - 43:x - 7]
+    edge = hsv[742:763, x - 60:x - 55]
+    header_blue = ((header[..., 0] >= 100) & (header[..., 0] <= 120)
+                   & (header[..., 1] > 130) & (header[..., 2] > 200))
+    return header_blue.mean() > .80 and (edge[..., 2] < 100).mean() > .65
 
 
 def unplayed_cards(screen):
@@ -205,7 +235,7 @@ def unplayed_cards(screen):
     for x in (MACHINE_CARD[0],) + tuple(CARD_XS):
         # The green background of a deployed card can overlap the badge colour.
         # Tapping it would trigger its ability before the configured delay.
-        if _on_field(hsv[770:815, x - 49:x - 42]):
+        if _ability_card(hsv, x) or _on_field(hsv[770:815, x - 49:x - 42]):
             continue
         b = hsv[y1:y2, x + dx1:x + dx2]
         share = ((b[..., 0] >= 35) & (b[..., 0] <= 85) & (b[..., 1] > 120) & (b[..., 2] > 150)).mean()
@@ -214,14 +244,98 @@ def unplayed_cards(screen):
     return out
 
 
-def _drop_unplayed(cards):
-    points = _line_points(_battle['line'], len(cards))
+def remaining_count(vision, screen, x):
+    """Read the white stack label in a BB card, never the level or ability badge.
+
+    BB has different count geometry from the home-village bar. Unknown is None,
+    not zero: a failed digit read must not be treated as a successful deployment.
+    """
+    if screen is None or screen.shape[:2] != (900, 1600):
+        return None
+    matcher = getattr(vision, 'match_digit_battle', None)
+    if not callable(matcher):
+        return None
+    hsv = cv2.cvtColor(screen[733:770, x + 2:x + 50], cv2.COLOR_BGR2HSV)
+    mask = cv2.inRange(hsv, (0, 0, 200), (180, 65, 255))
+    contours, _ = cv2.findContours(mask, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
+    boxes = sorted((cv2.boundingRect(c) for c in contours), key=lambda b: b[0])
+    # The multiplication sign is shorter than the numeral. Full-height vertical
+    # components are the selected card's outline, not a digit '1'.
+    boxes = [b for b in boxes if 16 <= b[3] <= 31 and 3 <= b[2] <= 25]
+    if boxes:
+        tallest = max(b[3] for b in boxes)
+        boxes = [b for b in boxes if b[3] >= tallest * .92]
+    if not boxes or len(boxes) > 2:
+        return None
+    digits = ''
+    for left, top, width, height in boxes:
+        glyph = mask[top:top + height, left:left + width]
+        glyph = cv2.copyMakeBorder(glyph, 4, 4, 4, 4, cv2.BORDER_CONSTANT, value=0)
+        digit = matcher(glyph)
+        if not isinstance(digit, str) or len(digit) != 1 or digit not in '0123456789':
+            return None
+        digits += digit
+    count = int(digits)
+    return count if 1 <= count <= 20 else None
+
+
+def _live_raid_frame(vision, screen):
+    return bool(vision.match_template(screen, 'bb_surrender_btn', 0.8, region=SURRENDER_REGION)
+                or vision.match_template(screen, 'bb_end_battle_btn', 0.8, region=SURRENDER_REGION))
+
+
+def _drop_unplayed(cards, vision=None, screen=None, pause_if_needed=None):
+    # A lone leftover used to be sent to the same midpoint on every retry.
+    # Rotate through separated locations; a refused drop needs a different entry.
+    points = _line_points(_battle['line'], 3)
+    if _battle.get('zoomed'):
+        points += list(AROUND_SPOTS.get(_battle.get('stage', 1), AROUND_SPOTS[1]))
+    attempts = _battle.setdefault('leftover_attempts', {})
     _log(f'{len(cards)} card(s) still in the bar, dropping them')
-    for x, point in zip(cards, points):
-        tap(x, CARD_Y)
-        time.sleep(0.25)
-        tap(*point)
-        time.sleep(0.3)
+    restarts = getattr(vision, '_game_restarts', 0) if vision is not None else 0
+    for x in cards:
+        failures = 0
+        # A small bounded loop drains stacks promptly but never taps an assumed
+        # OCR quantity blindly. Every drop is followed by a fresh bar read.
+        for _ in range(12 if vision is not None else 1):
+            if callable(pause_if_needed):
+                pause_if_needed()
+            if vision is not None:
+                screen = vision.grab()
+                if (restarted_since(vision, restarts) or not _live_raid_frame(vision, screen)):
+                    return
+                if x not in unplayed_cards(screen):
+                    break
+            before = remaining_count(vision, screen, x) if vision is not None else None
+            attempt = attempts.get(x, 0)
+            point = points[attempt % len(points)]
+            attempts[x] = attempt + 1
+            _log(f'Retrying card x={x} at {point} (attempt {attempt + 1}, remaining={before})')
+            tap(x, CARD_Y)
+            time.sleep(0.25)
+            tap(*point)
+            time.sleep(0.5)
+            if vision is None:
+                break
+            screen = vision.grab()
+            if (restarted_since(vision, restarts) or not _live_raid_frame(vision, screen)):
+                return
+            if x not in unplayed_cards(screen):
+                _log(f'Card x={x}: waiting card no longer visible; rechecking on the next pass')
+                break
+            after = remaining_count(vision, screen, x)
+            if before is None or after is None:
+                _log(f'Card x={x}: count unreadable; checking again on the next pass')
+                break
+            if after < before:
+                _log(f'Card x={x}: remaining {before}->{after}')
+            else:
+                _log(f'Card x={x}: count did not decrease ({before}->{after}); changing drop point')
+                # Four failed locations per pass; the outer retry budget still
+                # bounds attempts when every location refuses deployment.
+                failures += 1
+                if failures >= 4:
+                    break
 
 
 BOAT_SCALES = (1.0, 0.9, 0.8, 0.7, 0.6, 0.5, 0.4, 1.1, 1.2)
@@ -479,10 +593,11 @@ def _quick_surrender(vision):
     return True
 
 
-def attack_once(vision, pause_if_needed=None, quick=False, cfg=None):
+def attack_once(vision, pause_if_needed=None, quick=False, cfg=None, stats=None):
     """One Builder Base battle (both stages). Returns True when it reached the end screen.
     quick=True (BB_QUICK_SURRENDER): one troop, then surrender. Returns RESTARTED when the game was
     restarted under the battle (GitHub issue 4)."""
+    builder_status.update(stats, status='Finding battle')
     restarts = getattr(vision, '_game_restarts', 0)
     tap(*BB_BATTLE_BUTTON)
     find_now = None
@@ -509,6 +624,7 @@ def attack_once(vision, pause_if_needed=None, quick=False, cfg=None):
         return RESTARTED
     _battle.update(plan=(cfg or {}).get('BB_DEPLOY', 'line'), ability_at=None,
                    ability=int((cfg or {}).get('BB_TROOP_ABILITY_SECONDS', 0) or 0))
+    builder_status.update(stats, status='Stage 1')
     _deploy_stage(1)
     stage = 1
     seen_live_after_stage1 = False
@@ -516,6 +632,7 @@ def attack_once(vision, pause_if_needed=None, quick=False, cfg=None):
     next_ability = time.time() + ABILITY_TAP_SECONDS
     next_leftover = time.time() + 1
     leftover_rounds = 0
+    leftover_saved = False
     frozen = _FreezeCheck()
     damage_prev, damage_at, hero_retry_at, ended = None, time.time(), 0.0, False
     while time.time() - start < BATTLE_TIMEOUT_SECONDS:
@@ -544,7 +661,17 @@ def attack_once(vision, pause_if_needed=None, quick=False, cfg=None):
             seen_live_after_stage1 = True
         # Check the bar once per frame. Once retries are exhausted a stuck card
         # must not disable the no-progress timeout for the rest of the battle.
-        waiting = unplayed_cards(screen) if not ended and leftover_rounds < LEFTOVER_ROUNDS else []
+        remaining = unplayed_cards(screen) if not ended else []
+        waiting = remaining if leftover_rounds < LEFTOVER_ROUNDS else []
+        if remaining and leftover_rounds >= LEFTOVER_ROUNDS and not leftover_saved:
+            leftover_saved = True
+            try:
+                os.makedirs('logs', exist_ok=True)
+                path = os.path.join('logs', time.strftime('bb_unplayed_%Y-%m-%d_%H-%M-%S.png'))
+                if cv2.imwrite(path, screen):
+                    _log(f'{len(remaining)} card(s) remain after all retry points; saved {path}')
+            except (OSError, cv2.error) as exc:
+                _log(f'Could not save leftover cards: {exc}')
         if countdown:
             damage_at, hero_retry_at = time.time(), 0.0
         elif not ended and not waiting:
@@ -564,15 +691,19 @@ def attack_once(vision, pause_if_needed=None, quick=False, cfg=None):
         if stage == 1 and countdown and seen_live_after_stage1:
             time.sleep(1.0)
             stage = 2
+            builder_status.update(stats, status='Stage 2')
             _deploy_stage(2)
             next_ability = time.time() + ABILITY_TAP_SECONDS
             next_leftover = time.time() + 1
             leftover_rounds = 0
+            leftover_saved = False
             continue
         if waiting and time.time() >= next_leftover:
-            _drop_unplayed(waiting)
+            _drop_unplayed(waiting, vision, screen, pause_if_needed)
             leftover_rounds += 1
             next_leftover = time.time() + (1 if leftover_rounds < FAST_RETRIES else LEFTOVER_CHECK_SECONDS)
+            # Deployment captures may outlive this frame or cross a stage boundary.
+            continue
         if not countdown and not ended:
             _use_troop_abilities(screen)
         if not ended and time.time() >= next_ability and MACHINE_CARD[0] not in waiting:
@@ -657,7 +788,7 @@ def _bb_chores(vision, cfg, pause_if_needed=None):
         zoom_out()
 
 
-def _bb_collect_after(vision, cfg):
+def _bb_collect_after(vision, cfg, stats=None):
     """Collect the Builder Base gold mines / elixir collectors again after the battles."""
     if not cfg.get('COLLECT_RESOURCES', False):
         return
@@ -666,15 +797,17 @@ def _bb_collect_after(vision, cfg):
     zoom_out()
     time.sleep(0.5)
     collect.run_bb(vision)
-    _collect_cart(vision)
+    _collect_cart(vision, stats)
 
 
-def _collect_cart(vision):
+def _collect_cart(vision, stats=None):
     import collect
     # FIX (GitHub issue 4): the Elixir Cart does exist (top edge of the map, filled by a Defense
     # Reward per attack); it was never collected.
     try:
-        collect.collect_bb_cart(vision)
+        builder_status.update(stats, status='Collecting Elixir Cart')
+        if collect.collect_bb_cart(vision):
+            builder_status.update(stats, cart_at=time.time())
     except Exception as e:
         _log(f'Elixir Cart check failed: {e.__class__.__name__}: {e}')
 
@@ -691,23 +824,29 @@ def run_only(adb, vision, cfg, stats=None, pause_if_needed=None):
         return 'skipped' if not _on_bb(vision) else 'RECOVERY'
     _close_dialogs(vision)
     _dismiss_bonus(vision)
+    builder_status.sample(vision, stats)
     _bb_chores(vision, cfg, pause_if_needed)
     attacks = int(cfg.get('BB_ATTACKS_PER_VISIT', 3) or 3)
     for i in range(attacks):
         _log(f'Builder Base only: battle {i + 1}/{attacks}')
-        result = attack_once(vision, pause_if_needed, quick=bool(cfg.get('BB_QUICK_SURRENDER', False)), cfg=cfg)
+        result = attack_once(vision, pause_if_needed, quick=bool(cfg.get('BB_QUICK_SURRENDER', False)), cfg=cfg, stats=stats)
         if result == RESTARTED:
             return RESTARTED           # the restart reloaded the game: start over, no second relaunch
         if not result:
             return 'RECOVERY'
+        builder_status.completed(stats)
         _notify_battle(cfg, i + 1, attacks)
         if stats is not None:
             stats.total_attacks += 1      # end conditions count these battles
         if not _wait(lambda: _back_on_bb(vision), 20):
             return 'RECOVERY'
+        builder_status.update(stats, status='Between battles')
+        builder_status.sample(vision, stats)
         if i + 1 < attacks and _cart_due(i + 1, cfg):
-            _collect_cart(vision)
-    _bb_collect_after(vision, cfg)
+            _collect_cart(vision, stats)
+    _bb_collect_after(vision, cfg, stats)
+    builder_status.sample(vision, stats)
+    builder_status.update(stats, status='Between battles')
     return 'done'
 
 
@@ -741,6 +880,7 @@ def run(adb, vision, cfg, pause_if_needed=None, *, rotation=None, stats=None):
     if rotation:
         rotation.start_builder()
     _dismiss_bonus(vision)
+    builder_status.sample(vision, stats)
     _bb_chores(vision, cfg, pause_if_needed)
     attacks = int(cfg.get('BB_ATTACKS_PER_VISIT', 3) or 3)
     i = 0
@@ -760,17 +900,22 @@ def run(adb, vision, cfg, pause_if_needed=None, *, rotation=None, stats=None):
                 break
         i += 1
         _log(f'Builder Base battle {i}' if rotation else f'Builder Base battle {i}/{attacks}')
-        result = attack_once(vision, pause_if_needed, quick=bool(cfg.get('BB_QUICK_SURRENDER', False)), cfg=cfg)
+        result = attack_once(vision, pause_if_needed, quick=bool(cfg.get('BB_QUICK_SURRENDER', False)), cfg=cfg, stats=stats)
         if result == RESTARTED:
             return RESTARTED           # the restart reloaded the game: start over, no second relaunch
         if not result:
             return 'RECOVERY'
+        builder_status.completed(stats)
         _notify_battle(cfg, i, None if rotation else attacks)
         if rotation and stats is not None:
             stats.total_attacks += 1
         if not _wait(lambda: _back_on_bb(vision), 20):
             return 'RECOVERY'
+        builder_status.update(stats, status='Between battles')
+        builder_status.sample(vision, stats)
         if (rotation or i < attacks) and _cart_due(i, cfg):
-            _collect_cart(vision)
-    _bb_collect_after(vision, cfg)
+            _collect_cart(vision, stats)
+    _bb_collect_after(vision, cfg, stats)
+    builder_status.sample(vision, stats)
+    builder_status.update(stats, status='Visit finished')
     return outcome if go_home(vision) else 'RECOVERY'

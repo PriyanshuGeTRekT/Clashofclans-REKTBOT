@@ -8,6 +8,8 @@ class Stats:
         A._paused = False
         A._pause_started = 0
         A._total_paused_time = 0
+        from builder_status import initial
+        A.builder_base = initial()
         A.total_attacks = 0
         A.gold_gained = 0
         A.elixir_gained = 0

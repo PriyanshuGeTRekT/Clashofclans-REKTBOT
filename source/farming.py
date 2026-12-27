@@ -105,7 +105,13 @@ def _spend_on_walls(adb, vision, stats, cfg, pause_if_needed=None):
 
 def run_farming(adb, vision, stats, active_config, pause_if_needed,
                 profile_manager=None, global_config=None, recovery=None, clan_games=None):
+    # Runtime overlay only: turning this mode off restores the saved side tasks.
     cfg = active_config
+    if cfg.get('HOME_ATTACK_ONLY', False):
+        cfg = dict(cfg, **{key: False for key in CG_ONLY_SKIPS},
+                   CLAN_GAMES=False, CG_ONLY=False, BB_ROTATE=False,
+                   REQUEST_DONATIONS=False)
+        print('[FARMING] Home Village attack-only mode: skipping side tasks')
     import walls as _walls
     _walls.SHARED_STATS = stats            # Builder Base walls count in the session stats too
     # 50% Loot Maxxing trains its own saved army (the replay's army) when a slot is set for it.
@@ -185,6 +191,12 @@ def run_farming(adb, vision, stats, active_config, pause_if_needed,
         # stood still for 3 minutes, twice, and attacked anyway. Now it collects everything there is to collect
         # and goes: a search costs far less than the threshold, and the next base is attacked whatever it holds.
         low_gold_recovery = True
+        if cfg.get('HOME_ATTACK_ONLY', False):
+            # Keep the normal low-gold search/recovery path, but do not start
+            # collector chores in a mode that explicitly skips them.
+            print(f'[STATUS] Only {gold} gold; attack-only mode skips collection')
+            _state_gold['until'] = time.time() + LOW_GOLD_RECHECK_SECONDS
+            return True
         print(f'[STATUS] Only {gold} gold, collecting from every collector before the next attack')
         try:
             zoom_out_home(vision)
@@ -342,6 +354,19 @@ def run_farming(adb, vision, stats, active_config, pause_if_needed,
             gate = scheduler.gate(stats, cfg, pause_if_needed)   # new: active hours / breaks / end conditions
             if gate:
                 return gate
+            if cfg.get('HOME_ATTACK_ONLY', False):
+                # Keep scheduler, pause/stop, popup recovery and the chosen army
+                # and attack filters. Everything below is optional village work.
+                zoom_out()
+                if not army_selected:
+                    if Z():
+                        army_selected = True
+                        state = READY_TO_ATTACK
+                    else:
+                        state = CHOOSE_ARMY
+                else:
+                    state = READY_TO_ATTACK
+                continue
             gate = smart.on_home(cfg, vision, stats, pause_if_needed)   # Smart page (all optional)
             full_action = None                  # every home storage full (issue 16): after the chores
             if gate in ('BUILDER_BASE', 'PROFILE_SWITCH'):
@@ -419,7 +444,7 @@ def run_farming(adb, vision, stats, active_config, pause_if_needed,
             if not rotation and full_action == 'PROFILE_SWITCH':
                 return 'PROFILE_SWITCH'
             if not rotation and full_action == 'BUILDER_BASE':
-                bb_result = builder_base.run(adb, vision, cfg, pause_if_needed)
+                bb_result = builder_base.run(adb, vision, cfg, pause_if_needed, stats=stats)
                 if bb_result in ('RECOVERY', 'skipped'):
                     from smart import economy as _economy
                     _economy.bb_unavailable()          # not again while this account stays full
@@ -501,7 +526,7 @@ def run_farming(adb, vision, stats, active_config, pause_if_needed,
                         return 'RECOVERY'
                 continue
             if not rotation and builder_base.due(cfg):  # new: Builder Base battles every BB_INTERVAL_MINUTES
-                if builder_base.run(adb, vision, cfg, pause_if_needed) == 'RECOVERY':
+                if builder_base.run(adb, vision, cfg, pause_if_needed, stats=stats) == 'RECOVERY':
                     return 'RECOVERY'
                 continue
             if (cfg.get('CLAN_GAMES', False) and cg and cg.cached_cg_edit_challenge

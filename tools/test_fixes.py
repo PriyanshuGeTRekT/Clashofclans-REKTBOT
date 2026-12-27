@@ -222,14 +222,28 @@ class BuilderBase(unittest.TestCase):
         clock, taps = Clock(), []
         waiting, played = self._bar(['bar', 'out']), self._bar(['out', 'out'])
         final = self._bar(['dead', 'dead'])
-        frames = iter([waiting] * 4 + [played] * 3 + [final])
+        # Advance the simulated stack on actual field taps, not screenshot calls:
+        # verified deployment now captures before and after every unit.
+        selected, units, played_reads = [None], [4], [0]
+        def record_tap(x, y):
+            taps.append((x, y))
+            if y == builder_base.CARD_Y:
+                selected[0] = x
+            elif y < 700 and selected[0] == builder_base.CARD_XS[0]:
+                units[0] = max(0, units[0] - 1)
+        def grab():
+            if units[0]:
+                return waiting
+            played_reads[0] += 1
+            return played if played_reads[0] <= 3 else final
         vision = types.SimpleNamespace(
-            grab=lambda: next(frames),
+            grab=grab,
             match_template_region=lambda *a: (1, 1),
             match_template=lambda frame, name, *a, **kw:
-                (2, 2) if frame is final and name == 'bb_return_home' else None)
+                ((2, 2) if frame is final and name == 'bb_return_home' else
+                 (3, 3) if frame is not final and name == 'bb_end_battle_btn' else None))
         with mock.patch.object(builder_base, 'time', clock), mock.patch.object(builder_base, 'zoom_out', return_value=True), \
-                mock.patch.object(builder_base, 'tap', lambda x, y: taps.append((x, y))), \
+                mock.patch.object(builder_base, 'tap', record_tap), \
                 mock.patch.object(builder_base, '_dismiss_bonus'), contextlib.redirect_stdout(io.StringIO()):
             self.assertTrue(builder_base.attack_once(vision))
         xs, y = builder_base.CARD_XS, builder_base.CARD_Y

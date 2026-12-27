@@ -221,6 +221,8 @@ SETTINGS = [
        depends_on='CLAN_GAMES', min=0, max=10_000, step=100),
 
     # ------------------------------------------------------------------ Attack Army page
+    _s('HOME_ATTACK_ONLY', 'Home Village attacks only', 'bool', False, P, 'Attack Army: Attack Settings',
+       'Skip collection, upgrades, donations, Clan Games, war, Capital and Builder Base visits. Keep the selected army, attack filters, schedules and stop conditions. Overrides other only modes while enabled.'),
     _s('HERO_TAP_DELAY_ENABLED', 'Hero Re-Tap Delay', 'bool', False, P, 'Attack Army: Attack Settings',
        'Use a custom delay before re-tapping heroes to fire their ability (instead of the built-in delay).',
        widget='hero_tap_delay_enabled', saved_by='update_attack_army'),
@@ -341,7 +343,7 @@ SETTINGS = [
        'All on one side: the whole army on one edge. Around the base: spread over four spots near the edge of the map.',
        depends_on=BB_VISITS, choices=BB_DEPLOY_CHOICES),
     _s('BB_TROOP_ABILITY_SECONDS', 'Use troop abilities after (seconds)', 'int', 0, P, 'Pro Features: Builder Base',
-       'Taps every troop on the field once, this long after the drop, for example so Bombers break the walls. 0: off.',
+       'Starts tapping deployed troop abilities this long after the drop, then repeats every 9 seconds. Mode-switching troops also toggle on each tap. 0: off.',
        depends_on=BB_VISITS, min=0, max=60, step=1),
     _s('RANKED_AUTO_SIGNUP', 'Sign up for Ranked Battle tournaments automatically', 'bool', False, P, 'Pro Features: Ranked Battles',
        'When the Battle menu shows "Sign Up!/Join Tournament" on the Ranked card, signs up (once per session).',

@@ -8,6 +8,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## Unreleased
 
+
+### Added
+- Optional Home Village attack-only mode and a collapsible Builder Base dashboard with saved collapse state, session attacks, current stage, resource snapshots and the last successful cart collection ([#53](https://github.com/PriyanshuGeTRekT/Clashofclans-REKTBOT/issues/53)).
+- Repeat deployed Builder Base troop abilities every 9 seconds after the configured initial delay; zero keeps the feature off. Mode-switch cards also toggle when tapped ([#53](https://github.com/PriyanshuGeTRekT/Clashofclans-REKTBOT/issues/53)).
+
+### Improved
+- Read remaining Builder Base troop counts after each deployment, retry refused drops at separated locations, and save a diagnostic when bounded retries are exhausted ([#43](https://github.com/PriyanshuGeTRekT/Clashofclans-REKTBOT/issues/43)). Detection now covers partially used blue cards and green ability ribbons; intermittent mode-card detection still needs live validation.
+- Verify the existing Elixir Cart interval and end-of-visit behavior in offline tests. A user-provided log confirms live cart collection; this PR does not introduce a new collection feature ([#53](https://github.com/PriyanshuGeTRekT/Clashofclans-REKTBOT/issues/53)).
+
 ### Fixed
 
 - Keep help labels parented during startup so they do not flash as separate windows.
