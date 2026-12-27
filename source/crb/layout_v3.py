@@ -120,7 +120,11 @@ def dashboard(w):
     w.mini_log.setAccessibleName(tr('Recent activity log'));recent.details_layout.addWidget(w.mini_log)
     view_log=QPushButton(tr('Open full log'));view_log.setObjectName('Ghost');view_log.clicked.connect(lambda:w.go('logs'))
     recent.details_layout.addWidget(view_log,0,Qt.AlignTrailing)
-    w.dashboard_columns=DashboardColumns([w.townhall_stats_card,recent],[w.stars_card,w.quick_card])
+    from crb.builder_dashboard import BuilderDashboard
+    w.builder_dashboard=BuilderDashboard(w.scheme, bool(getattr(w,'prefs',{}).get('builder_dashboard_collapsed',False)))
+    if hasattr(w,'store'):
+        w.builder_dashboard.collapsedChanged.connect(lambda value:w.store.save_ui_prefs(builder_dashboard_collapsed=value))
+    w.dashboard_columns=DashboardColumns([w.builder_dashboard,w.townhall_stats_card,recent],[w.stars_card,w.quick_card])
     lay.addWidget(w.dashboard_columns);lay.addStretch(1)
     w._refresh_dashboard_summaries()
     return w._scroll(page),tr('Session overview and important activity.')
