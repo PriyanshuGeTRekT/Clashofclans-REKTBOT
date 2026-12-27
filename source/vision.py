@@ -266,6 +266,11 @@ class Vision:
         roi = crop(screen, region)
         if ATTACK_DEBUG:
             cv2.imwrite('DEBUG_TABS_ROI.png', roi)
+        from attack.bar import slots, supplement
+        visible = slots(screen)
+        if len(visible) >= 2 and all(c.scale == visible[0].scale for c in visible):
+            A.use_smallest_troop_bar_size = visible[0].scale < 1
+            A._tab_scale_locked = True
         if not A._tab_scale_locked:
             # First call: try 100% and 80% template scale, lock whichever detects more (or scores higher).
             found_100, matches_100, scores_100 = A._detect_tabs_for_scale(roi, region, 1.0)
@@ -282,12 +287,15 @@ class Vision:
             if use_small:
                 A.tab_matches = matches_80
                 A.tab_scores = scores_80
+                supplement(found_80, matches_80, scores_80, visible)
                 return found_80
             A.tab_matches = matches_100
             A.tab_scores = scores_100
+            supplement(found_100, matches_100, scores_100, visible)
             return found_100
         scale = 0.8 if A.use_smallest_troop_bar_size else 1.0
         found, matches, scores = A._detect_tabs_for_scale(roi, region, scale)
+        supplement(found, matches, scores, visible)
         A.tab_matches = matches
         A.tab_scores = scores
         return found

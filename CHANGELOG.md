@@ -6,6 +6,15 @@ Under *Fixed*, an entry usually names the problem that was fixed. The newest ver
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [2.1.34] - 2026-12-27
+
+### Fixed
+
+- When a Dragon or Electro Dragon army has no usable main stack, deploy the visible army by role. Inventory logging now includes heroes and siege machines.
+- Read card borders and count labels when portrait matching fails. Retry refused placements on another edge and check that heroes have deployed before using their abilities.
+- Check for remaining troops and heroes sooner. Give support siege machines room on a flank and aim breach machines at the core.
+- Detect the green 1x button at different sizes and confirm grey 4x on a new frame. Retry only while 1x is still visible.
+
 ## [2.1.33] - 2026-12-26
 
 ### Added
@@ -404,6 +413,7 @@ Choosing upgrades and wall levels, waves, Town Hall counts and the narrow menu s
 - Installers for Windows, macOS and Linux.
 - More reliable: reconnects when the emulator drops, restarts a frozen emulator, Stop is instant and safe.
 
+[2.1.34]: https://github.com/PriyanshuGeTRekT/Clashofclans-REKTBOT/releases/tag/v2.1.34
 [2.1.33]: https://github.com/PriyanshuGeTRekT/Clashofclans-REKTBOT/releases/tag/v2.1.33
 [2.1.32]: https://github.com/PriyanshuGeTRekT/Clashofclans-REKTBOT/releases/tag/v2.1.32
 [2.1.31]: https://github.com/PriyanshuGeTRekT/Clashofclans-REKTBOT/releases/tag/v2.1.31

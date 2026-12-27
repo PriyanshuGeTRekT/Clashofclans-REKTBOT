@@ -145,7 +145,6 @@ def _hero_spots(heroes, human=True):
 # every count that belongs to no recognised card is a card to use. Order in the bar is troops and
 # Squads, siege machine, heroes, spells, so a card right of a hero is a spell, the rest are troops.
 COUNT_LABEL_MIN_W, COUNT_LABEL_MAX_W = 16, 78
-UNKNOWN_CARD_MAX = 6
 BAR_CARD_Y = 811                     # card centre height in the 1600x900 battle bar
 LABEL_TO_CARD_X = 45                 # a count label's middle sits this far right of its card's centre
 
@@ -282,7 +281,18 @@ def find_unknown_cards(vision, tabs, frame):
         else:                                    # card, and tapping it would fire its ability
             kind = 'troop'
         found.append((int(x), int(tab_y), int(count), kind))
-    return found[:UNKNOWN_CARD_MAX]
+    # Recover cards even when the count OCR missed every digit, or when two
+    # copies are shown but the portrait matcher only returned the first one.
+    from attack.bar import slots, read_stack
+    for slot in slots(frame):
+        if slot.kind not in ('troop', 'spell'):
+            continue
+        x, y = slot.pos
+        if any(abs(x - kx) < 55 for _, kx, _ in known):
+            continue
+        found = [c for c in found if abs(x - c[0]) >= 55]
+        found.append((x, y, read_stack(vision, frame, slot), slot.kind))
+    return sorted(found)
 
 
 # ------------------------------------------------------------------ spells go where the troops are

@@ -36,18 +36,18 @@ ABILITY_TAPS = 12           # per hero and battle
 # ------------------------------------------------------------------ roles
 AIR_TANK = {'troop_lava_hound', 'troop_ice_hound', 'event_lavaloon'}
 TANK = {'troop_giant', 'troop_super_giant', 'troop_golem', 'troop_pekka', 'troop_yeti', 'troop_titan',
-        'troop_meteor_golem', 'event_icegolem', 'event_witchgolem', 'event_giantgiant', 'event_mecha',
+        'troop_meteor_golem', 'troop_root_rider', 'event_yetiundertaker', 'event_icegolem', 'event_witchgolem', 'event_giantgiant', 'event_mecha',
         'event_elephantrider'}
 WALL_BREAKER = {'troop_wall_breaker', 'troop_super_wall_breaker', 'event_ramrider'}
 AIR = {'troop_dragon', 'troop_bdragon', 'troop_edragon', 'troop_super_dragon', 'troop_inferno_dragon',
        'troop_dragon_rider', 'troop_balloon', 'troop_rocket_balloon', 'troop_minion', 'troop_super_minion',
-       'event_azuredragon', 'event_goldendragon', 'event_iceminion'}
+       'event_azuredragon', 'event_skeletonbarrel', 'event_goldendragon', 'event_iceminion'}
 HEALER = {'troop_healer'}
 SWARM = {'troop_archer', 'troop_barbarian', 'troop_goblin', 'troop_sneaky_goblin', 'troop_super_archer',
          'troop_super_barbarian', 'event_goblin', 'event_barcher', 'event_pumpkinbarbarian'}
 RANGED = {'troop_wizard', 'troop_super_wizard', 'troop_witch', 'troop_super_witch', 'troop_bowler',
-          'troop_super_bowler', 'troop_head_hunter', 'troop_druid', 'troop_thrower', 'troop_ruin_witch',
-          'event_partywizard', 'event_broomwitch', 'event_giantthrower', 'event_totemthrower',
+          'troop_super_bowler', 'troop_furnace', 'troop_head_hunter', 'troop_druid', 'troop_thrower', 'troop_ruin_witch',
+          'event_partywizard', 'event_yeeter', 'event_broomwitch', 'event_giantthrower', 'event_totemthrower',
           'event_hogwizard', 'event_firecracker'}
 AIR_SIEGE = {'siege_blimp', 'siege_slammer'}
 
@@ -302,7 +302,8 @@ def _page_cards(vision, frame=None):
     try:
         from attack.lootmax import find_unknown_cards
         unknown = find_unknown_cards(vision, tabs, vision.grab() if frame is None else frame)
-    except Exception:
+    except Exception as exc:
+        _log(f'Extra card scan failed: {exc}')
         unknown = []
     return tabs, unknown
 
@@ -459,6 +460,45 @@ def _drop_points(side, centre, role, n):
     return _safe_points(side, centre, ROLE_WIDTH.get(role, 280), max(1, min(int(n), 40)))
 
 
+def _remaining(vision, pos, frame):
+    from attack.bar import slots, read_stack
+    nearby = [slot for slot in slots(frame) if abs(slot.pos[0] - pos[0]) < 48]
+    if nearby:
+        slot = nearby[0]
+        return read_stack(vision, frame, slot) if slot.kind == 'troop' else 0
+    return _count(vision, pos, frame)
+
+
+def open_with_visible_army(vision, expected):
+    """Attack with the cards present instead of inventing a missing main line."""
+    print(f'[ATTACK] No usable {expected} stack. Deploying the visible army by role.')
+    review = vision.grab()
+    if not _ready(vision, review):
+        return
+    with still(vision, review):
+        tabs, extras = _page_cards(vision, review)
+    army = []
+    for name, pos in tabs.items():
+        if name.startswith(('troop_', 'event_', 'squad_')):
+            count = _remaining(vision, pos, review)
+            if count:
+                army.append((name, pos, count))
+    for x, y, count, kind in extras:
+        if kind == 'troop':
+            army.append((None, (x, y), count))
+    started()
+    if army:
+        drop_troops(vision, army, 'in adaptive opening', frame=review)
+    # Reread positions after the opening. Includes heroes, siege and extra pages.
+    play_bar(vision, 'after adaptive opening')
+    # Arm the initial ability even when repeat abilities are disabled.
+    from attack.attacklogic import hero_retap_delay, retap_heroes
+    heroes = [{'name': name} for name in tabs if name.startswith('hero_')]
+    if heroes:
+        wait(vision, hero_retap_delay(1.0))
+        retap_heroes(tabs, heroes, vision)
+
+
 def drop_troops(vision, cards, label='still in the bar', page=0, frame=None):
     """Drop troop cards [(name, pos, count)] by role: tanks first, support and healers last. A card
     whose count does not go down (the spot was refused) is tried on the other sides. `frame`: a
@@ -484,26 +524,36 @@ def drop_troops(vision, cards, label='still in the bar', page=0, frame=None):
             print(f'[DEPLOY] {n}x {(name or "card without a picture").replace("troop_", "").replace("event_", "")}'
                   f' ({role}) {label}')
             left = n
-            for s, c in [(side, spot)] + [(o, closest_point_on_line_with_margin(th, o, 160)) for o in others]:
-                pts = _drop_points(s, c, role, left)
+            key = _dead_key(page, name, pos)
+            # One invalid edge is not a failed card. Try the actual red line,
+            # then other sides. Bound fruitless attempts per stack.
+            for s, c in [(side, spot), (None, spot)] + [(o, closest_point_on_line_with_margin(th, o, 160)) for o in others]:
+                if s is None:
+                    from attack.attacklogic import _red_line_points
+                    with still(vision, frame):
+                        pts = _red_line_points(vision, side, c, ROLE_WIDTH[role], min(40, left), th)
+                else:
+                    pts = _drop_points(s, c, role, left)
                 if not pts:
                     continue
                 deploy_troop((int(pos[0]), CARD_Y if pos[1] > 700 else int(pos[1])), pts)
                 played += len(pts)
                 time.sleep(0.5)
                 frame = vision.grab()
-                before, left = left, _count(vision, pos, frame)
-                if not left:
-                    break
                 if not _ready(vision, frame):
                     return played
-                if left >= before:
-                    # FIX (20 Dec, live): a count that does not go down is a misread or a card the game
-                    # refuses; tapping it every scan left a used card selected ("Select a different
-                    # unit") and kept the bar moving for the rest of the battle.
-                    _s['dead'].add(_dead_key(page, name, pos))
-                    print(f'[DEPLOY] That card still shows {left}: leaving it alone for this battle')
+                before, left = left, _remaining(vision, pos, frame)
+                if left < before:
+                    _s['fails'].pop(('troop', key), None)
+                if not left:
                     break
+                print(f'[DEPLOY] {left} still visible, trying another drop point')
+            if left and left >= n:
+                failures = _s['fails'].get(('troop', key), 0) + 1
+                _s['fails'][('troop', key)] = failures
+                if failures >= 2:
+                    _s['dead'].add(key)
+                    print(f'[DEPLOY] Stopped retries for {key}: no progress on multiple sides')
         if group and ROLE_PAUSE.get(role):
             time.sleep(ROLE_PAUSE[role])
             frame = None
@@ -516,8 +566,10 @@ def drop_siege(vision, pos, name, frame=None):
         return False                    # already out: tapping its card would use its ability
     th, side, _centre = _context(vision)
     point = _safe(closest_point_on_line_with_margin(th, side, 0))
+    from attack.attacklogic import siege_entry
+    point = siege_entry(name, point, th, side)
     kind = 'air' if name in AIR_SIEGE else 'ground'
-    print(f'[DEPLOY] {name.replace("siege_", "")} ({kind} siege machine) on the side nearest the Town Hall')
+    print(f'[DEPLOY] {name.replace("siege_", "")} ({kind} siege machine) entering at {point}')
     return place_siege(vision, pos, [point], name)
 
 
@@ -555,7 +607,7 @@ def play_bar(vision, label='still in the bar'):
                         break                    # the next scan looks again
                     _s['dead'].add(_dead_key(page, name, pos))      # one siege machine per battle
                 continue
-            n = count_spell(vision, name, pos, frame) if name.startswith('spell_') else _count(vision, pos, frame)
+            n = count_spell(vision, name, pos, frame) if name.startswith('spell_') else _remaining(vision, pos, frame)
             if not n or _dead_key(page, name, pos) in _s['dead']:
                 continue
             if name.startswith('spell_'):
@@ -583,11 +635,8 @@ def play_bar(vision, label='still in the bar'):
                 break
             point = _safe(closest_point_on_line_with_margin(th, side, 0))
             print(f'[DEPLOY] {name.replace("hero_", "")} was still in the bar - dropping it')
-            tap(*pos)
-            time.sleep(0.25)
-            tap_raw(*point)
-            time.sleep(0.6)
-            did = True
+            from attack.attacklogic import verified_hero
+            did = verified_hero(vision, name, pos, point) or did
         if did and _reward_open(vision):
             break
     _s['last_scan'] = time.time()                # the next full look counts from the end of this one
@@ -628,7 +677,7 @@ def _find_card(vision, entry, frame):
                 if score < 0.75:
                     return None
                 x = x1 + loc[0] + patch.shape[1] // 2
-        n = _count(vision, (x, CARD_Y), frame)
+        n = _spell_left(vision, (x, CARD_Y), frame)
         return ((x, CARD_Y), n, frame) if n else None
     seen = _s['where'].get(name)
     if seen and show(seen[0]) is not None:
@@ -822,6 +871,8 @@ def fight(vision, attack, timeout, pause=None):
     reset()
     vision.last_th_pos = None
     vision.last_th_name = None
+    from attack.speed import BattleSpeed
+    speed = BattleSpeed()
     begin = time.time()
     try:
         attack()
@@ -842,6 +893,8 @@ def fight(vision, attack, timeout, pause=None):
             try:
                 if picked:
                     play_bar(vision, 'from the reward')
+                if not picked and (not pending() or time.time() - _s['t0'] >= 120):
+                    speed.check(vision, frame, tap)
                 in_battle(vision, None if picked else frame)
             except Exception as e:               # a card that fails must not end the battle's handling
                 print(f'[DEPLOY] Late cards not played: {e.__class__.__name__}: {e}')
@@ -887,9 +940,18 @@ def in_battle(vision, frame=None):
     try:
         cast = tick(vision, frame)
         look = vision.grab() if cast or frame is None else frame     # the bar moved during a cast
-        if _ready(vision, look):
-            use_abilities(vision, look)
-        if time.time() - _s['last_scan'] >= SCAN_SECONDS:
-            play_bar(vision, 'that appeared during the battle')
+        if not _ready(vision, look):
+            return
+        use_abilities(vision, look)
+        elapsed = time.time() - _s['last_scan']
+        # A newly available troop or an unraised hero shouldn't wait for the
+        # periodic full-scroll pass. Check on this already captured frame.
+        if elapsed >= 4:
+            from attack.bar import slots
+            waiting = [c for c in slots(look) if c.kind in ('troop', 'hero')]
+            if waiting or elapsed >= SCAN_SECONDS:
+                if waiting:
+                    _log('Rechecking visible cards: ' + ', '.join(f'{c.kind}@{c.x}' for c in waiting))
+                play_bar(vision, 'that appeared during the battle')
     except Exception as e:
         _log(f'check failed: {e.__class__.__name__}: {e}')

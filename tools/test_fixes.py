@@ -406,6 +406,93 @@ class December26(unittest.TestCase):
         self.assertFalse(view.is_in_battle())
 
 
+class BattleBar(unittest.TestCase):
+    def test_mixed_army_without_portraits(self):
+        from attack import bar, lootmax
+        screen = battle()
+        for x, hue, value, count in [(195, 105, 221, True), (330, 94, 210, False),
+                                     (458, 126, 110, False), (592, 128, 230, True)]:
+            screen[742:892, x-52:x+52] = 0
+            screen[744:889, x-48:x+48] = bgr(hue, 203, value)
+            if count:
+                screen[749:768, x+14:x+44] = 255
+        slots = bar.slots(screen)
+        self.assertEqual([s.kind for s in slots], ['troop', 'siege', 'hero', 'spell'])
+        tabs, matches, scores = {}, {}, {}
+        bar.supplement(tabs, matches, scores, slots)
+        self.assertTrue(any(k.startswith('hero_unknown') for k in tabs))
+        self.assertIn('siege_unknown', tabs)
+        view = types.SimpleNamespace(tab_matches=matches, read_troop_count=lambda pos, f: None)
+        extras = lootmax.find_unknown_cards(view, tabs, screen)
+        self.assertEqual([(n, kind) for x, y, n, kind in extras], [(1, 'troop'), (1, 'spell')])
+        self.assertFalse(bar.slots(cv2.cvtColor(cv2.cvtColor(screen, cv2.COLOR_BGR2GRAY), cv2.COLOR_GRAY2BGR)))
+
+    def test_hero_retries_and_stops_when_raised(self):
+        from attack import bar
+        idle, raised = battle(), battle()
+        hero(idle, 400, 'bar')
+        hero(raised, 400, 'ready')
+        view = mock.Mock()
+        view.grab.side_effect = [idle, idle, raised]
+        with mock.patch.object(bar, 'slots', return_value=[bar.Slot(400, 811, 'hero', 1.)]), \
+             mock.patch.object(cards, '_ready', return_value=True), \
+             mock.patch.object(attacklogic.time, 'sleep'), mock.patch.object(attacklogic, 'tap'), \
+             mock.patch.object(attacklogic, 'tap_raw') as drop:
+            self.assertTrue(attacklogic.verified_hero(view, 'hero_unknown_400', (383, 811), (400, 400)))
+            self.assertEqual(drop.call_count, 2)
+
+    def test_blocked_edge_then_another_side(self):
+        cards.reset()
+        view = types.SimpleNamespace(grab=lambda: battle())
+        with mock.patch.object(cards, '_ready', return_value=True), mock.patch.object(cards.time, 'sleep'), \
+             mock.patch.object(attacklogic, '_red_line_points', return_value=[]), \
+             mock.patch.object(cards, '_remaining', side_effect=[4, 0]), \
+             mock.patch.object(attacklogic, 'deploy_troop') as drop:
+            cards.set_side((800, 400), attacklogic.THREE_SIDES[0], (1250, 570))
+            cards.drop_troops(view, [(None, (397, 811), 4)])
+            self.assertEqual(drop.call_count, 2)
+            self.assertFalse(cards._s['dead'])
+        cards.stop()
+
+    def test_speed_retries_only_when_one_is_visible(self):
+        from attack import speed
+        tpl = cv2.imread(os.path.join(ROOT, 'runtime/templates/fastforward.png'))
+        view = types.SimpleNamespace(templates={'fastforward': {'img': tpl}})
+        frame = battle()
+        # The map can be green too. Bound the button by a dark rim.
+        frame[455:575, 1480:1590] = 0
+        frame[462:565, 1487:1584] = tpl
+        fast = frame.copy()
+        tile = fast[462:565, 1487:1584]
+        tile[:] = 171
+        tile[32:61, 21:48] = 255
+        tile[37:62, 50:75] = 255
+        button, tap = speed.BattleSpeed(), mock.Mock()
+        with mock.patch.object(cards, '_ready', return_value=True), \
+             mock.patch.object(speed.time, 'monotonic', return_value=0) as now:
+            button.check(view, frame, tap)
+            self.assertFalse(button.confirmed)
+            now.return_value = 2
+            button.check(view, frame, tap)
+            now.return_value = 4
+            button.check(view, fast, tap)
+            self.assertTrue(button.confirmed)
+            button.check(view, frame, tap)
+            self.assertEqual(tap.call_count, 2)
+            self.assertIsNone(speed.find_one(fast, tpl))
+
+    def test_speed_ignores_overlays(self):
+        from attack import speed
+        tpl = cv2.imread(os.path.join(ROOT, 'runtime/templates/fastforward.png'))
+        frame = np.zeros((900, 1600, 3), np.uint8)
+        frame[462:565, 1487:1584] = tpl
+        view = types.SimpleNamespace(templates={'fastforward': {'img': tpl}})
+        tap = mock.Mock()
+        with mock.patch.object(cards, '_ready', return_value=False):
+            speed.BattleSpeed().check(view, frame, tap)
+        tap.assert_not_called()
+
+
 class Farming(unittest.TestCase):
     def play(self, game, cfg=None, rounds=2, minutes=120, ranked_left=0):
         """run_farming until `rounds` battles were played. Returns (what it returned, minutes, the log)."""

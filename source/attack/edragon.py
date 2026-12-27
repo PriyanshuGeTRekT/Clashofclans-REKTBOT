@@ -10,8 +10,6 @@ from attack.attacklogic import (wait, closest_side_index, closest_side_midpoint,
 
 AIR_TROOP_WIDTH = 320
 DROP_SPEED = 0.5
-FALLBACK_EDRAGON = 9
-FALLBACK_BALLOON = 14          # defined but unused (balloon count has no OCR fallback)
 
 
 def _build_dynamic_hero_lists(tabs):
@@ -88,11 +86,9 @@ def run_attack(adb, vision, active_config=None):
     cards.set_side(th_pos, side_line, center)
 
     if not main_count or main_count <= 0:
-        main_count = FALLBACK_EDRAGON
-        print('[EDRAGON] EDRAGON OCR failed, using fallback:', main_count)
-        check_popup = getattr(v, 'check_error_popup_once', None)
-        if callable(check_popup):
-            check_popup()
+        cards.open_with_visible_army(v, "edragon")
+        print('=== EDRAGON ATTACK FINISHED ===')
+        return
 
     main_line_points = build_line_points(side_line, center=center, width=width, count=main_count)
     balloon_line_points = build_line_points(side_line, center=center, width=width, count=balloon_count)
@@ -134,14 +130,14 @@ def run_attack(adb, vision, active_config=None):
 
     # 4) heroes at the point of the side closest to the TH (margin 0)
     hero_point = closest_point_on_line_with_margin(th_pos, side_line, 0)
-    deploy_heroes(tabs, hero_point, main_heroes)
+    deploy_heroes(tabs, hero_point, main_heroes, v)
 
     # 5) "hero_duke": dropped at the midpoint of a random neighbouring side (+-1) of the 4-side diamond
     if duke_heroes:
         four_idx = closest_side_index(th_pos, FOUR_SIDES)
         duke_idx = (four_idx + random.choice([-1, 1])) % len(FOUR_SIDES)
         duke_point = closest_side_midpoint(th_pos, [FOUR_SIDES[duke_idx]])
-        deploy_heroes(tabs, duke_point, duke_heroes)
+        deploy_heroes(tabs, duke_point, duke_heroes, v)
 
     cards.tick(v, limit=1)
     tabs = cards.pick_waiting_reward(v, tabs)
@@ -154,8 +150,8 @@ def run_attack(adb, vision, active_config=None):
     tabs = cards.pick_waiting_reward(v, tabs)
     cards.wait(v, hero_retap_delay(1.0))
     tabs = cards.pick_waiting_reward(v, tabs)       # an open reward window would take the ability taps
-    retap_heroes(tabs, main_heroes)
+    retap_heroes(tabs, main_heroes, v)
     dump_remaining_troops(tabs, v, side_line=side_line, center=center, troop_counts=snapshot, width=AIR_TROOP_WIDTH)
     if duke_heroes:
-        retap_heroes(cards.pick_waiting_reward(v, tabs), duke_heroes)
+        retap_heroes(cards.pick_waiting_reward(v, tabs), duke_heroes, v)
     print('=== EDRAGON ATTACK FINISHED ===')

@@ -213,11 +213,45 @@ def deploy_troop(tab_pos, coords):
     tap_batch_small(coords)
 
 
-def deploy_heroes(tabs, drop_point, hero_list):
+def verified_hero(vision, name, pos, first):
+    """A refused point leaves an unraised portrait. Retry without firing an ability."""
+    from attack import cards, bar
+    frame = vision.grab()
+    for point in [first] + [closest_side_midpoint(first, [s]) for s in THREE_SIDES]:
+        if not cards._ready(vision, frame):
+            return False
+        if deployed_state(frame, pos[0]):
+            return True
+        live = [slot for slot in bar.slots(frame)
+                if slot.kind == 'hero' and abs(slot.pos[0] - pos[0]) < 45]
+        if not live:
+            if name.startswith('hero_unknown') or not hero_not_deployed(frame, pos):
+                return False
+            at = cards._match_near(vision, name, int(pos[0]), frame)
+            if not at or abs(at[0] - pos[0]) > 45:
+                return False
+        if not tap_is_safe(point):
+            continue
+        tap(*pos)
+        time.sleep(.16)
+        tap_raw(int(point[0]), int(point[1]))
+        time.sleep(.48)
+        frame = vision.grab()
+        if deployed_state(frame, pos[0]):
+            print(f'[DEPLOY] {name} deployment confirmed')
+            return True
+    print(f'[DEPLOY] {name} unconfirmed, checking again on the next scan')
+    return False
+
+
+def deploy_heroes(tabs, drop_point, hero_list, vision=None):
     point = drop_point
     for hero in hero_list:
         name = hero['name']
         if name not in tabs:
+            continue
+        if vision is not None:
+            verified_hero(vision, name, tabs[name], point)
             continue
         tap(*tabs[name])
         wait(0.05)
@@ -225,11 +259,16 @@ def deploy_heroes(tabs, drop_point, hero_list):
         wait(0.1)
 
 
-def retap_heroes(tabs, hero_list):
+def retap_heroes(tabs, hero_list, vision=None):
     # Re-tapping a deployed hero's tab triggers its ability.
     for hero in hero_list:
         name = hero['name']
         if name in tabs:
+            if vision is not None:
+                from attack import cards
+                frame = vision.grab()
+                if not cards._ready(vision, frame) or deployed_state(frame, tabs[name][0]) != 'ready':
+                    continue
             tap(*tabs[name])
             wait(0.1)
 
@@ -271,6 +310,8 @@ def read_battle_snapshot(vision, tabs, prefixes=('troop_', 'event_', 'spell_'), 
         troops = F('troop_')
         spells = F('spell_')
         print(f'[{prefix_label}] Troop/Spell Counts:')
+        print(f'[{prefix_label}] HEROES / SIEGE:', ', '.join(
+              k for k in tabs if k.startswith(('hero_', 'siege_'))) or 'none visible')
         print(f"[{prefix_label}] EVENT: {', '.join(events) if events else '-'}")
         print(f"[{prefix_label}] TROOPS: {', '.join(troops) if troops else '-'}")
         print(f"[{prefix_label}] SPELLS: {', '.join(spells) if spells else '-'}")
@@ -349,6 +390,21 @@ def siege_deployed(screen, x):
     return float(np.abs(card - above).max()) < 35
 
 
+def siege_entry(name, entry, town_hall, side):
+    """Line up breach machines with the core. Put stationary support on a flank."""
+    if not side or not town_hall:
+        return entry
+    if name in ('siege_blimp', 'siege_wrecker', 'siege_loglauncher', 'siege_launcher'):
+        point = closest_point_on_line_with_margin(town_hall, side, 40)
+    elif name in ('siege_barracks', 'siege_flame'):
+        # Prefer the end further from the main force, within the safe deploy band.
+        ends = [closest_point_on_line_with_margin(end, side, 90) for end in side]
+        point = max(ends, key=lambda p: math.dist(p, entry))
+    else:
+        return entry
+    return point if tap_is_safe(point) else entry
+
+
 def place_siege(vision, pos, points, name=None, max_tries=6):
     """FIX (22 Dec, seen live): the siege machine got one tap and nobody looked: when the game refused
     the spot, the machine stayed in the bar for the whole battle. Now every drop is checked, and the
@@ -364,6 +420,8 @@ def place_siege(vision, pos, points, name=None, max_tries=6):
     x, tries = int(pos[0]), 0
     from attack import cards
     frame, select = vision.grab(), True
+    if siege_deployed(frame, x):
+        return True
     for p in spots:
         p = (int(p[0]), int(p[1]))
         if tries >= max_tries:
@@ -410,6 +468,9 @@ def deploy_siege_if_present(tabs, drop_point, vision=None):
     name, pos = siege
     if v:
         v.cached_siege_tab = pos
+        from attack import cards
+        th, side, _ = cards._context(v)
+        drop_point = siege_entry(name, drop_point, th, side)
         # 3 spots here, so the rest of the attack is not held up; attack/cards.py tries all of them after it
         return bool(place_siege(v, pos, [drop_point], name, max_tries=3))
     tap(*pos)
@@ -742,6 +803,26 @@ def sweep_leftover_troops(vision):
     sweep_heroes(vision, tabs, th_pos, side)
 
 
+def deployed_state(screen, x):
+    # detect_tabs returns coordinates relative to the cropped bar. The hero's
+    # raised rim is only four pixels wide and must be checked in screen space.
+    import fixed_points as fp
+    state = hero_card(screen, x)
+    if state:
+        return state
+    # Don't borrow the raised edge of the NEXT hero on a carpet of green grass.
+    # An unraised hero has a dark purple header across the centre of the card.
+    cx = int(x) + fp.TROOP_BAR_REGION[0]
+    header = screen[746:749, max(0, cx-28):cx+28]
+    if header.size:
+        h, s, v = cv2.split(cv2.cvtColor(header, cv2.COLOR_BGR2HSV))
+        above = screen[742:744, max(0, cx-28):cx+28].max(axis=2)
+        if (((h >= 117) & (h <= 139) & (s > 175) & (v < 176)).mean() > .55
+                and abs(float(np.median(above)) - float(np.median(v))) > 15):
+            return None
+    return hero_card(screen, cx)
+
+
 def hero_not_deployed(screen, pos):
     """A hero card in colour that is not raised: the hero is still in the bar. FIX (25 Dec): this looked
     for green or red above the card, so grass there made a hero in the bar look deployed (it was never
@@ -749,7 +830,7 @@ def hero_not_deployed(screen, pos):
     Duke is mostly grey even in colour (0.3 of his card), so he was never dropped here either."""
     x, y = int(pos[0]), int(pos[1])
     card = cv2.cvtColor(screen[y - 10:y + 45, max(0, x - 40):x + 40], cv2.COLOR_BGR2HSV)
-    if card.size == 0 or hero_card(screen, x):
+    if card.size == 0 or deployed_state(screen, x):
         return False
     return float((card[..., 1] > 80).mean()) > 0.2
 

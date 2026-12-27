@@ -134,7 +134,7 @@ def run_farming(adb, vision, stats, active_config, pause_if_needed,
     army_for = 'farm'                    # which saved army is chosen: 'farm' or 'ranked'
     army_selected = False
     attack_menu_opened = False
-    fast_forwarded = False
+    from attack.speed import BattleSpeed
     retry_count = 0
     skip_count = 0
     home_wait_start = None
@@ -832,7 +832,7 @@ def run_farming(adb, vision, stats, active_config, pause_if_needed,
             except Exception as e:
                 print(f"[ATTACK] Strategy '{strategy}' crashed: {e.__class__.__name__}: {e}")
                 return 'RECOVERY'
-            fast_forwarded = False
+            speed = BattleSpeed()
             state = IN_BATTLE
             continue
 
@@ -889,12 +889,6 @@ def run_farming(adb, vision, stats, active_config, pause_if_needed,
                         state = BATTLE_END
                         break
                     return 'RECOVERY'
-                if not fast_forwarded and not cards.pending():   # spells still to cast: normal speed
-                    ff = vision.match_template(frame, 'fastforward', 0.85, region=fp.BATTLE_FASTFORWARD_REGION)
-                    if ff:
-                        tap(*ff)
-                        fast_forwarded = True
-                        print('[BATTLE] Fast Forwarding')
                 with cards.still(vision, frame):
                     ended = vision.is_battle_end()
                     picked = False if ended else cards.claim_reward(vision)
@@ -909,6 +903,9 @@ def run_farming(adb, vision, stats, active_config, pause_if_needed,
                         cards.play_bar(vision, 'from the reward')
                     except Exception as e:
                         print(f'[DEPLOY] Reward cards not played: {e.__class__.__name__}: {e}')
+                # A stale spell queue must not suppress the last-minute button.
+                if not picked and (not cards.pending() or time.time() - attack_start >= 120):
+                    speed.check(vision, frame, tap)
                 # spells that are due, and every few seconds the whole bar: cards that appeared later
                 cards.in_battle(vision, None if picked else frame)
                 time.sleep(1.5)
