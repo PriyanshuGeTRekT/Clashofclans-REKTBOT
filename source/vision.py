@@ -36,6 +36,42 @@ HOME_MARKERS = (
 )
 
 
+def _loot_digit_boxes(boxes):
+    """The glyph boxes (x, y, w, h, in the doubled mask, sorted by x) that belong to the loot number.
+
+    FIX (27 Dec 2026): snow and clouds behind the scouting panel pass the white-text mask, and a
+    patch of them right of the number was read as one more digit ("918 615" read as 9186154, gold
+    1 002 642 as 10026421): the bot took ten times the loot and attacked poor bases as "high loot".
+    Digits are 28-44 px tall, at most 40 wide and share one row; the game writes the number as 1-3
+    digits then groups of exactly 3, the groups 18-26 px apart and the digits of one group 4-8.
+    Anything else, and anything past the last whole group, is not part of the number. A number that
+    does not fit that pattern is not read at all (0) rather than read wrong."""
+    boxes = [b for b in boxes if 28 <= b[3] <= 44 and b[2] <= 40]
+    if not boxes:
+        return []
+    top = float(np.median([b[1] for b in boxes]))
+    boxes = [b for b in boxes if abs(b[1] - top) <= 8]
+    groups = [[boxes[0]]]
+    for prev, box in zip(boxes, boxes[1:]):
+        gap = box[0] - (prev[0] + prev[2])
+        if gap > 34:                     # far past the number: background
+            break
+        if gap > 13:
+            groups.append([box])
+        else:
+            groups[-1].append(box)
+    if len(groups[0]) > 3:
+        return []
+    keep = list(groups[0])
+    for group in groups[1:]:
+        if len(group) < 3:
+            return []                    # a digit was lost: better no number than one 1000x too small
+        keep += group[:3]                # a 4th "digit" stuck to the group is background
+        if len(group) > 3:
+            break
+    return keep
+
+
 class Vision:
 
     # ------------------------------------------------------------------ template loading
@@ -829,6 +865,7 @@ class Vision:
                 if h > 12 and w > 4:
                     boxes.append((x, y, w, h))
             boxes.sort(key=lambda b: b[0])
+            boxes = _loot_digit_boxes(boxes)
             if yellow:
                 # the number ends at the first wide gap: what follows is the "2x" of the event (digits
                 # sit at most 24 px apart in this doubled mask, the "2x" starts 70 px or more later)
@@ -876,13 +913,20 @@ class Vision:
             dark = 0
         return gold, elixir, dark
 
-    # Storage-bar colour samples (BGR) used to measure how full each resource bar is.
-    _LOOT_BAR_COLORS = {
-        'gold': [np.array([13, 192, 231], dtype=np.int16), np.array([101, 217, 242], dtype=np.int16)],
-        'elixir': [np.array([192, 39, 192], dtype=np.int16), np.array([217, 118, 217], dtype=np.int16)],
-        'dark': [np.array([51, 13, 39], dtype=np.int16), np.array([126, 101, 118], dtype=np.int16)],
+    # Storage bars, as hue / saturation / value ranges (OpenCV HSV) of the filled part.
+    # FIX (27 Dec 2026): the bars were measured by two exact BGR shades each (+-16), which the game no
+    # longer draws: a full gold bar is now (255, 255, 117) RGB, so only its darker shading matched and
+    # a full gold storage read 30-40 % (walls set to 90 % never started). The measured strip also
+    # stopped 11 px short of the bar's right end, where the bar fills from (the icon side), and began
+    # 12 px late. Now: a column is filled when any pixel of it has the resource's hue, and the fill is
+    # the run of filled columns from the right end of the bar (short gaps of snowflakes or the digits'
+    # outline allowed), over the whole bar: 1250-1536 (gold, elixir), 1332-1536 (dark elixir).
+    _LOOT_BAR_HSV = {
+        'gold': ((15, 110, 180), (32, 255, 255)),
+        'elixir': ((138, 90, 150), (156, 255, 255)),
+        'dark': ((128, 35, 35), (152, 255, 170)),
     }
-    _LOOT_BAR_TOLERANCE = 16
+    _LOOT_BAR_GAP = 6                               # px of unfilled columns still inside the fill
 
     def get_loot_bar_fill_ratios(A, screen=None):
         img = screen
@@ -894,19 +938,26 @@ class Vision:
         ratios = {}
         for name, region in regions.items():
             x1, y1, x2, y2 = region
+            lo, hi = (np.array(c, dtype=np.uint8) for c in A._LOOT_BAR_HSV[name])
             best = 0.0
             for dy in range(-3, 4):                     # tolerate +-3px vertical misalignment
-                strip = img[max(0, y1 + dy):y2 + dy, x1:x2].astype(np.int16)
+                strip = img[max(0, y1 + dy):y2 + dy, x1:x2]
                 if strip.size == 0:
                     continue
-                mask = np.zeros(strip.shape[:2], dtype=bool)
-                for color in A._LOOT_BAR_COLORS[name]:
-                    mask |= np.all(np.abs(strip - color) <= A._LOOT_BAR_TOLERANCE, axis=2)
-                best = max(best, float(mask.any(axis=0).mean()))   # fraction of columns that are bar-coloured
+                filled = cv2.inRange(cv2.cvtColor(strip, cv2.COLOR_BGR2HSV), lo, hi).any(axis=0)
+                start, gap = len(filled), 0
+                for x in range(len(filled) - 1, -1, -1):
+                    if filled[x]:
+                        start, gap = x, 0
+                    else:
+                        gap += 1
+                        if gap > A._LOOT_BAR_GAP:
+                            break
+                best = max(best, (len(filled) - start) / len(filled))
             ratios[name] = best
         return ratios
 
-    _LOOT_BAR_THRESHOLD = 1.0
+    _LOOT_BAR_THRESHOLD = 0.97                      # "full": the last few px hide under the bar's rim
 
     def is_loot_full(A):
         ratios = A.get_loot_bar_fill_ratios()
