@@ -815,6 +815,10 @@ def run_farming(adb, vision, stats, active_config, pause_if_needed,
             attack_start = time.time()
             try:
                 used = module.run_attack(adb, vision, cfg)
+                if used == 'RECOVERY':
+                    cards.stop()
+                    print('[ATTACK] Deployment cancelled; recovering instead of waiting for a battle result')
+                    return 'RECOVERY'
                 if isinstance(used, str):        # a strategy handed the attack to another one
                     strategy = used
                 # NEW (20 Dec): every card left in the bar (every page of a scrolling bar) is used for

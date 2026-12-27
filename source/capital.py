@@ -271,23 +271,66 @@ def _next_raid_if_offered(vision):
 
 
 def _confirm_attack(vision):
-    """UPDATE (seen 20 Nov): the district's Attack button now opens "Attack Now?" (the army, a green
-    Attack and Edit Army). The battle only starts from that green Attack; without this step the bot
-    sat on the window until the battle timeout."""
+    """Only tap a positively identified enabled confirmation, never a blind fallback."""
+    if _in_battle(vision.grab()):
+        return True
     if not _wait(lambda: vision.match_template_region(CONFIRM_TITLE_REGION, 'capital_attack_now', 0.8) is not None,
                  6, 0.5):
-        return
-    btn = vision.match_template_region(CONFIRM_ATTACK_REGION, 'capital_attack_confirm', 0.8)
-    _log('Attack Now? window: starting the raid attack')
-    tap(*(btn or (1321, 514)))
-    time.sleep(1.0)
+        _log('Attack confirmation did not open')
+        return False
+    from capital_navigation import find_attack_button
+    for _ in range(3):
+        screen = vision.grab()
+        btn = find_attack_button(screen, vision.templates, confirm=True)
+        if btn:
+            _log('Attack Now? window: starting the raid attack')
+            tap(*btn)
+            time.sleep(1.0)
+            return True
+        time.sleep(.5)
+    _log('Enabled confirmation button not recognised')
+    return False
+
+
+def _select_raid_district(vision, pause_if_needed=None):
+    """Try visible map labels before legacy positions, checking fresh button frames."""
+    from capital_navigation import district_candidates, find_attack_button
+    try:
+        positions = district_candidates(vision.grab())
+    except (OSError, ValueError, cv2.error) as exc:
+        _log(f'District labels unreadable ({exc.__class__.__name__}); trying legacy positions')
+        positions = []
+    if positions:
+        _log(f'Found {len(positions)} visible district label(s) below 100%')
+    for point in DISTRICTS:
+        if not any(abs(point[0]-x) < 55 and abs(point[1]-y) < 55 for x,y in positions):
+            positions.append(point)
+    for point in positions:
+        if callable(pause_if_needed):
+            pause_if_needed()
+        tap(*point)
+        time.sleep(1.2)
+        for _ in range(3):
+            attack = find_attack_button(vision.grab(), vision.templates)
+            if attack:
+                _log(f'Enabled district Attack button found at {attack}')
+                tap(*attack)
+                return True
+            time.sleep(.4)
+        tap(1590, 400)       # close the district panel before the next candidate
+        time.sleep(.6)
+    return False
 
 
 def _raid_battle(vision, cfg=None):
     """Deploy everything, then wait for the end screen ('Map' button) and tap it."""
-    _confirm_attack(vision)
-    # wait for the battle screen: a lit card in the bar (the district loads for a few seconds)
-    _wait(lambda: bool(_live_cards(vision.grab())), 20, 1.0)
+    if not _confirm_attack(vision):
+        _log(f'Raid attack not started; saved {_save(vision, "confirmation_missing")}')
+        return False
+    # Do not deploy until the battle has actually opened.
+    if not _wait(lambda: bool(_live_cards(vision.grab())), 20, 1.0):
+        _log(f'Raid battle / troop bar did not load; saved {_save(vision, "battle_not_started")}')
+        return False
     time.sleep(1.0)
     left = _deploy_all(vision, cfg)
     _log('Everything deployed' if not left else f'{left} card(s) could not be played completely')
@@ -333,37 +376,21 @@ def run(adb, vision, cfg, pause_if_needed=None):
         if callable(pause_if_needed):
             pause_if_needed()
         _next_raid_if_offered(vision)
-        attacked = False
-        for pos in DISTRICTS:
-            tap(*pos)
-            time.sleep(1.2)
-            screen = vision.grab()
-            # FIX (20 Nov, two bugs seen with 5 attacks left and only Capital Peak standing):
-            #  - the picture is compared in greyscale, so the red live Attack matched the grey one
-            #    (score >= 0.85) and was taken for "no attacks left": the colour decides now
-            #    (share of saturated pixels: 0.85 on the red button, 0.00 on the grey one);
-            #  - a grey Attack also means "this district is already destroyed", so a grey button only
-            #    skips that district.
-            attack = None
-            if vision.match_template(screen, 'capital_attack_grey', 0.6, region=ATTACK_REGION):
-                hsv = cv2.cvtColor(screen[765:830, 870:1018], cv2.COLOR_BGR2HSV)
-                if float((hsv[..., 1] > 90).mean()) > 0.35:
-                    attack = (944, 797)
-            if attack:
-                tap(*attack)
-                attacked = True
-                break
-            tap(1590, 400)           # close the district panel
-            time.sleep(0.6)
-        if not attacked:
-            _log('No district can be attacked now (all destroyed, or no raid attacks left)')
+        # A zero counter on the raid map is evidence; failure to find a button is not.
+        screen = vision.grab()
+        if vision.match_template(screen, 'capital_attacks_zero', .92, region=(1250, 700, 1600, 900)):
+            _log('No raid attacks left (zero counter recognised)')
             break
+        if not _select_raid_district(vision, pause_if_needed):
+            _log(f'No enabled district Attack button recognised; availability is unknown, saved {_save(vision, "district_not_recognised")}')
+            _state['next_run'] = time.time() + RETRY_SECONDS
+            return 'RECOVERY'
         if not _raid_battle(vision, cfg):
+            _state['next_run'] = time.time() + RETRY_SECONDS
             return 'RECOVERY'
         attacks += 1
     _log(f'{attacks} raid attack(s) made')
     return 'done' if go_home(vision) else 'RECOVERY'
-
 
 # ---------------------------------------------------------------------------------------------
 def _find(vision, region, key, seconds=0.0):

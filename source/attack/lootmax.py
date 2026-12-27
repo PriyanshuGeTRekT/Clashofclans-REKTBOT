@@ -387,7 +387,8 @@ def _read_bar(vision):
     while True:
         tabs = vision.detect_tabs() or {}
         tries += 1
-        if any(k.startswith(('troop_', 'event_', 'squad_', 'hero_')) for k in tabs):
+        if (any(k.startswith(('troop_', 'event_', 'squad_', 'hero_')) for k in tabs)
+                or _visible_unknown_troops(vision)):
             break
         if time.time() - start > BAR_READ_SECONDS:
             _log('the battle bar shows no troop or hero card')
@@ -475,12 +476,39 @@ def _deploy_waves(opts, tabs, snapshot, unknown, main, human):
 
 
 # ------------------------------------------------------------------ the attack
+def _visible_unknown_troops(vision):
+    """The 2.1.34 frame detector can prove troops exist without a known portrait."""
+    from attack.bar import slots
+    import cv2
+    try:
+        return any(slot.kind == 'troop' for slot in slots(vision.grab()))
+    except (OSError, RuntimeError, ValueError, AttributeError, cv2.error):
+        return False
+
+
 def run_attack(adb, vision, active_config=None):
     cfg = active_config or {}
     set_attack_runtime_settings(cfg)
     human = bool(cfg.get('LOOTMAX_HUMANIZE', True))
     print('=== LOOTMAX ATTACK START ===')
     tabs = _read_bar(vision)
+    known_army = any(k.startswith(('troop_', 'event_', 'squad_', 'hero_')) for k in tabs)
+    visible_fallback = (not known_army and cfg.get('LOOTMAX_USE_UNKNOWN', True)
+                        and _visible_unknown_troops(vision))
+    if not known_army and not visible_fallback:
+        _log('Army detection failed after retries; deployment cancelled, requesting recovery')
+        # Preserve the original Android frame for diagnosing scale/template mismatches.
+        try:
+            import cv2
+            from pathlib import Path
+            folder = Path('logs')
+            folder.mkdir(exist_ok=True)
+            path = folder / time.strftime('lootmax_bar_unrecognised_%Y-%m-%d_%H-%M-%S.png')
+            if cv2.imwrite(str(path), vision.grab()):
+                _log(f'Unrecognised troop bar saved to {path}')
+        except Exception as exc:
+            _log(f'Could not save troop bar: {exc.__class__.__name__}: {exc}')
+        return 'RECOVERY'
     snapshot = read_battle_snapshot(vision, tabs, prefixes=('troop_', 'event_', 'spell_', 'squad_'),
                                     log_prefix='LOOTMAX')
     del _drop_log[:]
