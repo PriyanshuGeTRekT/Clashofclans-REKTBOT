@@ -25,6 +25,22 @@ class Slot:
         return self.x - fp.TROOP_BAR_REGION[0], self.y
 
 
+def _other_live_header(header):
+    """Event troops come with headers of their own (the Cookie P.E.K.K.A's is silver). Any plain, bright
+    header counts as a troop, unless it has a spell's, a hero's or a siege machine's colour. A card that is
+    used up has a dark grey one."""
+    h, s, v = (c.reshape(-1).astype(int) for c in cv2.split(header))
+    if np.median(v) < 185:
+        return False
+    if np.median(s) < 60:                                    # silver or white
+        return bool(((s < 75) & (v > 175)).mean() > .6)
+    hue = int(np.median(h))
+    if 86 <= hue <= 99 or 113 <= hue <= 140:
+        return False
+    near = np.minimum(np.abs(h - hue), 180 - np.abs(h - hue)) <= 6
+    return bool((near & (s > 60) & (v > 150)).mean() > .6)
+
+
 def slots(frame):
     if frame is None or frame.shape[:2] != (900, 1600):
         return []
@@ -76,6 +92,8 @@ def slots(frame):
                         kind = 'spell'
                     elif (((h >= 100) & (h <= 112) | (h >= 172) | (h <= 6) |
                            ((h >= 53) & (h <= 70))) & (s > 100) & (v > 130)).mean() > .48:
+                        kind = 'troop'
+                    elif _other_live_header(header):
                         kind = 'troop'
                 if kind:
                     result.append(Slot(x, bottom - round(78 * scale), kind, scale))

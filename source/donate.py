@@ -13,6 +13,7 @@ import time
 import cv2
 import numpy as np
 
+from account_state import AccountState
 from adb import swipe, tap
 
 CHAT_BUTTON = (85, 450)
@@ -30,7 +31,7 @@ ONLY_SLICE_SECONDS = 600          # donation-only mode: hand back to the main lo
 ONLY_KEEPALIVE_SECONDS = 45       # ... and touch the chat this often so the game stays connected
 ONLY_RETRY_SECONDS = 20           # a request nothing could be given to is left alone this long
 
-_state = {'next_run': 0.0, 'saved_windows': 0, 'told_empty': False}
+_state = AccountState({'next_run': 0.0, 'saved_windows': 0, 'told_empty': False})
 
 
 def _log(msg):

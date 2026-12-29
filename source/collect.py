@@ -11,6 +11,7 @@ import time
 
 import cv2
 
+from account_state import AccountState
 from adb import swipe, tap
 
 BUBBLES = ('collect_bubble_gold', 'collect_bubble_elixir', 'collect_bubble_dark', 'collect_bubble_gem')
@@ -23,7 +24,7 @@ CART_WINDOW_REGION = (500, 500, 1100, 800)
 INTERVAL_SECONDS = 600
 SAFE_TAP = (1544, 578)        # fixed_points.SAFE_CLOSE_POINT: empty ground, deselects buildings
 
-_state = {'next_run': 0.0}
+_state = AccountState({'next_run': 0.0})
 
 
 def _log(msg):

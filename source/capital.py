@@ -14,6 +14,7 @@ import time
 
 import cv2
 
+from account_state import AccountState
 from adb import swipe, tap
 
 # FIX (11 Dec): one up-right drag only covered one scenery. These are tried in turn until the airship
@@ -31,6 +32,8 @@ CARD_XS = [178 + round(126.4 * i) for i in range(11)]      # 20 Nov: the first c
 CARD_Y = 815
 CARD_LIVE_BRIGHTNESS = 110
 DEPLOY_ROUNDS = 4
+MAX_AIMED = 6                # spells of one card put on buildings before it is played like a troop
+CARD_CHANGED_PX = 60         # a count that went down changes more than this, a refused tap nothing
 DEPLOY_STEP = (200, 90)
 # Spots from the middle of the map outwards; clear of End Battle (bottom left), the card bar and the
 # 1x button. Checked live: 15 of these put all 10 squads down in a half-destroyed district.
@@ -47,8 +50,8 @@ HUD_ZONES = ((0, 0, 400, 320), (1230, 0, 1600, 330), (0, 380, 160, 660), (0, 700
              (340, 780, 820, 900), (1270, 380, 1600, 900))
 AIRSHIP_SCALES = (1.0, 1.05, 1.1, 0.95, 0.9, 1.15, 1.2, 0.85, 0.8, 0.7, 0.6, 0.5)
 
-_state = {'next_run': 0.0, 'failed_trips': 0, 'next_contribute': {}, 'failed_contribute': 0,
-          'said_off': set()}
+_state = AccountState({'next_run': 0.0, 'failed_trips': 0, 'next_contribute': {}, 'failed_contribute': 0,
+                       'said_off': set()}, own=('next_run', 'failed_trips'))
 
 # Capital Treasury (NEW, 22 Dec, GitHub issue 11). Seen live at 1600x900: the "i" next to "Clan Capital"
 # lists the upgrades in progress; when every upgrade is done it lists "Capital Treasury". Tapping that line
@@ -206,6 +209,41 @@ def _live_cards(screen):
             if float(hsv[770:860, x - 40:x + 40, 2].mean()) > CARD_LIVE_BRIGHTNESS]
 
 
+def _card_picture(screen, i):
+    return cv2.cvtColor(screen[735:895, max(0, CARD_XS[i] - 58):CARD_XS[i] + 58], cv2.COLOR_BGR2GRAY)
+
+
+def _aim_unknown(vision, i, points, used):
+    """Tap card i on the best building. FIX (29 Dec, issue 45: Frost and Graveyard landed in the water): only
+    a card whose place in the bar was set by hand was aimed, every other spell went down the troop grid.
+    The game refuses troops on top of a building but takes a spell there, so the card itself says which of
+    the two it is: its count goes down or it does not. Returns how often it was used that way."""
+    from raid_targets import target
+    hits = 0
+    while hits < MAX_AIMED:
+        spot = target(points, 'graveyard' if hits else 'frost', used)
+        if not spot:
+            break
+        tap(CARD_XS[i], CARD_Y)
+        time.sleep(0.3)
+        before = vision.grab()
+        if i not in _live_cards(before):
+            break
+        tap(*spot)
+        time.sleep(0.5)
+        after = vision.grab()
+        if not _in_battle(after):
+            break
+        changed = cv2.absdiff(_card_picture(before, i), _card_picture(after, i)) > 40
+        if int(changed.sum()) < CARD_CHANGED_PX:
+            break
+        used.append(spot)
+        hits += 1
+        if i not in _live_cards(after):
+            break
+    return hits
+
+
 def _deploy_all(vision=None, cfg=None):
     """Play every card of the raid battle bar. Returns how many cards still have something left.
 
@@ -218,6 +256,7 @@ def _deploy_all(vision=None, cfg=None):
     from raid_targets import buildings, spell_slots, target
     slots = spell_slots(cfg or {}, len(CARD_XS))
     used = {i: [] for i in slots}
+    aimed, probed = [], set()
     for round_no in range(DEPLOY_ROUNDS):
         screen = vision.grab() if vision is not None else None
         live = _live_cards(screen) if screen is not None else list(range(len(CARD_XS)))
@@ -228,8 +267,8 @@ def _deploy_all(vision=None, cfg=None):
         # Aim configured spells before troop effects obscure the buildings. Never
         # send an untargeted spell down the troop grid, even on a retry.
         spells = [i for i in live if i in slots]
+        points = buildings(screen) if screen is not None else []
         if spells and screen is not None:
-            points = buildings(screen)
             for i in spells:
                 spot = target(points, slots[i], used[i])
                 if spot and i in _live_cards(vision.grab()):
@@ -244,6 +283,13 @@ def _deploy_all(vision=None, cfg=None):
                 continue
             if spells and vision is not None and i not in _live_cards(vision.grab()):
                 continue
+            if points and i not in probed:
+                probed.add(i)
+                hits = _aim_unknown(vision, i, points, aimed)
+                if hits:
+                    _log(f'Card {i + 1}: used on {hits} building(s)')
+                if hits and i not in _live_cards(vision.grab()):
+                    continue
             tap(CARD_XS[i], CARD_Y)
             time.sleep(0.25)
             # every spot twice: on a fresh district the highlighted area is a narrow strip that only

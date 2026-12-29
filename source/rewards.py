@@ -6,6 +6,7 @@
 # so only the generic Claim button on the Events list is used (templates/collect/events_*.png).
 import time
 
+from account_state import AccountState
 from adb import tap
 
 EVENTS_BUTTON = (395, 838)
@@ -14,7 +15,7 @@ EVENTS_CLOSE = (1318, 66)
 CLAIM_THRESHOLD = 0.82
 INTERVAL_SECONDS = 3 * 3600
 
-_state = {'next_run': 0.0}
+_state = AccountState({'next_run': 0.0})
 
 
 def _log(msg):

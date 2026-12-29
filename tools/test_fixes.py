@@ -373,8 +373,44 @@ class December26(unittest.TestCase):
             batch.assert_not_called()
             self.assertEqual(tap.call_args_list, [mock.call(capital.CARD_XS[1], capital.CARD_Y),
                                                   mock.call(400, 360)])
-            capital._deploy_all(view, {})
+            with mock.patch.object(capital, '_aim_unknown', return_value=0) as aim:
+                capital._deploy_all(view, {})
             self.assertTrue(batch.called)
+            self.assertEqual(aim.call_count, 1)           # a troop is not tried on buildings every round
+
+    def test_raid_spell_is_found_without_a_setting(self):
+        """Issue 45: card 1 is a troop (refused on buildings), card 2 a spell with two charges."""
+        import capital
+        left = {0: 3, 1: 2}
+        state = {'card': None}
+        spells, troops = [], []
+
+        def grab():
+            screen = np.zeros((900, 1600, 3), np.uint8)
+            screen[645:695, 35:195] = bgr(0, 220, 220)
+            for i, n in left.items():
+                x = capital.CARD_XS[i]
+                screen[745:890, x - 50:x + 50] = 180 if n else 50
+                cv2.putText(screen, f'x{n}', (x - 20, 775), 0, .9, (255, 255, 255), 3)
+            return screen
+
+        def tap(x, y):
+            if y == capital.CARD_Y:
+                state['card'] = capital.CARD_XS.index(x)
+            elif state['card'] == 1 and left[1]:
+                left[1] -= 1
+                spells.append((x, y))
+
+        def batch(points):
+            if left[state['card']]:
+                (troops if state['card'] == 0 else spells).append(points[0])
+                left[state['card']] = 0
+        with mock.patch('raid_targets.buildings', return_value=[(400, 360, .8), (900, 300, .7), (700, 500, .6)]), \
+             mock.patch.object(capital, 'tap', tap), mock.patch.object(adb, 'tap_batch_small', batch), \
+             mock.patch.object(capital.time, 'sleep'):
+            self.assertEqual(capital._deploy_all(types.SimpleNamespace(grab=grab), {}), 0)
+        self.assertEqual(sorted(spells), [(400, 360), (900, 300)])
+        self.assertEqual(len(troops), 1)
 
     def test_clock_requires_explicit_free_action(self):
         def line(text, y, conf=93):
@@ -440,6 +476,37 @@ class BattleBar(unittest.TestCase):
         extras = lootmax.find_unknown_cards(view, tabs, screen)
         self.assertEqual([(n, kind) for x, y, n, kind in extras], [(1, 'troop'), (1, 'spell')])
         self.assertFalse(bar.slots(cv2.cvtColor(cv2.cvtColor(screen, cv2.COLOR_BGR2GRAY), cv2.COLOR_GRAY2BGR)))
+
+    def _event_cards(self):
+        """A silver, an orange and a used up (dark grey) event card."""
+        screen = battle()
+        for x, (h, s, v) in ((195, (106, 21, 245)), (330, (18, 190, 235)), (458, (0, 0, 120))):
+            screen[742:892, x-52:x+52] = 0
+            screen[744:889, x-48:x+48] = bgr(h, s, v)
+            screen[800:889, x-48:x+48] = bgr(105, 200, 210) if v > 200 else bgr(0, 0, 90)
+            screen[749:768, x+14:x+44] = 255 if v > 200 else 150          # the count
+        return screen
+
+    def test_event_card_with_its_own_header(self):
+        """Issue 57: the Cookie P.E.K.K.A has a silver header and was not taken for a card."""
+        from attack import bar
+        self.assertEqual([(s.x // 10, s.kind) for s in bar.slots(self._event_cards())],
+                         [(19, 'troop'), (33, 'troop')])
+
+    def test_unknown_troops_follow_the_army(self):
+        from attack import lootmax
+        view = types.SimpleNamespace(grab=self._event_cards)
+        line = attacklogic.THREE_SIDES[0]
+        for ready, wanted in ((True, [(195, 811)]), (False, [])):
+            with mock.patch.object(cards, '_ready', return_value=ready), \
+                    mock.patch.object(lootmax, 'find_unknown_cards',
+                                      return_value=[(195, 811, 30, 'troop'), (330, 811, 2, 'spell')]), \
+                    mock.patch.object(attacklogic, 'wait'), contextlib.redirect_stdout(io.StringIO()), \
+                    mock.patch.object(attacklogic, 'deploy_troop') as drop:
+                attacklogic.deploy_unknown_troops({}, view, line, attacklogic.closest_side_midpoint((800, 400), [line]))
+            self.assertEqual([c.args[0] for c in drop.call_args_list], wanted)
+            if wanted:
+                self.assertEqual(len(drop.call_args.args[1]), 30)
 
     def test_hero_retries_and_stops_when_raised(self):
         from attack import bar
@@ -632,6 +699,30 @@ class Farming(unittest.TestCase):
             self.assertGreaterEqual(game.collected, 1)
             self.assertLess(minutes, 8, log)
 
+    def test_minimum_loot_is_a_minimum(self):
+        """Issue 61: every number has to reach its minimum, on the first attack and on all later ones."""
+        game = Game()
+        bases = [(500_000, 500_000, 0), (3_500_000, 50_000, 0), (50_000, 3_500_000, 0), (90_000, 400_000, 0),
+                 (500_000, 500_000, 0)]
+        seen = []
+
+        def loot():
+            seen.append(bases[min(len(seen), len(bases) - 1)])
+            return seen[-1]
+        game.stable_loot_read = loot
+        result, _minutes, log = self.play(game)
+        self.assertEqual((result, game.battles), ('PLAYED', 2), log)
+        self.assertEqual(log.count('Loot bad, skipping'), 3, log)
+
+    def test_unread_gold_counter_keeps_the_minimum_loot(self):
+        """Issue 61: a window in front of the counters was taken for an empty storage."""
+        game = Game(loot=1000)
+        game.read_loot = lambda: (0, 0)
+        result, _minutes, log = self.play(game, minutes=15)
+        self.assertEqual(game.battles, 0, log)
+        self.assertNotIn('Ignoring attack filters', log)
+        self.assertEqual(game.collected, 0, log)
+
     def test_no_loot_or_next_recovers(self):
         game = Game(loot=0)
         game.has_battle_next = mock.Mock(return_value=False)
@@ -667,6 +758,61 @@ class Farming(unittest.TestCase):
             game = Game()
             result, _minutes, log = self.play(game, cfg, ranked_left=1)
             self.assertEqual((result, len(game.log), len(set(game.chosen)) <= 1), ('PLAYED', 1, True), log)
+
+
+class SeveralAccounts(unittest.TestCase):
+    """Issue 20: chores had one timer for all accounts, so only the first account that was due got them."""
+    def test_every_account_gets_its_chores(self):
+        import capital
+        import collect
+        import donate
+        import helperhut
+        import obstacles
+        import rewards
+        import supertroop
+        main = types.SimpleNamespace(active_profiles=['A', 'B'], current_profile_index=0)
+        chores = [(m, 'next_run') for m in (capital, collect, donate, helperhut, obstacles, rewards, supertroop)]
+        chores.append((builder_base, 'next_visit'))
+        with contextlib.ExitStack() as stack:
+            stack.enter_context(mock.patch.dict(sys.modules, {'main': main}))
+            for module, _key in chores:
+                stack.enter_context(mock.patch.dict(module._state))
+            for module, key in chores:
+                main.current_profile_index = 0
+                module._state[key] = 2_000_000_000.0
+                self.assertEqual(module._state[key], 2_000_000_000.0)
+                main.current_profile_index = 1
+                self.assertLess(module._state[key], 2_000_000_000.0, module.__name__)
+            self.assertTrue(collect.due({'COLLECT_RESOURCES': True}))
+            main.current_profile_index = 0
+            self.assertFalse(collect.due({'COLLECT_RESOURCES': True}))
+
+    def test_builder_base_visits_survive_a_restart(self):
+        main = types.SimpleNamespace(active_profiles=['A', 'B'], current_profile_index=0)
+        with tempfile.TemporaryDirectory() as folder, mock.patch.dict(sys.modules, {'main': main}), \
+                mock.patch.object(builder_base, 'STATE_FILE', os.path.join(folder, 'logs', 'bb_state.json')), \
+                mock.patch.dict(builder_base._state, clear=True):
+            builder_base._state.update({'next_visit': 5.0})
+            builder_base._state['next_visit'] = 100.0
+            builder_base._save_state()
+            state = builder_base._load_state()
+            self.assertEqual(state['next_visit'], 100.0)
+            main.current_profile_index = 1
+            self.assertEqual(state['next_visit'], 5.0)
+            with open(builder_base.STATE_FILE, 'w', encoding='utf-8') as f:
+                f.write('{"next_visit": 7}')                     # the file of the versions before
+            self.assertEqual(builder_base._load_state()['next_visit'], 7.0)
+
+    def test_many_obstacles(self):
+        import obstacles
+        seen = [('obstacle_tree', (400 + 30 * i, 300)) for i in range(25)]
+        with mock.patch.object(obstacles, '_templates', return_value={'x': 1}), \
+                mock.patch.object(obstacles, 'find_obstacles', return_value=seen), \
+                mock.patch.object(obstacles, '_remove_selected', return_value=True), \
+                mock.patch.object(obstacles, 'tap'), mock.patch.object(obstacles.time, 'sleep'), \
+                mock.patch.dict(obstacles._state), contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(obstacles.run(types.SimpleNamespace(grab=lambda: None), {}), obstacles.MAX_PER_RUN)
+            self.assertLess(obstacles._state['next_run'], obstacles.time.time() + obstacles.MORE_LEFT_SECONDS + 1)
 
 
 class Ranked(unittest.TestCase):

@@ -13,6 +13,14 @@
   #undef VersionFile
 #endif
 #define Src "..\dist\ClashRektBot"
+; 2.1.34 went out without these two: adb had to be downloaded at the first start, and everything that reads
+; text (account names, checking an upgrade, the Clan Capital map, the Clock Tower) had no Tesseract at all.
+#if !FileExists(AddBackslash(SourcePath) + Src + "\runtime\Tools\adb\adb.exe")
+  #error runtime\Tools\adb is missing in dist\ClashRektBot
+#endif
+#if !FileExists(AddBackslash(SourcePath) + Src + "\runtime\Tools\tesseract\tesseract.exe")
+  #error runtime\Tools\tesseract is missing in dist\ClashRektBot
+#endif
 
 [Setup]
 AppId={{609983BA-D322-4D3D-965A-25888F80AD99}

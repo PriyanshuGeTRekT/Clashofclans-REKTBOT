@@ -21,6 +21,7 @@ import time
 import cv2
 import numpy as np
 
+from account_state import AccountState
 from adb import tap
 
 TEMPLATE_DIR = os.path.join('templates', 'obstacles')
@@ -37,12 +38,13 @@ HUD = ((0, 0, 360, 320), (1230, 0, 1600, 330), (0, 380, 160, 660), (0, 700, 340,
 REMOVE_REGION = (300, 600, 1300, 800)
 SAFE_TAP = (1544, 578)
 INTERVAL_SECONDS = 1800
-MAX_PER_RUN = 3
-MAX_TRIES = 8                 # taps per run on things that turn out to have no Remove button
+MORE_LEFT_SECONDS = 300       # when this run could not take everything it saw
+MAX_PER_RUN = 10              # FIX (29 Dec, issue 20): 3, so a village full of trees took days
+MAX_TRIES = 16                # taps per run on things that turn out to have no Remove button
 REMOVE_THRESHOLD = 0.75       # 300 other screens scored less than 0.65
 WORD_SCALES = (0.9, 0.95, 1.0, 1.05, 1.1, 1.15)
 
-_state = {'next_run': 0.0, 'no_button': {}}     # no_button: {account: places that had no Remove button}
+_state = AccountState({'next_run': 0.0, 'no_button': {}})     # no_button: {account: places that had no Remove button}
 
 
 def _log(msg):
@@ -195,7 +197,10 @@ def run(vision, cfg):
         tap(*SAFE_TAP)
         time.sleep(0.8)
     if removed:
-        _log(f'{removed} obstacle(s) queued for removal')
+        left = len(found) - removed - pictures
+        if left > 0:
+            _state['next_run'] = time.time() + MORE_LEFT_SECONDS
+        _log(f'{removed} obstacle(s) removed' + (f', {left} more next time' if left > 0 else ''))
     elif not found:
         _log('No trees, bushes, trunks or stumps found')
     return removed

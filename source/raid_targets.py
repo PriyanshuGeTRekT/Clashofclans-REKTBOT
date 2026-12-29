@@ -3,6 +3,9 @@ import cv2
 import numpy as np
 
 
+FOREST_SHARE = .11          # measured on a raid picture: buildings 0.02-0.08, the woods 0.14-0.23
+
+
 def buildings(screen):
     if screen.shape[:2] != (900, 1600):
         return []
@@ -29,9 +32,17 @@ def buildings(screen):
         _, weight, _, (x, y) = cv2.minMaxLoc(score)
         if weight < .42:
             break
-        points.append((x + 215, y + 110, weight))
+        if not _in_forest(screen, x + 215, y + 110):
+            points.append((x + 215, y + 110, weight))
         cv2.ellipse(score, (x, y), (85, 64), 0, 0, 360, 0, -1)
     return points
+
+
+def _in_forest(screen, x, y):
+    """The woods and cliffs around the district are as busy as buildings, but dark green all around."""
+    part = screen[max(0, y - 80):y + 80, max(0, x - 110):x + 110]
+    h, s, v = cv2.split(cv2.cvtColor(part, cv2.COLOR_BGR2HSV))
+    return float(((h >= 30) & (h <= 90) & (s > 70) & (v < 120)).mean()) > FOREST_SHARE
 
 
 def distance(a, b):

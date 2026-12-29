@@ -38,11 +38,16 @@ Automating Clash of Clans is against Supercell's Terms of Service, and accounts 
 
 Farming loot, emptying collectors, keeping builders and the lab busy and answering clan requests is the same handful of taps, hour after hour. Clash Rekt Bot does that routine for you in an Android emulator: it searches for bases with the loot you want, attacks them, looks after the village and the Builder Base, and shows you what it earned. Everything that **spends resources** is **off** until you turn it on.
 
-## What changed in [2.1.34](https://github.com/PriyanshuGeTRekT/Clashofclans-REKTBOT/releases/tag/v2.1.34)
+## What changed in [2.1.35](https://github.com/PriyanshuGeTRekT/Clashofclans-REKTBOT/releases/tag/v2.1.35)
 
-Home Village attacks now check card borders and counts when the bot cannot recognize a portrait. If the main Dragon or Electro Dragon group is missing, the bot uses the cards it can see. It checks for troops left behind, retries refused drops and verifies hero deployment. Unfamiliar cards get a fallback based on their appearance. Check your saved army and active boosts if the troops you expect are missing from the bar.
+- **Event troops are used right away,** also ones the bot has never seen, such as the Cookie P.E.K.K.A.
+- **Minimum loot is a real minimum again.** Snow next to the numbers no longer adds a digit, and nothing overrides the minimums any more, except when there is too little gold to keep searching.
+- **Builder Base troops** find a place when the base reaches the edge of the map.
+- **Several accounts:** every account has its own timers for collecting, donating, obstacles, raids and the other chores.
+- **Raid spells** go on buildings by themselves.
+- **2.1.34 installed with the Windows installer?** That installer came without the text reader (Tesseract). Run the 2.1.35 installer once over your copy; your settings stay.
 
-In the last minute, the bot looks for the green 1x button and checks a fresh screen for 4x after tapping. Look for `[BATTLE] 4x confirmed` in the log. If a drop or speed change fails, include the battle log and a screenshot of the full bar with your report. These changes were tested offline with saved screenshots and simulated taps.
+All versions are in the [changelog](CHANGELOG.md).
 
 ## What you get
 
@@ -52,7 +57,7 @@ In the last minute, the bot looks for the green 1x button and checks a fresh scr
 - **Builder Base.** Battles on a timer or a Builder Base only mode, plus upgrades and walls.
 - **Clan help.** Requests and donates troops, plays Clan Games and handles Clan Capital raids, with a donation-only mode.
 - **Many accounts.** Rotates between your Supercell ID accounts, each with its own settings if you like.
-- **Works with your setup.** Measures the zoom of any scenery by itself, reconnects when the emulator drops, and the app comes in 14 languages.
+- **Works with your setup.** Measures the zoom of any scenery by itself, reconnects when the emulator drops, and the app comes in 24 languages.
 - **Updates itself.** New versions show up in the app with their release notes, and it goes back by itself if one doesn't start.
 
 The full list is under [Features in detail](#features-in-detail).
@@ -267,9 +272,11 @@ Nothing to do. The first time the bot needs your village at the right size (for 
 
 ### Clan Capital spell placement
 
-Under **Clan & Events**, count every battle card from the left, starting with 1. For example, with one troop card followed by Frost and Graveyard, enter 2 for Frost and 3 for Graveyard. Use different positions and check them whenever you change your army. Zero keeps the original grid for that card.
+The bot tries every raid card on a building first. The game refuses troops there and accepts spells, so spells land on buildings and troops go to the deployment area. You don't have to set anything.
 
-Frost aims at clusters and Graveyard at a prominent building. This experimental option uses contrast and detail, so it can mistake scenery for buildings and cannot read defense levels. If there is no clear target, the configured spell is held back. The visit, spell and search changes in 2.1.33 were tested offline.
+To choose what a spell is aimed at, count every battle card from the left under **Clan & Events**, starting with 1. For example, with one troop card followed by Frost and Graveyard, enter 2 for Frost and 3 for Graveyard. Use different positions and check them whenever you change your army. Zero leaves it to the bot.
+
+Frost aims at clusters and Graveyard at a prominent building. This experimental option uses contrast and detail, so it can mistake scenery for buildings and cannot read defense levels. If there is no clear target, the configured spell is held back. Automatic spell placement was tested offline and on a player's raid screenshot, not in a live raid yet.
 
 ### Village rotation
 

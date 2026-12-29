@@ -4,7 +4,7 @@ from PySide6.QtCore import QEvent,QSize,QTimer,Qt
 from PySide6.QtWidgets import (QWidget,QFrame,QLabel,QPushButton,QHBoxLayout,QVBoxLayout,
                                QGridLayout,QBoxLayout,QStackedWidget,QPlainTextEdit,QSizePolicy)
 from crb import theme,schema,i18n,icons
-from crb.i18n import tr
+from crb.i18n import N_,tr
 from crb.widgets import Card,StatTile,SettingRow,ToggleSwitch
 from crb.fold_card import FoldCard
 
@@ -80,20 +80,25 @@ def dashboard(w):
     for widget in (w.hero_status,w.hero_detail,w.hero_start):widget.hide()
     w.hero_start.clicked.connect(w._hero_clicked)
     c=theme.colors(w.scheme);art=os.path.join(os.path.dirname(__file__),'assets','resources')
-    specs=[('gold','Gold','gold',c['gold']),('elixir','Elixir','elixir','#D85CFF'),
-           ('dark','Dark elixir','dark',c['muted']),('attacks','Attacks','attack',c['primary']),
-           ('runtime','Runtime','clock',c['info']),('donated','Donated','donated',c['info']),
-           ('requests','Requests answered','requests',c['success']),('walls','Walls upgraded','walls',c['success'])]
+    specs=[('gold',N_('Gold'),'gold',c['gold']),('elixir',N_('Elixir'),'elixir','#D85CFF'),
+           ('dark',N_('Dark elixir'),'dark',c['muted']),('attacks',N_('Attacks'),'attack',c['primary']),
+           ('runtime',N_('Runtime'),'clock',c['info']),('donated',N_('Donated'),'donated',c['info']),
+           ('requests',N_('Requests answered'),'requests',c['success']),('walls',N_('Walls upgraded'),'walls',c['success'])]
     w.tiles={}
     for key,label,image,color in specs:
         path=os.path.join(art,image+'.png')
         w.tiles[key]=StatTile(tr(label),image,color,artwork=path if os.path.isfile(path) else None)
+    if hasattr(w,'store'):
+        from crb.community_stats_ui import build_notice
+        w.community_notice=build_notice(w.scheme,getattr(w,'prefs',{}),lambda:w.store.save_ui_prefs(community_notice_seen=True),
+                                        lambda:getattr(w,'community_switch',None))
+        if w.community_notice is not None:lay.addWidget(w.community_notice)
     w.kpi_grid=AdaptiveGrid([w.tiles[key] for key in ('gold','elixir','dark','attacks')])
     lay.addWidget(w.kpi_grid)
-    w.session_stats_card=w._dashboard_fold('Session support','clan','dashboard_stats_collapsed')
+    w.session_stats_card=w._dashboard_fold(N_('Session support'),'clan','dashboard_stats_collapsed')
     w.session_stats_card.details_layout.addWidget(AdaptiveGrid([w.tiles[k] for k in ('runtime','donated','requests','walls')],4,170))
     lay.addWidget(w.session_stats_card)
-    w.stars_card=w._dashboard_fold('Stars per attack','star','dashboard_stars_collapsed')
+    w.stars_card=w._dashboard_fold(N_('Stars per attack'),'star','dashboard_stars_collapsed')
     w.star_tiles=[StatTile(tr('1 star') if n==1 else tr('{0} stars').format(n),'star',c['gold'] if n else c['faint']) for n in range(4)]
     w.stars_card.details_layout.addWidget(AdaptiveGrid(w.star_tiles,4,130))
     from crb.townhall_stats import TownHallStatsCard
@@ -105,7 +110,7 @@ def dashboard(w):
     for label in w.townhall_stats_card.metric_labels.values():label.setObjectName('CompactValue')
     for cell in w.townhall_stats_card.cells.values():
         cell.layout().setContentsMargins(10,5,10,5);cell.layout().setSpacing(8)
-    w.quick_card=w._dashboard_fold('Quick switches','settings','dashboard_quick_collapsed')
+    w.quick_card=w._dashboard_fold(N_('Quick switches'),'settings','dashboard_quick_collapsed')
     quick_rows=[]
     for key in schema.QUICK_KEYS:
         sw=ToggleSwitch(w.scheme);row=SettingRow(schema.title(key),'',sw)

@@ -666,6 +666,28 @@ def deploy_event_troops_air(tabs, vision, side_line, snapshot_counts=None):
         if snap is not None and name in snap:
             snap[name] = max(0, int(snap.get(name, 0)) - int(count))
         wait(0.3)
+    deploy_unknown_troops(tabs, vision, line, mid)
+
+
+def deploy_unknown_troops(tabs, vision, side_line, center):
+    """FIX (29 Dec, issue 57): a new event troop has no picture yet. It only went in with the leftovers, about
+    20 s after the army, and in some battles never. It goes in right behind the main troops now."""
+    try:
+        from attack import cards
+        from attack.lootmax import find_unknown_cards
+        frame = vision.grab()
+        if not cards._ready(vision, frame):
+            return
+        troops = [c for c in find_unknown_cards(vision, tabs, frame) if c[3] == 'troop']
+    except Exception as e:
+        print(f'[EVENT] Cards without a picture were not checked: {e.__class__.__name__}: {e}')
+        return
+    for x, y, count, _kind in troops:
+        print(f'[EVENT] {count}x card without a picture (x={x}) goes in with the army')
+        points = _safe_points(side_line, center, EVENT_TROOP_WIDTH, min(int(count), 40))
+        if points:
+            deploy_troop((x, y), points)
+            wait(0.3)
 
 
 # ---------------------------------------------------------------------------------------------

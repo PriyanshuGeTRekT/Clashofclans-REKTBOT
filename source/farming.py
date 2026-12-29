@@ -53,6 +53,19 @@ NO_ARMIES_RECHECK_SECONDS = 3600
 HOME_WAIT_SECONDS = 45               # for the village to show; twice as long right after the game was restarted
 
 
+def counted_gold(vision):
+    """The home village gold, or None when the counters cannot be read (a window in front of them).
+    FIX (29 Dec, issue 61): an unread counter came back as 0, was taken for an empty storage, and the next
+    base was then attacked whatever the minimum loot said. Little gold now has to be read twice."""
+    gold, elixir = vision.read_loot()
+    if gold >= MIN_HOME_GOLD_BEFORE_ATTACK:
+        return gold
+    again, elixir2 = vision.read_loot()
+    if again >= MIN_HOME_GOLD_BEFORE_ATTACK:
+        return again
+    return gold if gold == again and (gold or elixir or elixir2) else None
+
+
 # FIX: the original returned 'RECOVERY' on a battle timeout without recording what was on screen.
 # Save the frame and score the end-of-battle buttons on the whole screen (is_battle_end only looks
 # at the bottom-centre region). Returns True when one of them is visible after all.
@@ -172,19 +185,22 @@ def run_farming(adb, vision, stats, active_config, pause_if_needed,
         def F():
             click_point(adb, fp.SAFE_CLOSE_POINT)
             click_point(adb, fp.SAFE_CLOSE_POINT)
-            gold, _elixir = vision.read_loot()
-            return gold
+            return counted_gold(vision)
 
+        low_gold_recovery = False
         gold = F()
-        if time.time() < _state_gold['until']:       # looked and collected a moment ago: attack for it
+        if gold is not None and time.time() < _state_gold['until']:   # looked and collected a moment ago
             low_gold_recovery = gold < MIN_HOME_GOLD_BEFORE_ATTACK
             return True
-        if gold < MIN_HOME_GOLD_BEFORE_ATTACK:
+        if gold is None or gold < MIN_HOME_GOLD_BEFORE_ATTACK:
             # a full-screen reward scene (Star Bonus Snack Pack: it opens a moment after the village was
             # confirmed) hides the gold counter, which then reads 0: open the reward and read again
             if resolve_reward_scene(adb, vision, allow_hits=True) is not None:
                 time.sleep(1.0)
                 gold = F()
+        if gold is None:
+            print('[STATUS] The gold counter could not be read, attacking with the minimum loot as set')
+            return True
         if gold >= MIN_HOME_GOLD_BEFORE_ATTACK:
             return True
         # FIX (25 Dec, Discord: "it collects one mine and then waits"): one collector was tapped, then the bot
@@ -206,7 +222,8 @@ def run_farming(adb, vision, stats, active_config, pause_if_needed,
             print(f'[STATUS] Collecting failed: {e.__class__.__name__}: {e}')
         gold = F()
         _state_gold['until'] = time.time() + LOW_GOLD_RECHECK_SECONDS
-        if gold >= MIN_HOME_GOLD_BEFORE_ATTACK:
+        if gold is None or gold >= MIN_HOME_GOLD_BEFORE_ATTACK:
+            low_gold_recovery = False
             print('[STATUS] Enough gold now, attacking')
         else:
             print(f'[STATUS] {gold} gold after collecting. Attacking the next base to get more')
@@ -758,15 +775,13 @@ def run_farming(adb, vision, stats, active_config, pause_if_needed,
                     skip_count = 0
                     print('[SEARCH]XP farming: attacking regardless of loot')
                     state = ATTACKING
+                # FIX (29 Dec, issue 61): 2,000,000 gold or elixir used to be attacked whatever the other two
+                # minimums said, and a number read ten times too high was enough for it
                 elif (gold >= cfg.get('ATTACK_MIN_GOLD', 0)
                         and elixir >= cfg.get('ATTACK_MIN_ELIXIR', 0)
                         and dark >= cfg.get('ATTACK_MIN_DARK', 0)):
                     skip_count = 0
                     print('[SEARCH]Loot good. Attacking')
-                    state = ATTACKING
-                elif gold >= 2000000 or elixir >= 2000000:
-                    skip_count = 0
-                    print('[SEARCH]High loot detected, attacking')
                     state = ATTACKING
                 else:
                     R()

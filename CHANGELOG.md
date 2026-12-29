@@ -6,23 +6,33 @@ Under *Fixed*, an entry usually names the problem that was fixed. The newest ver
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
-## Unreleased
-
+## [2.1.35] - 2026-12-29
 
 ### Added
+- The app says once, on the dashboard, that community statistics are shared, with a button to turn it off.
 - Optional Home Village attack-only mode and a collapsible Builder Base dashboard with saved collapse state, session attacks, current stage, resource snapshots and the last successful cart collection ([#53](https://github.com/PriyanshuGeTRekT/Clashofclans-REKTBOT/issues/53)).
 - Repeat deployed Builder Base troop abilities every 9 seconds after the configured initial delay; zero keeps the feature off. Mode-switch cards also toggle when tapped ([#53](https://github.com/PriyanshuGeTRekT/Clashofclans-REKTBOT/issues/53)).
 
 ### Improved
 - Read remaining Builder Base troop counts after each deployment, retry refused drops at separated locations, and save a diagnostic when bounded retries are exhausted ([#43](https://github.com/PriyanshuGeTRekT/Clashofclans-REKTBOT/issues/43)). Detection now covers partially used blue cards and green ability ribbons; intermittent mode-card detection still needs live validation.
+- Obstacles: up to 10 per visit instead of 3, and again after 5 minutes when more were seen ([#20](https://github.com/PriyanshuGeTRekT/Clashofclans-REKTBOT/issues/20)).
+- Clan Capital raids: the bot finds out by itself which cards are spells and drops them on buildings. Before, that needed the position of every spell card to be entered by hand, and the others landed in the grid for troops ([#45](https://github.com/PriyanshuGeTRekT/Clashofclans-REKTBOT/issues/45)).
+- With village rotation on, "Battles per visit" and "Visit every" are greyed out, because rotation replaces them ([#44](https://github.com/PriyanshuGeTRekT/Clashofclans-REKTBOT/issues/44)).
+- About 60 texts that 2.1.33 and 2.1.34 showed in English only are translated into all languages.
 - Verify the existing Elixir Cart interval and end-of-visit behavior in offline tests. A user-provided log confirms live cart collection; this PR does not introduce a new collection feature ([#53](https://github.com/PriyanshuGeTRekT/Clashofclans-REKTBOT/issues/53)).
 
 ### Fixed
 
+- Event troops the bot has no picture of, such as the Cookie P.E.K.K.A with its silver card, stayed in the bar for the first 20 seconds or for the whole battle. Every unknown troop card now goes in right behind the army ([#57](https://github.com/PriyanshuGeTRekT/Clashofclans-REKTBOT/issues/57)).
+- Minimum loot ([#61](https://github.com/PriyanshuGeTRekT/Clashofclans-REKTBOT/issues/61)): snow and clouds next to the loot numbers could be read as one more digit, so 381,705 became 3,817,051 and a poor base was attacked as "high loot" (thanks to mrfluffy-dev, [#52](https://github.com/PriyanshuGeTRekT/Clashofclans-REKTBOT/pull/52)). The rule that attacked every base above 2,000,000 whatever the other minimums said is gone, and a gold counter hidden by a window is no longer taken for an empty storage, which also switched the minimums off.
+- Walls that never started with a full storage, because the full gold bar was read as 30 to 40 % ([#52](https://github.com/PriyanshuGeTRekT/Clashofclans-REKTBOT/pull/52), [#51](https://github.com/PriyanshuGeTRekT/Clashofclans-REKTBOT/issues/51)).
+- Builder Base: troops that could not be placed when the base reaches the edge of the map. The bot now tries every side of the map, remembers where a troop went in and starts there with the next one ([#59](https://github.com/PriyanshuGeTRekT/Clashofclans-REKTBOT/issues/59), [#56](https://github.com/PriyanshuGeTRekT/Clashofclans-REKTBOT/issues/56)).
+- With several accounts, collecting, donating, obstacles, the Helper Hut, Super Troops, event rewards, ranked, raids and the Builder Base visit shared one timer. The first account got them and the others were skipped. Every account has its own timers now.
+- The Windows installer of 2.1.34 came without Tesseract and adb. Without Tesseract, account names, the check after an upgrade, the Clan Capital map and the free Clock Tower boost do not work. The installer can no longer be built without them.
 - Keep help labels parented during startup so they do not flash as separate windows.
 - Show a static startup banner until the main interface is ready.
 - Request recovery when Lootmax cannot identify an army, while retaining the verified unknown-card fallback introduced in 2.1.34.
-- Improve Clan Capital district and Attack-button detection, verify confirmation and battle loading, and save diagnostics on entry failure. Troop deployment and spell behavior are unchanged.
+- Improve Clan Capital district and Attack-button detection, verify confirmation and battle loading, and save diagnostics on entry failure. This is for raids that never started ([#47](https://github.com/PriyanshuGeTRekT/Clashofclans-REKTBOT/issues/47)).
 
 ## [2.1.34] - 2026-12-27
 
@@ -431,6 +441,7 @@ Choosing upgrades and wall levels, waves, Town Hall counts and the narrow menu s
 - Installers for Windows, macOS and Linux.
 - More reliable: reconnects when the emulator drops, restarts a frozen emulator, Stop is instant and safe.
 
+[2.1.35]: https://github.com/PriyanshuGeTRekT/Clashofclans-REKTBOT/releases/tag/v2.1.35
 [2.1.34]: https://github.com/PriyanshuGeTRekT/Clashofclans-REKTBOT/releases/tag/v2.1.34
 [2.1.33]: https://github.com/PriyanshuGeTRekT/Clashofclans-REKTBOT/releases/tag/v2.1.33
 [2.1.32]: https://github.com/PriyanshuGeTRekT/Clashofclans-REKTBOT/releases/tag/v2.1.32

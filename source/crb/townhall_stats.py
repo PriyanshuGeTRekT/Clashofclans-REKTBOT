@@ -4,7 +4,7 @@ from PySide6.QtCore import Qt, Signal
 from PySide6.QtGui import QPixmap
 from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QProgressBar, QPushButton, QVBoxLayout, QWidget
 from crb import icons, theme
-from crb.i18n import tr
+from crb.i18n import N_, tr
 from crb.widgets import Card
 
 
@@ -26,7 +26,7 @@ class TownHallStatsCard(Card):
         self.head.addWidget(self.toggle_details)
         summary_row = QHBoxLayout()
         self.metric_labels = {}
-        for key, title in [('total', 'Attacks'), ('classified', 'Classified'), ('unknown', 'Unknown')]:
+        for key, title in [('total', N_('Attacks')), ('classified', N_('Classified')), ('unknown', N_('Unknown'))]:
             tile = QFrame(); tile.setObjectName('TownHallCell')
             row = QHBoxLayout(tile); row.setContentsMargins(16, 12, 16, 12)
             label = QLabel(tr(title)); label.setObjectName('Help')

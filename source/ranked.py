@@ -15,6 +15,7 @@ import time
 import cv2
 import numpy as np
 
+from account_state import AccountState
 from adb import tap
 from attack import cards
 from ui2_zoom import zoom_out
@@ -33,7 +34,8 @@ CONFIRM_ATTACK_REGION = (820, 540, 1090, 650)
 STATE_SNAPSHOT_SECONDS = 3600
 BATTLE_TIMEOUT_SECONDS = 240
 
-_state = {'last_snapshot': 0.0, 'signed_up': False, 'day': None, 'attacks_today': 0}
+_state = AccountState({'last_snapshot': 0.0, 'signed_up': False, 'day': None, 'attacks_today': 0},
+                      own=('signed_up', 'day', 'attacks_today'))
 
 
 def _log(msg):

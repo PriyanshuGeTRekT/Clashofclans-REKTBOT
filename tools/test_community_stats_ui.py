@@ -21,4 +21,16 @@ with tempfile.TemporaryDirectory() as tmp,patch.object(community_stats,'_folder'
         sw.setChecked(True);assert community_stats.enabled()
         sw.setChecked(False);assert not community_stats.enabled()
         network.assert_not_called();card.hide();card.deleteLater();app.processEvents()
+    # The dashboard notice: once, and "Turn it off" really does it.
+    community_stats._enabled=True;seen=[]
+    other=ToggleSwitch('night');other.setChecked(True)
+    card=ui.build_notice('night',{},lambda:seen.append(1),lambda:other)
+    card.off.click();assert seen and not community_stats.enabled() and not other.isChecked();network.assert_not_called()
+    community_stats._enabled=True;community_stats.set_enabled(True);seen.clear()
+    card=ui.build_notice('night',{},lambda:seen.append(1));card.keep.click();assert seen and community_stats.enabled()
+    assert ui.build_notice('night',{'community_notice_seen':True},None) is None
+    community_stats.set_enabled(False);assert ui.build_notice('night',{},None) is None
+app.closeAllWindows();del card,other,sw
+for w in app.topLevelWidgets():w.deleteLater()
+app.processEvents()
 print('PASS: AR/EN saved off preference respected; toggle changes preference without HTTP on UI thread')

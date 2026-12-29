@@ -92,9 +92,13 @@ class CountTests(unittest.TestCase):
         self.assertEqual(len(self.run_stack([2,1,0])),2)
     def test_refused_location_changes_then_drains(self):
         drops=self.run_stack([2,2,1,0]);self.assertEqual(len(drops),3)
-        self.assertEqual(len(set(drops)),3)
-    def test_unreadable_count_gets_one_attempt_only(self):
-        self.assertEqual(len(self.run_stack([None,None])),1)
+        self.assertNotEqual(drops[0],drops[1])          # refused there
+        self.assertEqual(drops[1],drops[2])             # took one, so the next goes there as well
+    def test_card_without_a_count_tries_other_places(self):
+        # one camp per card shows no count: still in the bar means the game refused the place
+        drops=self.run_stack([None,None]);self.assertEqual(len(drops),4)
+        self.assertEqual(len(set(drops)),4)
+        self.assertEqual(len(self.run_stack([None,None,0])),2)
     def test_failed_locations_are_bounded(self):
         self.assertEqual(len(self.run_stack([2,2])),4)
     def test_stops_on_stage_transition(self):

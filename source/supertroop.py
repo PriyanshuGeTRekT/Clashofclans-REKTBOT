@@ -12,6 +12,7 @@ import time
 
 import cv2
 
+from account_state import AccountState
 from adb import swipe, tap
 from ui2_zoom import zoom_out, zoom_out_home
 
@@ -29,7 +30,7 @@ ACTIVATE_REGION = (980, 700, 1260, 850)
 POTION_REGION = (740, 740, 1000, 850)
 CHECK_SECONDS = 6 * 3600
 
-_state = {'next_run': 0.0}
+_state = AccountState({'next_run': 0.0})
 
 
 def _log(msg):

@@ -18,6 +18,7 @@ import time
 import cv2
 import builder_status
 
+from account_state import AccountState
 from adb import swipe, tap
 from ui2_zoom import zoom_out
 
@@ -54,6 +55,16 @@ AROUND_SPOTS = {
     1: ((267, 460), (470, 262), (1013, 287), (1173, 463)),
     2: ((387, 487), (547, 313), (1053, 313), (1213, 487)),
 }
+# FIX (29 Dec, issue 59: a base close to the edge of the map leaves no room on one side, and every spot
+# tried was in the red area): more ground on the other sides, for cards the game refused. The lower left
+# of stage 1 stays out because of the "Boost" buttons.
+SPARE_SPOTS = {
+    1: ((1235, 462), (900, 200), (1120, 590), (700, 150), (960, 660), (200, 460)),
+    2: ((1290, 480), (930, 235), (1150, 570), (310, 475), (1010, 640), (670, 235), (450, 570), (590, 640),
+        (800, 170)),
+}
+# (scale, x, y) from the starting view to the zoomed out one, for a stage whose zoom gesture failed
+ZOOM_STEP = {1: (0.742, 119, 115.5), 2: (0.912, 61.5, 39.6)}
 ABILITY_TAP_SECONDS = 12        # FIX (18 Dec, issue 4): every 5 s gave "You need to wait before using the
                                 # hero ability again!" in most battles
 TROOP_ABILITY_TAP_SECONDS = 9
@@ -65,16 +76,21 @@ STATE_FILE = os.path.join('logs', 'bb_state.json')   # keeps the visit interval 
 def _load_state():
     try:
         with open(STATE_FILE, encoding='utf-8') as f:
-            return {'next_visit': float(json.load(f).get('next_visit', 0.0))}
-    except (OSError, ValueError, TypeError):
-        return {'next_visit': 0.0}
+            saved = json.load(f)
+        state = AccountState({'next_visit': float(saved.get('next_visit', 0.0))}, own=('next_visit',))
+        for name, at in (saved.get('accounts') or {}).items():
+            state.update({('next_visit', name): float(at)})
+        return state
+    except (OSError, ValueError, TypeError, AttributeError):
+        return AccountState({'next_visit': 0.0}, own=('next_visit',))
 
 
 def _save_state():
     try:
         os.makedirs(os.path.dirname(STATE_FILE), exist_ok=True)
         with open(STATE_FILE, 'w', encoding='utf-8') as f:
-            json.dump(_state, f)
+            json.dump({'next_visit': dict.get(_state, 'next_visit', 0.0),
+                       'accounts': {k[1]: v for k, v in _state.items() if isinstance(k, tuple)}}, f)
     except OSError:
         pass
 
@@ -115,6 +131,20 @@ def _line_points(line, n):
     return pts
 
 
+def _retry_points():
+    """Every place worth trying for a card that was refused, in the order to try them. Shared by all cards
+    of the stage: a place that took a troop moves to the front, one that refused it to the end."""
+    if not _battle.get('retry_points'):
+        stage, zoomed = _battle.get('stage', 1), _battle.get('zoomed')
+        spots = list(AROUND_SPOTS.get(stage, AROUND_SPOTS[1])) + list(SPARE_SPOTS.get(stage, SPARE_SPOTS[1]))
+        if not zoomed:
+            scale, dx, dy = ZOOM_STEP.get(stage, ZOOM_STEP[1])
+            spots = [(round((x - dx) / scale), round((y - dy) / scale)) for x, y in spots]
+            spots = [(x, y) for x, y in spots if 230 < x < 1540 and 120 < y < 690]
+        _battle['retry_points'] = _line_points(_battle['line'], 3) + spots
+    return _battle['retry_points']
+
+
 def _deploy_stage(stage):
     zoomed = False
     try:
@@ -125,7 +155,7 @@ def _deploy_stage(stage):
     lines = STAGE_LINES_ZOOMED_OUT if zoomed else STAGE_LINES
     line = lines.get(stage, lines[1])
     _battle['line'] = line
-    _battle.update(stage=stage, zoomed=zoomed, leftover_attempts={})
+    _battle.update(stage=stage, zoomed=zoomed, leftover_attempts={}, retry_points=None)
     points = _line_points(line, len(CARD_XS) + 1)
     if zoomed and _battle.get('plan') == 'around':
         spots = AROUND_SPOTS.get(stage, AROUND_SPOTS[1])
@@ -287,9 +317,7 @@ def _live_raid_frame(vision, screen):
 def _drop_unplayed(cards, vision=None, screen=None, pause_if_needed=None):
     # A lone leftover used to be sent to the same midpoint on every retry.
     # Rotate through separated locations; a refused drop needs a different entry.
-    points = _line_points(_battle['line'], 3)
-    if _battle.get('zoomed'):
-        points += list(AROUND_SPOTS.get(_battle.get('stage', 1), AROUND_SPOTS[1]))
+    points = _retry_points()
     attempts = _battle.setdefault('leftover_attempts', {})
     _log(f'{len(cards)} card(s) still in the bar, dropping them')
     restarts = getattr(vision, '_game_restarts', 0) if vision is not None else 0
@@ -308,7 +336,8 @@ def _drop_unplayed(cards, vision=None, screen=None, pause_if_needed=None):
                     break
             before = remaining_count(vision, screen, x) if vision is not None else None
             attempt = attempts.get(x, 0)
-            point = points[attempt % len(points)]
+            point = points[0]
+            points.append(points.pop(0))         # to the end, unless it turns out to work
             attempts[x] = attempt + 1
             _log(f'Retrying card x={x} at {point} (attempt {attempt + 1}, remaining={before})')
             tap(x, CARD_Y)
@@ -322,13 +351,19 @@ def _drop_unplayed(cards, vision=None, screen=None, pause_if_needed=None):
                 return
             if x not in unplayed_cards(screen):
                 _log(f'Card x={x}: waiting card no longer visible; rechecking on the next pass')
+                points.insert(0, points.pop(points.index(point)))
                 break
             after = remaining_count(vision, screen, x)
             if before is None or after is None:
-                _log(f'Card x={x}: count unreadable; checking again on the next pass')
-                break
+                # Most cards are a single camp without a count: still waiting means it was refused here
+                _log(f'Card x={x}: still waiting; changing drop point')
+                failures += 1
+                if failures >= 4:
+                    break
+                continue
             if after < before:
                 _log(f'Card x={x}: remaining {before}->{after}')
+                points.insert(0, points.pop(points.index(point)))
             else:
                 _log(f'Card x={x}: count did not decrease ({before}->{after}); changing drop point')
                 # Four failed locations per pass; the outer retry budget still
@@ -563,7 +598,7 @@ def _quick_surrender(vision):
     line = (STAGE_LINES_ZOOMED_OUT if zoomed else STAGE_LINES)[1]
     _battle['line'] = line
     placed = False
-    for point in _line_points(line, 5):
+    for point in _line_points(line, 5) + (list(AROUND_SPOTS[1]) if zoomed else []):
         tap(CARD_XS[0], CARD_Y)
         time.sleep(0.3)
         tap(*point)
@@ -680,7 +715,7 @@ def attack_once(vision, pause_if_needed=None, quick=False, cfg=None, stats=None)
                 _log(f'Nothing has changed for {int(still)} s: dropping the hero again')
                 tap(*MACHINE_CARD)
                 time.sleep(0.3)
-                tap(*_line_points(_battle['line'], 1)[0])
+                tap(*_retry_points()[0])                  # where a troop went in, if one did
                 hero_retry_at = damage_at = time.time()
             elif hero_retry_at and still >= STUCK_AFTER_HERO_SECONDS:
                 _log('Still nothing changing: ending the battle instead of waiting for the timer')

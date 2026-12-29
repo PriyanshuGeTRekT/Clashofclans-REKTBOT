@@ -21,6 +21,7 @@ OUT=ROOT/'artifacts/dashboard-folds';OUT.mkdir(parents=True,exist_ok=True)
 
 class Preview(QWidget):
     scheme='night'
+    running=paused=False
     _page_dashboard=MainWindow._page_dashboard
     _scroll=MainWindow._scroll
     _dashboard_fold=MainWindow._dashboard_fold

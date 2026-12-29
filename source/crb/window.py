@@ -590,7 +590,9 @@ class MainWindow(ResponsiveWindowMixin, QMainWindow):
         lay.addWidget(card)
 
         from crb.community_stats_ui import build_card as community_card
-        lay.addWidget(community_card(self.scheme))
+        community = community_card(self.scheme)
+        self.community_switch = community.switch
+        lay.addWidget(community)
 
         keys = Card(tr('Keyboard'), tr('Everything works without a mouse: Tab moves between controls, Space or Enter '
                     'flips a switch or presses a button.'), 'info', self.scheme)

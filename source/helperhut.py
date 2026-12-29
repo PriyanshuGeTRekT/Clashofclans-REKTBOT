@@ -15,6 +15,7 @@ import time
 import cv2
 import numpy as np
 
+from account_state import AccountState
 from adb import swipe, tap
 from ui2_zoom import zoom_out, zoom_out_home
 
@@ -25,7 +26,7 @@ CONFIRM_REGION = (500, 500, 1100, 800)
 SAFE_TAP = (1544, 578)
 LIST_SCROLL = (1100, 700, 1100, 300)
 
-_state = {'next_run': 0.0}
+_state = AccountState({'next_run': 0.0})
 
 
 def _log(msg):
