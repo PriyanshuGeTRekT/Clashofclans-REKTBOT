@@ -129,6 +129,8 @@ The pictures show made-up numbers and account names.
 
 ## Tested setup
 
+These are the setups version 2 was tested on. **Version 3 was tested on saved screens and in simulated games so far, not in the live game.**
+
 Everything in this README was built and tested on exactly this setup. Matching it is the surest way to get the same results.
 
 | | Version / setting |
@@ -213,7 +215,7 @@ The idea: **50% damage gives 1 star, and the star unlocks the attack's star bonu
 3. Pick that slot under **Army slot for this strategy**. Leave it on **Current Army** to use whatever is trained.
 
 <p align="center">
-  <img src="docs/screenshots/attack.png" width="820" alt="Attack page with the 50% Loot Maxxing card">
+  <img src="docs/screenshots/v3/jobs.png" width="820" alt="The job Farm loot with the attack plans">
 </p>
 
 ## Using the app
@@ -389,7 +391,6 @@ Not in the list? Ask in the help forum on [our Discord server](https://discord.g
 | A troop stays in the battle bar after the attack (for example 1 of 17 Dragons) | Since 2.1.21, with every strategy except 50% Loot Maxxing, the bot reads the whole bar, every page of a scrolling bar, again during the battle and plays what is left, including cards it has no picture for (new or event troops, Clan Castle troops) and heroes. Fixed in 2.1.9 for **50% Loot Maxxing**: the bot reads the bar again after dropping and plays whatever the game refused, on another spot. If a card still stays, the log says *"Still not deployed after every try"*; send that log and the screenshot. |
 | Spells land away from the troops, or all at once on the Town Hall | Fixed in 2.1.10 for **50% Loot Maxxing**, and in 2.1.21 for spells the other strategies (or a CSV script) don't place themselves: each is cast when it is useful, Rage, Haste and Heal on the troops, Freeze and the like just ahead of them, Clone on the troops right after they go in, Revive late. Earthquake and Lightning still go on the Town Hall. If a spell can't be cast, the first failed try is saved as `runtime/logs/spell_not_cast_*.png`, and after 3 tries the log says it was left. |
 | Account names show as `account1`, `account2`... | Tesseract (the text reader) is not installed: the Windows installer brings it, the zip does not. The names are only labels, switching works the same; rename the accounts on the Accounts page, or install Tesseract and learn them again. |
-| *"Resource assets/u2.jar not found"* in the log, and the village does not zoom out | Fixed in 2.1.13: the zoom helper files were missing from the packages since 2.1.0. Update from inside the app. |
 | The bot does something odd | Open **Activity → Log**, choose **Problems only**, and look at the screenshots saved in `runtime/logs`. |
 
 ## Privacy and files
@@ -399,7 +400,7 @@ All paths are inside the app's folder (see [First start](#first-start) for where
 - **Logs and screenshots:** `runtime/logs/`. Each session's log is kept for 7 days.
 - **Updates:** `.crb/updates/` (the previous version for **Go back**, and `updater.log`).
 
-**Community statistics are on by default since 2.1.33.** The app registers with `clashvip.io` and uses an installation ID and token to report the app version, whether the bot is idle, running or paused, completed attacks and loot totals. It queues reports locally when offline. To stop reporting and clear the queue, turn off **Settings → About → Share community statistics**. Previously submitted totals remain. The local preference and queue are in `runtime/community-stats.json` and `runtime/community-stats.sqlite3`. Keep the database private.
+**Community statistics** are sent only after you agreed: the window asks once. (Who came from version 2 keeps the choice made there; it was on by default since 2.1.33.) When they are on, the app registers with `clashvip.io` and uses an installation ID and token to report the app version, whether the bot is idle, running or paused, completed attacks and loot totals. It queues reports locally when offline. To stop reporting and clear the queue, turn off **Settings → About → Share community statistics**. Previously submitted totals remain. The local preference and queue are in `runtime/community-stats.json` and `runtime/community-stats.sqlite3`. Keep the database private.
 
 The updater checks GitHub for releases. You can turn that off under **Settings → About**. Telegram and Discord notifications are optional [Smart features](#smart-features-all-optional). **Join our Discord** opens the invite in your browser.
 
