@@ -16,17 +16,12 @@ let LOG = [];
 const U = { page: 'home', job: null, account: null, tab: 'battles', filter: 'all', find: '', look: '', lists: {}, checks: null, found: null, step: 0 };
 
 // ------------------------------------------------------------------ talking to the program
-const waiting = new Map();
-let counter = 0;
-const inWindow = !!window.ipc;
 function ask(path, body = {}) {
   if (window.demo) return window.demo(path, body);
-  if (!inWindow) return fetch('api/' + path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })
+  return fetch('api/' + path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })
     .then(async r => { if (!r.ok) throw Error(await r.text()); return r.json(); });
-  return new Promise((ok, no) => { const id = ++counter; waiting.set(id, [ok, no]); window.ipc.postMessage(JSON.stringify({ id, path, body })); });
 }
 window.crb = {
-  reply(id, error, value) { const w = waiting.get(id); waiting.delete(id); if (w) error ? w[1](Error(error)) : w[0](value); },
   event(kind, d) {
     if (!S) return;
     if (kind === 'state') { const was = S.phase; Object.assign(S, d); if (d.accounts || was !== S.phase) nav(); live(d); }
@@ -219,7 +214,6 @@ function notices() {
   if (S.phase === 'problem') h += `<div class="note bad">${icon('warn')}<div><b>${T(S.problem.text, ...(S.problem.args || []))}</b>${S.problem.help ? `<p>${T(S.problem.help)}</p>` : ''}</div><button class="btn" data-do="go" data-v="settings">${T('Check the emulator')}</button></div>`;
   if (S.question) h += `<div class="note">${icon('phone')}<div><b>${T(S.question.text, ...S.question.args)}</b></div><button class="btn main" data-do="answer" data-v="1">${T('Continue')}</button><button class="btn quiet" data-do="answer" data-v="">${T('Go on without')}</button></div>`;
   if (S.update?.version && !S.update.hidden) h += `<div class="note good">${icon('gift')}<div><b>${T('Version {0} is ready', S.update.version)}</b>${S.update.progress != null ? `<div class="bar"><i style="width:${S.update.progress}%"></i></div>` : `<p>${S.update.error ? T('The update was not installed. Your version stays as it is.') + ' ' + esc(S.update.error) : T('Your settings and accounts stay as they are.')}</p>`}</div>${S.update.progress == null ? `<button class="btn" data-do="update">${T('Update now')}</button><button class="btn quiet" data-do="later">${T('Later')}</button>` : ''}</div>`;
-  if (!S.prefs.community_seen) h += `<div class="note">${icon('shield')}<div><b>${T('Share community statistics?')}</b><p>${T('The number of attacks, the loot and whether the bot is running, with a random ID. No names and no pictures.')}</p></div><button class="btn" data-do="community" data-v="1">${T('Share')}</button><button class="btn quiet" data-do="community" data-v="">${T('Don\'t share')}</button></div>`;
   return h;
 }
 // only what changed is drawn again
@@ -256,7 +250,7 @@ const seen = l => (U.filter === 'all' || U.filter === 'attacks' && /\[(BATTLE|AT
 const line = l => { const m = /^(\d\d:\d\d:\d\d) (.*)$/s.exec(l); return `<div class="${IMPORTANT.test(l) ? 'bad' : GOOD.test(l) ? 'good' : ''}">${m ? `<span class="tm">${m[1]}</span> ${esc(m[2])}` : esc(l)}</div>`; };
 function addLog(l) { const b = $('#log'); if (!b || !seen(l)) return; const end = b.scrollHeight - b.scrollTop - b.clientHeight < 40; b.insertAdjacentHTML('beforeend', line(l)); if (b.childElementCount > 1500) b.firstElementChild.remove(); if (end) b.scrollTop = b.scrollHeight; }
 pages.activity = () => `<div class="head"><div><h1>${T('Activity')}</h1></div><div class="focus">${[['battles', 'Battles'], ['log', 'Log']].map(([k, s]) => `<button class="chip" aria-pressed="${U.tab === k}" data-do="tab" data-v="${k}">${T(s)}</button>`).join('')}</div></div>
-  ${U.tab === 'battles' ? `<section class="panel">${battles(200)}</section>` : `<div class="row1"><select id="filter" aria-label="${T('Show')}">${[['all', 'Everything'], ['important', 'Important only'], ['attacks', 'Attacks'], ['problems', 'Problems only']].map(([k, s]) => `<option value="${k}" ${k === U.filter ? 'selected' : ''}>${T(s)}</option>`).join('')}</select><input class="field" style="flex:1 1 12rem;width:auto" id="look" type="search" placeholder="${T('Search the log…')}" aria-label="${T('Search the log…')}" value="${esc(U.look)}"><button class="btn" data-do="copylog">${icon('copy')}${T('Copy')}</button>${inWindow || window.demo ? `<button class="btn" data-do="open" data-v="logs">${icon('folder')}${T('Open log folder')}</button>` : ''}</div>
+  ${U.tab === 'battles' ? `<section class="panel">${battles(200)}</section>` : `<div class="row1"><select id="filter" aria-label="${T('Show')}">${[['all', 'Everything'], ['important', 'Important only'], ['attacks', 'Attacks'], ['problems', 'Problems only']].map(([k, s]) => `<option value="${k}" ${k === U.filter ? 'selected' : ''}>${T(s)}</option>`).join('')}</select><input class="field" style="flex:1 1 12rem;width:auto" id="look" type="search" placeholder="${T('Search the log…')}" aria-label="${T('Search the log…')}" value="${esc(U.look)}"><button class="btn" data-do="copylog">${icon('copy')}${T('Copy')}</button></div>
   <section class="panel"><div class="log" id="log" tabindex="0" aria-label="${T('Log')}">${LOG.filter(seen).slice(-1500).map(line).join('') || `<span class="soft">${T('Nothing here yet.')}</span>`}</div></section>`}`;
 
 // ------------------------------------------------------------------ settings
@@ -275,14 +269,13 @@ pages.settings = () => `<div class="head"><div><h1>${T('Settings')}</h1></div></
    ${pref('language', 'Language', 'The game itself must stay in English: the bot reads its buttons.', psel('language', LANGS()))}
    ${pref('theme', 'Colours', '', psel('theme', [['auto', t('Like the system')], ['light', t('Light')], ['dark', t('Dark')], ['contrast', t('High contrast')]]))}
    ${pref('scale', 'Text size', '', psel('scale', [[.9, '90 %'], [1, '100 %'], [1.15, '115 %'], [1.3, '130 %'], [1.5, '150 %']]))}
-   ${inWindow || window.demo ? pref('tray', 'Keep running when the window is closed', 'The window is then released completely, which saves memory and power. Click the icon near the clock to bring it back.', psw('tray'), 1) + pref('autostart', 'Open when the computer starts', '', psw('autostart'), 1) : ''}
    ${adv() ? pref('saver', 'Save power', 'Looks at the screen a little less often while nothing is urgent.', psw('saver'), 1) : ''}</div></section>
   <section class="panel"><header><h2>${T('Phone and messages')}</h2></header><div class="opts">${J.phone.map(([h, ks]) => `<h3>${T(h)}</h3>${ks.map(k => row(k)).join('')}`).join('')}${S.web ? `<div class="moreline small">${/127\.0\.0\.1|localhost/.test(S.web) ? '' : T('Open on your phone:')} <b style="user-select:text">${esc(S.web)}</b></div>` : ''}</div></section>
   <section class="panel"><header><h2>${T('Say it in your own words')}</h2></header><div class="opts"><div class="opt wide" style="border:0"><div><p>${T('For example: at least 5k dark, stop after 3 hours, only play at night. You see the changes before they are made.')}</p></div><div class="row1"><input class="field" id="goal" style="flex:1 1 16rem;width:auto" aria-label="${T('Your goal')}"><button class="btn" data-do="goal">${icon('wand')}${T('Show the changes')}</button></div></div></div></section>
   <section class="panel"><header><h2>${T('About')}</h2></header><div class="opts">
    <div class="opt" style="border:0"><div><b>Clash Rekt Bot ${esc(S.version)}</b><p>${esc(S.update?.version ? t('Version {0} is ready', S.update.version) : S.update?.checked ? t('You have the newest version.') : '')}</p></div><div class="ctl"><button class="btn" data-do="${S.update?.version ? 'update' : 'lookup'}">${S.update?.version ? T('Update now') : T('Look for updates')}</button></div></div>
    <div class="opt sws"><div><label for="daily">${T('Look for updates every day')}</label><p>${T('A new version is only installed when you say so.')}</p></div><div class="ctl"><input type="checkbox" role="switch" class="sw" id="daily" ${UPD.daily ? 'checked' : ''}></div></div>
-   <div class="opt sws"><div><label for="community">${T('Share community statistics')}</label><p>${T('The number of attacks, the loot and whether the bot is running, with a random ID. No names and no pictures.')}</p></div><div class="ctl"><input type="checkbox" role="switch" class="sw" id="community" ${S.community ? 'checked' : ''}></div></div>
+   ${adv() ? `<div class="opt sws"><div><label for="community">${T('Share community statistics')}</label><p>${T('The number of attacks, the loot and whether the bot is running, with a random ID. No names and no pictures.')}</p></div><div class="ctl"><input type="checkbox" role="switch" class="sw" id="community" ${S.community ? 'checked' : ''}></div></div>` : ''}
    <div class="moreline row1"><button class="btn" data-do="open" data-v="help">${icon('book')}${T('Help')}</button><button class="btn" data-do="open" data-v="discord">${T('Discord')}</button><button class="btn" data-do="open" data-v="github">GitHub</button>${adv() ? `${UPD.undo ? `<button class="btn" data-do="undo">${T('Back to version {0}', UPD.undo)}</button>` : ''}<button class="btn" data-do="open" data-v="replay">${T('Session replay')}</button><button class="btn" data-do="forgetzoom">${T('Measure the scenery again')}</button><button class="btn" data-do="recovery" ${active() ? '' : 'disabled'}>${T('Run recovery')}</button>` : ''}</div></div></section>`;
 
 // ------------------------------------------------------------------ first start
@@ -391,7 +384,7 @@ const DO = {
     dialog(`<header><h2>${T('These settings would change')}</h2></header><div class="body"><ul class="list">${r.changes.map(c => `<li><b>${T(setting(c.key).title)}</b><span class="end">${esc(typeof c.value === 'boolean' ? t(c.value ? 'On' : 'Off') : typeof c.value === 'number' ? n(c.value) : c.value)}</span></li>`).join('')}</ul>${r.unknown?.length ? `<p class="soft">${T('Not understood: {0}', r.unknown.join(', '))}</p>` : ''}</div><footer><span class="grow"></span><button class="btn" data-do="close">${T('Cancel')}</button><button class="btn main" id="yes">${T('Change them')}</button></footer>`, d => { $('#yes', d).onclick = () => { closing(); save(Object.fromEntries(r.changes.map(c => [c.key, c.value]))); }; }); } catch (e) { fail(e); } },
   step: v => { U.step += +v; if (U.step > 2) { setPref('welcomed', true); go('home'); } else show(); },
 };
-const share = async v => { try { await ask('community', { on: v }); S.community = v; S.prefs.community_seen = true; await ask('prefs', { community_seen: true }); } catch (e) { fail(e); } show(); };
+const share = async v => { try { await ask('community', { on: v }); S.community = v; } catch (e) { fail(e); } show(); };
 const order = () => ask('order', { accounts: S.accounts.map(a => [a.name, a.enabled]) }).then(() => show()).catch(fail);
 const swap = (a, b) => { const l = S.accounts; [l[a], l[b]] = [l[b], l[a]]; order(); };
 async function scope(name) { flush(); if (!name) U.account = null; try { const r = await ask('values', { account: name || null }); U.account = name || null; take(r); } catch (e) { fail(e); } }
@@ -441,9 +434,10 @@ let was = innerWidth > 1020; addEventListener('resize', () => { if (was !== fit(
 async function begin() {
   const r = await ask('hello');
   UPD = r.updates || {}; S = r.state; S.skew = r.now - Date.now() / 1000; C = r.catalogue; J = r.jobs; V = r.values; OWN = r.own || []; LOG = r.log || []; WORDS = r.words || {};
-  if (!S.prefs.welcomed && inWindow || r.welcome) U.page = 'welcome';
+  // a computer that cannot show the window: the first steps are here
+  if (!S.prefs.welcomed && /^(127\.0\.0\.1|localhost)$/.test(location.hostname) && !window.demo || r.welcome) U.page = 'welcome';
   look(); tell(); tick();
   // refused for good (readyState 2): the page asks for the password again
-  if (!inWindow && !window.demo) { const es = new EventSource('events'); es.onmessage = m => { const [k, d] = JSON.parse(m.data); crb.event(k, d); }; let lost = false; es.onerror = () => { lost = true; if (es.readyState === 2) setTimeout(() => location.reload(), 4000); }; es.onopen = () => { if (lost) location.reload(); }; }
+  if (!window.demo) { const es = new EventSource('events'); es.onmessage = m => { const [k, d] = JSON.parse(m.data); crb.event(k, d); }; let lost = false; es.onerror = () => { lost = true; if (es.readyState === 2) setTimeout(() => location.reload(), 4000); }; es.onopen = () => { if (lost) location.reload(); }; }
 }
 begin().catch(e => { $('#page').innerHTML = `<div class="in"><p class="note bad">${esc(e.message)}</p></div>`; });

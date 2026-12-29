@@ -8,21 +8,22 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [3.0.0] - not released yet
 
-The program is written new in Rust, with a new window. Settings and accounts of version 2 come along.
+The program is written new in Rust, and so is its window: no Python, no browser inside. Settings and accounts of version 2 come along.
 
 ### Added
-- **A new window** with five pages: Home, Jobs, Accounts, Activity and Settings. It shows what most people need; the **Advanced** switch shows every option. Light, dark and high contrast, text up to 150 %, 24 languages that change at once.
+- **A new window**, drawn by the program itself on Windows, macOS and Linux. It has five pages: Home, Jobs, Accounts, Activity and Settings. It shows what most people need; the **Advanced** switch shows every option. Light, dark and high contrast, text up to 150 %, 24 languages that change at once.
 - **Check everything** tests the emulator, the game, the screen size and the language, and says what to do about each.
 - The program keeps working from an icon near the clock when the window is closed.
 - **Save power** looks at the screen less often where nothing is urgent.
-- The page for the phone is the same as the window.
+- The page for the phone shows the same pages as the window.
 - **Only attacks** changes between accounts when that is switched on.
 
 ### Improved
 - One program, no Python and no setup at the first start. The Windows installer has 33 MB instead of 61 MB.
-- About 6 MB of memory at rest instead of about 620 MB, and a screen is read about 6 times faster with less than half the processor work (one PC, 15 screenshots, against 2.1.37).
+- About 10 MB of memory with the window open and 6 MB with it closed, instead of about 620 MB. Open and at rest it uses no processor time at all. A screen is read about 6 times faster with less than half the processor work (one PC, 15 screenshots, against 2.1.37).
 - With full storages the bot first does the upgrades that are switched on, and only then rests.
 - Settings can be changed while the bot runs.
+- Community statistics stay on by default, and the first steps say so. The switch is in Settings under About, with Advanced on. Who turned them off in version 2 stays off.
 - When the emulator does not let the bot zoom out, no war or ranked attack is used up.
 
 ### Fixed

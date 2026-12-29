@@ -72,30 +72,36 @@ fn main() {
         if let Some(f) = first {
             f.listen(|| {});
         }
-        host::update::finish_after_start();
-        while !app.quitting.load(SeqCst) {
-            std::thread::park();
-        }
-        finish(&app);
-        return;
+        return wait_for_the_end(&app);
     }
     let a = app.clone();
-    window::run(app, has("--quiet"), move |proxy| {
+    let end = window::run(&app, has("--quiet"), move |door| {
+        *a.proxy.lock().unwrap() = Some(door);
         if let Some(f) = first {
-            let p = proxy.clone();
-            f.listen(move || {
-                let _ = p.send_event(window::Ask::Show);
-            });
+            f.listen(move || if let Some(p) = &*a.proxy.lock().unwrap() { p(window::Ask::Show) });
         }
-        *a.proxy.lock().unwrap() = Some(proxy);
-    })
+    });
+    if let Err(e) = end {
+        *app.proxy.lock().unwrap() = None;
+        without_window(&app, &e);
+        wait_for_the_end(&app);
+    }
+}
+
+/// Without a window: the program runs until somebody ends it.
+fn wait_for_the_end(app: &Arc<App>) {
+    host::update::finish_after_start();
+    while !app.quitting.load(SeqCst) {
+        std::thread::park();
+    }
+    finish(app);
 }
 
 /// End the program from anywhere.
 pub fn quit(app: &App, main: &std::thread::Thread) {
     app.quitting.store(true, SeqCst);
     if let Some(p) = &*app.proxy.lock().unwrap() {
-        let _ = p.send_event(window::Ask::Quit);
+        p(window::Ask::Quit);
     }
     main.unpark();
 }
@@ -113,7 +119,7 @@ pub fn finish(app: &Arc<App>) {
     log::end_session();
 }
 
-/// No web view on this computer: show the page in the browser instead.
+/// No window on this computer: show the page in the browser instead.
 pub fn without_window(app: &Arc<App>, why: &str) {
     app.headless.store(true, SeqCst);
     app.settings_changed();

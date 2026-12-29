@@ -49,7 +49,7 @@ jobs:
           [ "v$V" = "$TAG" ] || { echo "::error::Cargo.toml says $V but the release tag is $TAG"; exit 1; }
       - name: Libraries for the window and the text reader
         if: runner.os == 'Linux'
-        run: sudo apt-get update && sudo apt-get install -y libwebkit2gtk-4.1-dev libgtk-3-dev libayatana-appindicator3-dev libxdo-dev tesseract-ocr
+        run: sudo apt-get update && sudo apt-get install -y libfontconfig-dev libxkbcommon-dev tesseract-ocr
       - run: rustup target add ${{ matrix.target }}
       - name: Tests, with a copy of the pictures because the bot can learn pictures again
         if: matrix.system == 'linux-x86_64' || matrix.system == 'macos-aarch64'
@@ -64,7 +64,6 @@ jobs:
           O="target/${{ matrix.target }}/release"
           if [ "$RUNNER_OS" = Windows ]; then
             cp "$O/ClashRektBot.exe" "../programs/${{ matrix.system }}/"
-            cp "$(find "$O/build" -path '*webview2-com-sys*' -path '*x64*' -name WebView2Loader.dll | head -1)" "../programs/${{ matrix.system }}/"
           else
             cp "$O/ClashRektBot" "../programs/${{ matrix.system }}/"
           fi

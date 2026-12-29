@@ -72,10 +72,21 @@ for f in ('app/src/run.rs', 'app/src/lists.rs', 'app/src/window.rs', 'app/src/fa
     text = re.sub(r'(?:say!|lost)\(.*?\)(?:;|\n)', '', text, flags=re.S)
     for m in re.finditer(STR2, text):
         s = plain(m.group(1))
-        if re.match(r'^[A-Z{][^\[\]_/<>=]*[A-Za-z.?!]$', s) and not re.match(r'^[A-Z_0-9]+$', s) and s not in KEYS | {'Cache-Control', 'X-Content-Type-Options', 'Clash Rekt Bot', 'Not found'} and len(s) > 2:
+        if re.match(r'^[A-Z{][^\[\]_/<>=]*[A-Za-z.?!]$', s) and not re.match(r'^[A-Z_0-9]+$', s) and s not in KEYS | {'Cache-Control', 'X-Content-Type-Options', 'Clash Rekt Bot', 'Not found', 'Inter-Regular.ttf', 'Inter-Bold.ttf'} and len(s) > 2:
             add(s, 'program')
 for m in re.finditer(r'state:?\s*' + STR2, rust.get(os.path.join('crates', 'clan', 'src', 'games.rs'), '')):
     add(plain(m.group(1)), 'clan games')
+for f in glob.glob('crates/window/ui/*.slint'):
+    for m in re.finditer(r'Ui\.tr\(' + STR2, read(f)):
+        add(plain(m.group(1)), 'window')
+for f in glob.glob('crates/window/src/*.rs'):
+    text = read(f).split('#[cfg(test)]')[0].replace("'\"'", '')
+    for m in re.finditer(r'\b(?:tf?|say|head|pref|switch|toast)\((?:d, )?(?:"[a-z]*", )?' + STR2, text):
+        add(plain(m.group(1)), 'window')
+    for m in re.finditer(STR2, text):        # whole sentences, wherever they stand
+        if re.match(r'^[A-Z{][^\n]* [^\n]*[.!?…]$', plain(m.group(1))):
+            add(plain(m.group(1)), 'window')
+found['{0} h'] = found['{0} s'] = 'window'
 for name in ('Waydroid', 'Telegram', 'Discord', 'GitHub', 'Clash of Clans', 'MuMu Player', 'English', 'Clash Rekt Bot', 'BlueStacks', 'LDPlayer', 'MEmu', 'NoxPlayer'):
     found.pop(name, None)          # the same in every language
 langs = {os.path.basename(f)[:-5]: json.loads(read(f)) for f in sorted(glob.glob('lang/*.json'))}

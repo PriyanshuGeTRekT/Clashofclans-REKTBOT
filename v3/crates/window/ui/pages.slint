@@ -1,0 +1,536 @@
+// The five pages and the first start.
+import { ListView, AboutSlint } from "std-widgets.slint";
+import { Ui } from "theme.slint";
+import { Txt, Para, Title, Icon, Btn, Link, Switch, Chip, Field, Select, Panel, Line, Scroll, Beside } from "controls.slint";
+import { App, Notice, Row } from "data.slint";
+import { Option, JobLine, BattleLine, FactLine, Coin } from "rows.slint";
+
+component PageScroll inherits Scroll {
+    // the content stays readable on a very wide window
+    in property <length> most: 74rem;
+    Rectangle {
+        VerticalLayout {
+            property <length> room: max(0px, (root.width - root.most) / 2);
+            padding-left: self.room + (App.small ? 0.9rem : 1.6rem);
+            padding-right: self.padding-left;
+            padding-top: App.small ? 0.9rem : 1.4rem;
+            padding-bottom: 2.4rem;
+            spacing: 1.1rem;
+            alignment: start;
+            @children
+        }
+    }
+}
+
+component Head {
+    in property <string> title;
+    in property <string> text;
+    height: b.height;
+    horizontal-stretch: 1;
+    b := Beside {
+        width: 100%;
+        side: 0px; pad: 0px;
+        title: root.title; title-size: 1.75rem;
+        text: root.text; text-size: 1rem;
+        @children
+    }
+}
+
+component PanelHead {
+    in property <string> title;
+    VerticalLayout {
+        padding-top: 0.6rem;
+        Beside { pad: 0.35rem; title: root.title; title-size: 1.13rem; @children }
+    }
+}
+
+component Empty inherits Para {
+    font-size: 1rem;
+}
+
+component NoticeBox {
+    in property <Notice> n;
+    property <color> tint: n.tone == 2 ? Ui.bad : n.tone == 1 ? Ui.good : Ui.warn;
+    accessible-role: groupbox;
+    accessible-label: n.title;
+    Rectangle {
+        border-radius: 12px;
+        background: n.tone == 2 ? Ui.bad-soft : n.tone == 1 ? Ui.good-soft : Ui.warn-soft;
+        border-width: Ui.contrast ? 2px : 0px;
+        border-color: root.tint;
+        Icon { x: Ui.rtl ? parent.width - self.width - 1.1rem : 1.1rem; name: n.icon; tint: root.tint; }
+        VerticalLayout {
+            Beside {
+                side: 1.1rem; pad: 0.85rem; lead: 2.2rem;
+                title: n.title;
+                text: n.text;
+                if n.yes != "": Btn { text: n.yes; kind: n.tone == 0 ? "main" : ""; clicked => { App.act(n.yes-do, "1"); } }
+                if n.no != "": Btn { text: n.no; kind: "quiet"; clicked => { App.act(n.no-do, ""); } }
+            }
+            if n.progress >= 0: VerticalLayout {
+                padding-left: Ui.rtl ? 1.1rem : 3.3rem; padding-right: Ui.rtl ? 3.3rem : 1.1rem; padding-bottom: 0.9rem;
+                Rectangle {
+                    height: 0.5rem; border-radius: 0.25rem; background: Ui.line; clip: true;
+                    Rectangle { x: Ui.rtl ? parent.width - self.width : 0px; width: parent.width * max(0, min(1, n.progress / 100)); background: Ui.good; }
+                }
+            }
+        }
+    }
+}
+
+component Gain {
+    in property <string> kind;
+    in property <string> title;
+    in property <string> value;
+    in property <string> note;
+    horizontal-stretch: 1;
+    min-width: 0;
+    preferred-width: 0;
+    VerticalLayout {
+        padding: 1.05rem; padding-left: 1.2rem; padding-right: 1.2rem;
+        alignment: start;
+        GridLayout {
+            spacing: 0.45rem;
+            VerticalLayout { row: 0; col: Ui.rtl ? 1 : 0; alignment: center; horizontal-stretch: 0; if root.kind != "attacks": Coin { kind: root.kind; } if root.kind == "attacks": Icon { name: "swords"; size: 1.25rem; tint: Ui.soft; } }
+            Txt { row: 0; col: Ui.rtl ? 0 : 1; horizontal-stretch: 1; text: root.title; color: Ui.soft; font-size: 0.92rem; overflow: elide; }
+        }
+        Txt { text: root.value; font-size: App.small ? 1.35rem : 1.75rem; font-weight: 700; overflow: elide; accessible-label: root.title + ": " + root.value; }
+        Txt { text: root.note == "" ? " " : root.note; color: Ui.soft; font-size: 0.86rem; overflow: elide; }
+    }
+}
+
+component Hero {
+    property <bool> live: App.active && App.has-live;
+    property <bool> tall: App.small;
+    property <length> half: tall ? self.width : self.width * 0.46;
+    min-height: tall ? say.preferred-height + 12rem : max(19.5rem, say.preferred-height);
+    accessible-role: groupbox;
+    accessible-label: App.headline;
+    Rectangle {
+        border-radius: 18px;
+        clip: true;
+        background: @linear-gradient(180deg, Ui.sky1 0%, Ui.sky2 70%);
+        border-width: Ui.contrast ? 1px : 0px;
+        border-color: #fff;
+        if !root.live: Image {
+            source: App.village;
+            image-fit: contain;
+            width: root.tall ? 100% : 62%;
+            height: root.tall ? 13rem : parent.height * 1.16;
+            x: root.tall ? 0px : Ui.rtl ? -0.02 * parent.width : parent.width * 0.40;
+            y: root.tall ? parent.height - 12.2rem : parent.height * -0.1;
+        }
+        if root.live: Rectangle {
+            property <length> w: root.tall ? min(root.width - 2.6rem, 18.8rem) : min(root.width * 0.54 - 1.8rem, (root.height - 2.4rem) * 16 / 9);
+            width: self.w;
+            height: self.w * 9 / 16;
+            x: root.tall ? (parent.width - self.width) / 2 : Ui.rtl ? 1.2rem : parent.width - self.width - 1.2rem;
+            y: root.tall ? parent.height - self.height - 1rem : (parent.height - self.height) / 2;
+            border-radius: 12px;
+            clip: true;
+            background: #0c0e0b;
+            Image { width: 100%; height: 100%; source: App.live; image-fit: cover; accessible-role: image; accessible-label: Ui.tr("What the bot sees"); }
+        }
+        say := VerticalLayout {
+            x: Ui.rtl && !root.tall ? parent.width - self.width : 0px;
+            y: root.tall ? 0px : max(0px, (parent.height - self.height) / 2);
+            width: root.half;
+            height: self.preferred-height;
+            padding: root.tall ? 1.3rem : 1.9rem;
+            padding-right: root.tall || Ui.rtl ? self.padding : 0px;
+            padding-left: root.tall || !Ui.rtl ? self.padding : 0px;
+            spacing: 0.55rem;
+            GridLayout {
+                spacing: 0.45rem;
+                VerticalLayout {
+                    row: 0; col: Ui.rtl ? 1 : 0; alignment: center; horizontal-stretch: 0;
+                    Rectangle { width: 0.6rem; height: 0.6rem; border-radius: 0.3rem; background: App.phase == "running" ? Ui.good : App.phase == "paused" || App.phase == "resting" ? Ui.warn : App.phase == "problem" ? Ui.bad : Ui.faint; }
+                }
+                Txt { row: 0; col: Ui.rtl ? 0 : 1; horizontal-stretch: 1; text: App.phase-text + (App.clock != "" ? " · " + App.clock : ""); color: Ui.hero-ink; font-weight: 700; font-size: 0.88rem; }
+            }
+            Title { text: App.headline; color: Ui.hero-ink; font-size: root.tall ? 1.9rem : 2.3rem; }
+            if App.subline != "": Para { text: App.subline; color: Ui.hero-soft; font-size: 1rem; }
+            FlexboxLayout {
+                padding-top: 0.6rem;
+                flex-direction: Ui.row; flex-wrap: wrap; spacing: 0.6rem;
+                if !App.active: Btn { big: true; kind: "main"; icon: "play"; text: Ui.tr("Start"); clicked => { App.act("start", ""); } }
+                if App.active && App.paused: Btn { big: true; kind: "main"; icon: "play"; text: Ui.tr("Continue"); clicked => { App.act("resume", ""); } }
+                if App.active && !App.paused && !App.stopping: Btn { big: true; kind: "glass"; icon: "pause"; text: Ui.tr("Pause"); clicked => { App.act("pause", ""); } }
+                if App.active: Btn { big: true; kind: "glass"; icon: "stop"; text: Ui.tr("Stop"); enabled: !App.stopping; clicked => { App.act("stop", ""); } }
+            }
+        }
+    }
+}
+
+export component Home inherits PageScroll {
+    property <bool> two: root.width < 50rem;
+    for n in App.notices: NoticeBox { n: n; }
+    Hero { }
+    Panel {
+        GridLayout {
+            Gain { row: 0; col: root.two ? (Ui.rtl ? 1 : 0) : (Ui.rtl ? 3 : 0); kind: "gold"; title: Ui.tr("Gold"); value: App.gold; note: App.gold-hour; }
+            Gain { row: 0; col: root.two ? (Ui.rtl ? 0 : 1) : (Ui.rtl ? 2 : 1); kind: "elixir"; title: Ui.tr("Elixir"); value: App.elixir; note: App.elixir-hour; }
+            Gain { row: root.two ? 1 : 0; col: root.two ? (Ui.rtl ? 1 : 0) : (Ui.rtl ? 1 : 2); kind: "dark"; title: Ui.tr("Dark elixir"); value: App.dark; note: App.dark-hour; }
+            Gain { row: root.two ? 1 : 0; col: root.two ? (Ui.rtl ? 0 : 1) : (Ui.rtl ? 0 : 3); kind: "attacks"; title: Ui.tr("Attacks"); value: App.attacks; note: App.stars-average; }
+        }
+        for i in root.two ? 1 : 3: Rectangle { x: parent.width * (i + 1) / (root.two ? 2 : 4); y: 1px; width: 1px; height: parent.height - 2px; background: Ui.line; }
+        if root.two: Rectangle { y: parent.height / 2; x: 1px; width: parent.width - 2px; height: 1px; background: Ui.line; }
+    }
+    GridLayout {
+        spacing: 1.1rem;
+        VerticalLayout {
+            row: 0; col: App.wide && Ui.rtl ? 1 : 0; horizontal-stretch: 5; preferred-width: 0; min-width: 0;
+            Panel {
+                VerticalLayout {
+                    alignment: start; padding-bottom: 0.6rem;
+                    PanelHead { title: Ui.tr("Latest battles"); if App.more-battles: Link { text: Ui.tr("All battles"); clicked => { App.act("go", "activity"); } } }
+                    if App.latest.length == 0: VerticalLayout { padding: 1.2rem; padding-top: 0.6rem; Empty { text: Ui.tr("No battles yet. Every attack shows here with its stars and loot."); } }
+                    for b[i] in App.latest: VerticalLayout { padding-left: 0.5rem; padding-right: 0.5rem; BattleLine { b: b; first: i == 0; } }
+                }
+            }
+        }
+        VerticalLayout {
+            row: App.wide ? 0 : 1; col: App.wide && !Ui.rtl ? 1 : 0; horizontal-stretch: 4; preferred-width: 0; min-width: 0;
+            Panel {
+                VerticalLayout {
+                    alignment: start; padding-bottom: 0.6rem;
+                    PanelHead { title: Ui.tr("Next up"); Link { text: Ui.tr("Change jobs"); clicked => { App.act("go", "jobs"); } } }
+                    if App.next.length == 0: VerticalLayout { padding: 1.2rem; padding-top: 0.6rem; Empty { text: Ui.tr("Jobs you switch on show here with the time they are due."); } }
+                    for d[i] in App.next: VerticalLayout { padding-left: 0.5rem; padding-right: 0.5rem; FactLine { icon: d.icon; title: d.title; value: d.at; first: i == 0; } }
+                }
+            }
+        }
+    }
+    if App.facts.length > 0: Panel {
+        VerticalLayout {
+            padding-bottom: 0.6rem;
+            PanelHead { title: Ui.tr("This session"); }
+            for f[i] in App.facts: VerticalLayout { padding-left: 0.5rem; padding-right: 0.5rem; FactLine { title: f.title; value: f.value; strong: true; first: i == 0; } }
+        }
+    }
+}
+
+component Detail {
+    Panel {
+        VerticalLayout {
+            if !App.wide: HorizontalLayout {
+                padding: 0.6rem; padding-bottom: 0;
+                alignment: Ui.rtl ? end : start;
+                Btn { kind: "quiet"; icon: Ui.rtl ? "next" : "back"; text: Ui.tr("Back"); clicked => { App.act("job", ""); } }
+            }
+            Beside {
+                pad: 1rem;
+                title: App.job-title; title-size: 1.13rem;
+                text: App.job-about; text-size: 1rem;
+                if App.job-master != "": Switch { on: App.job-on; label: App.job-title; toggled(v) => { App.toggle(App.job-master, v); } }
+            }
+            if App.job-spends != "": HorizontalLayout {
+                padding-left: 1.2rem; padding-right: 1.2rem; padding-bottom: 1rem;
+                alignment: Ui.rtl ? end : start;
+                Rectangle {
+                    border-radius: 6px; background: Ui.warn-soft; border-width: Ui.contrast ? 1px : 0px; border-color: Ui.warn;
+                    HorizontalLayout { padding-left: 0.55rem; padding-right: 0.55rem; padding-top: 0.12rem; padding-bottom: 0.12rem; Txt { text: App.job-spends; color: Ui.warn; font-weight: 700; font-size: 0.84rem; } }
+                }
+            }
+            for r in App.options-of-job: Option { r: r; }
+            Rectangle { height: 0.4rem; }
+        }
+    }
+}
+
+component JobList {
+    VerticalLayout {
+        spacing: 1rem;
+        alignment: start;
+        for g in App.groups: VerticalLayout {
+            spacing: 0.4rem;
+            Txt { text: g.title; color: Ui.soft; font-weight: 700; font-size: 0.95rem; }
+            Panel { VerticalLayout { for j[i] in g.jobs: JobLine { j: j; selected: App.job == j.id && App.wide; first: i == 0; last: i == g.jobs.length - 1; } } }
+        }
+        if App.groups.length == 0: Empty { text: Ui.tr("Nothing found."); }
+    }
+}
+
+export component Jobs {
+    VerticalLayout {
+        padding-top: App.small ? 0.9rem : 1.4rem;
+        spacing: 1rem;
+        VerticalLayout {
+            property <length> room: max(0px, (root.width - 74rem) / 2);
+            padding-left: self.room + (App.small ? 0.9rem : 1.6rem);
+            padding-right: self.padding-left;
+            spacing: 0.9rem;
+            Head {
+                title: Ui.tr("Jobs");
+                text: Ui.tr("Switch on what the bot should do.");
+                HorizontalLayout {
+                    spacing: 0.6rem;
+                    if App.has-accounts: Select { text: App.account == "" ? Ui.tr("All accounts") : App.account; label: Ui.tr("Settings for"); options: App.choices; open => { App.options("account"); } chosen(i) => { App.choose("account", i); } }
+                    if App.advanced: Field { width: 12rem; value: App.find; icon: "search"; hint: Ui.tr("Search"); label: Ui.tr("Search"); typed(t) => { App.typed("find", t); } }
+                }
+            }
+            FlexboxLayout {
+                flex-direction: Ui.row; flex-wrap: wrap; spacing: 0.4rem;
+                for f in App.focus: Chip { text: f.title; on: f.on; clicked => { App.act("focus", f.id); } }
+            }
+            if App.focus-note != "": NoticeBox { n: { icon: "warn", title: "", text: App.focus-note, progress: -1 }; }
+        }
+        area := Rectangle {
+            vertical-stretch: 1;
+            min-height: 0;
+            property <length> room: max(0px, (root.width - 74rem) / 2) + (App.small ? 0.9rem : 1.6rem);
+            property <length> usable: self.width - 2 * self.room;
+            property <length> left: App.wide ? (self.usable - 1.1rem) * 0.47 : self.usable;
+            // the list and the options scroll on their own, so the options stay beside the job
+            if App.wide || App.job == "": Scroll {
+                x: Ui.rtl && App.wide ? parent.width - self.width : 0px;
+                width: App.wide ? area.left + area.room + (Ui.rtl ? 0px : 0.7rem) : parent.width;
+                height: 100%;
+                VerticalLayout { padding-left: App.wide && Ui.rtl ? 0.2rem : area.room; padding-right: App.wide && !Ui.rtl ? 0.7rem : area.room; padding-bottom: 2rem; JobList { } }
+            }
+            if App.job != "": Scroll {
+                property <string> shown: App.job;
+                changed shown => { self.top = 0; }
+                x: App.wide && !Ui.rtl ? area.left + area.room + 1.1rem : 0px;
+                width: App.wide ? parent.width - area.left - area.room - 1.1rem : parent.width;
+                height: 100%;
+                VerticalLayout { padding-left: App.wide && !Ui.rtl ? 0px : area.room; padding-right: App.wide && Ui.rtl ? 0px : area.room; padding-bottom: 2rem; Detail { } }
+            }
+        }
+    }
+}
+
+export component Accounts inherits PageScroll {
+    Head { title: Ui.tr("Accounts"); text: Ui.tr("Play several villages one after another."); }
+    Panel { VerticalLayout { padding-top: 0.3rem; padding-bottom: 0.3rem; for r in App.account-options: Option { r: r; } } }
+    Panel {
+        VerticalLayout {
+            padding-bottom: 0.4rem;
+            PanelHead { title: Ui.tr("Your accounts"); if App.accounts.length > 0: Btn { kind: "bad"; text: Ui.tr("Forget all"); clicked => { App.act("forget", ""); } } }
+            if App.accounts.length == 0: VerticalLayout { padding: 1.2rem; padding-top: 0.6rem; Empty { text: Ui.tr("Switch this on, set how many accounts you have and press Start. The bot learns them from the Supercell ID list in the game."); } }
+            for a[i] in App.accounts: VerticalLayout {
+                Line { }
+                Rectangle {
+                    who := Beside {
+                        width: 100%;
+                        lead: 3.8rem;
+                        title: a.name + (a.playing ? " · " + Ui.tr("Playing") : ""); ink: a.playing ? Ui.good : Ui.ink;
+                        text: a.about; text-size: 0.88rem;
+                        Btn { kind: "quiet"; icon: "up"; label: Ui.tr("Move up"); enabled: i > 0; clicked => { App.act("up", i); } }
+                        Btn { kind: "quiet"; icon: "down"; label: Ui.tr("Move down"); enabled: i < App.accounts.length - 1; clicked => { App.act("down", i); } }
+                        Btn { text: Ui.tr("Its settings"); clicked => { App.act("ownset", a.name); } }
+                        Btn { kind: "quiet"; text: Ui.tr("Rename"); clicked => { App.act("rename", a.name); } }
+                    }
+                    height: who.height;
+                    Switch { x: Ui.rtl ? parent.width - self.width - 1.2rem : 1.2rem; on: a.on; label: Ui.tr("Play this account") + ": " + a.name; toggled(v) => { App.toggle("play:" + i, v); } }
+                }
+            }
+        }
+    }
+}
+
+export component Activity {
+    VerticalLayout {
+        property <length> room: max(0px, (root.width - 74rem) / 2);
+        padding-left: self.room + (App.small ? 0.9rem : 1.6rem);
+        padding-right: self.padding-left;
+        padding-top: App.small ? 0.9rem : 1.4rem;
+        padding-bottom: 1.4rem;
+        spacing: 1rem;
+        Head {
+            title: Ui.tr("Activity");
+            HorizontalLayout {
+                spacing: 0.4rem;
+                Chip { text: Ui.tr("Battles"); on: App.tab == "battles"; clicked => { App.act("tab", "battles"); } }
+                Chip { text: Ui.tr("Log"); on: App.tab == "log"; clicked => { App.act("tab", "log"); } }
+            }
+        }
+        if App.tab == "log": HorizontalLayout {
+            spacing: 0.6rem;
+            Select { text: Ui.tr(App.filter); label: Ui.tr("Show"); options: App.choices; wish: 11rem; open => { App.options("filter"); } chosen(i) => { App.choose("filter", i); } }
+            Field { horizontal-stretch: 1; value: App.look; icon: "search"; hint: Ui.tr("Search the log…"); label: Ui.tr("Search the log…"); typed(t) => { App.typed("look", t); } }
+            Btn { icon: "copy"; text: App.small ? "" : Ui.tr("Copy"); label: Ui.tr("Copy"); clicked => { App.act("copylog", ""); } }
+            Btn { icon: "folder"; text: App.small ? "" : Ui.tr("Open log folder"); label: Ui.tr("Open log folder"); clicked => { App.act("open", "logs"); } }
+        }
+        Panel {
+            vertical-stretch: 1;
+            min-height: 8rem;
+            clip: true;
+            if App.tab == "battles" && App.battles.length == 0: VerticalLayout { alignment: start; padding: 1.4rem; Empty { text: Ui.tr("No battles yet. Every attack shows here with its stars and loot."); } }
+            if App.tab == "battles": Scroll { x: 1px; y: 1px; width: parent.width - 2px; height: parent.height - 2px; for b[i] in App.battles: VerticalLayout { padding-left: 0.5rem; padding-right: 0.8rem; BattleLine { b: b; first: i == 0; } } }
+            if App.tab == "log" && App.log.length == 0: VerticalLayout { alignment: start; padding: 1.4rem; Empty { text: Ui.tr("Nothing here yet."); } }
+            if App.tab == "log": Rectangle {
+                x: 1rem; y: 0.7rem; width: parent.width - 1.4rem; height: parent.height - 1.4rem;
+                accessible-role: AccessibleRole.list; accessible-label: Ui.tr("Log");
+                list := ListView {
+                    property <int> lines: App.log.length;
+                    property <bool> at-end: true;
+                    width: 100%; height: 100%;
+                    vertical-scrollbar-policy: ScrollBarPolicy.always-off;
+                    horizontal-scrollbar-policy: ScrollBarPolicy.always-off;
+                    function end() { self.content-y = min(0px, self.visible-height - self.content-height); }
+                    init => { self.end(); }
+                    changed lines => { if (self.at-end) { self.end(); } }
+                    changed content-height => { if (self.at-end) { self.end(); } }
+                    scrolled => { self.at-end = self.content-y <= self.visible-height - self.content-height + 40px; }
+                    for l in App.log: HorizontalLayout {
+                        spacing: 0.7rem;
+                        Text { text: l.time; color: Ui.faint; font-size: 0.86rem; vertical-alignment: top; horizontal-stretch: 0; }
+                        Text { text: l.text; color: l.tone == 2 ? Ui.bad : l.tone == 1 ? Ui.good : Ui.ink; font-size: 0.86rem; wrap: word-wrap; vertical-alignment: top; horizontal-stretch: 1; width: list.visible-width - 5.6rem; }
+                    }
+                }
+                if list.content-height > list.visible-height + 1px: Rectangle {
+                    property <length> size: max(2.4rem, parent.height * (parent.height / list.content-height));
+                    x: parent.width - 6px; width: 6px; height: self.size; border-radius: 3px;
+                    y: (parent.height - self.size) * max(0, min(1, -list.content-y / (list.content-height - parent.height)));
+                    background: drag.has-hover || drag.pressed ? Ui.faint : Ui.line;
+                    drag := TouchArea { x: -6px; width: 16px; moved => { list.content-y = max(list.visible-height - list.content-height, min(0px, list.content-y - (self.mouse-y - self.pressed-y) * (list.content-height / list.visible-height))); list.at-end = list.content-y <= list.visible-height - list.content-height + 40px; } }
+                }
+            }
+        }
+    }
+}
+
+component EmulatorPart {
+    in property <length> side: 1.2rem;
+    VerticalLayout {
+        for r in App.emulator: Option { r: r; side: root.side; }
+        if App.searched && App.found.length == 0: VerticalLayout { padding-left: root.side; padding-right: root.side; padding-bottom: 0.7rem; Para { text: Ui.tr("No running emulator was found. Start yours and try again."); } }
+        for d in App.found: VerticalLayout {
+            padding-left: root.side; padding-right: root.side;
+            Line { }
+            Rectangle {
+                one := Beside {
+                    width: 100%;
+                    side: 0px; pad: 0.6rem; lead: 2.2rem;
+                    title: d.name;
+                    text: d.address; text-size: 0.88rem;
+                    Btn { text: Ui.tr("Use this one"); clicked => { App.act("use", d.address); } }
+                }
+                height: one.height;
+                Icon { x: Ui.rtl ? parent.width - self.width : 0px; name: "screen"; tint: Ui.soft; }
+            }
+        }
+        Line { }
+        VerticalLayout {
+            padding: 0.9rem; padding-left: root.side; padding-right: root.side; padding-bottom: 1.1rem;
+            FlexboxLayout {
+                flex-direction: Ui.row; flex-wrap: wrap; spacing: 0.6rem;
+                Btn { kind: "main"; text: Ui.tr("Check everything"); clicked => { App.act("check", ""); } }
+                Btn { text: Ui.tr("Find running emulators"); clicked => { App.act("find", ""); } }
+            }
+        }
+        for c in App.checks: VerticalLayout {
+            padding-left: root.side; padding-right: root.side;
+            Line { }
+            Rectangle {
+                check := Beside {
+                    width: 100%;
+                    side: 0px; pad: 0.55rem; lead: 2.2rem;
+                    title: c.title;
+                    text: c.text; text-size: 0.88rem;
+                    if c.fix != "": Btn { text: Ui.tr("Fix it"); clicked => { App.act("fix", c.fix); } }
+                }
+                height: check.height;
+                Icon { x: Ui.rtl ? parent.width - self.width : 0px; name: c.state == 1 ? "check" : c.state == 2 ? "cross" : "dots"; tint: c.state == 1 ? Ui.good : c.state == 2 ? Ui.bad : Ui.faint; }
+            }
+        }
+    }
+}
+
+export component Settings inherits PageScroll {
+    most: 60rem;
+    Head { title: Ui.tr("Settings"); }
+    Panel {
+        VerticalLayout {
+            PanelHead { title: Ui.tr("Emulator"); }
+            EmulatorPart { }
+            for r in App.farm: Option { r: r; }
+        }
+    }
+    Panel { VerticalLayout { padding-bottom: 0.4rem; PanelHead { title: Ui.tr("Look and language"); } for r in App.looks: Option { r: r; } } }
+    Panel {
+        VerticalLayout {
+            padding-bottom: 0.4rem;
+            PanelHead { title: Ui.tr("Phone and messages"); }
+            for r in App.phone: Option { r: r; }
+            if App.web != "": VerticalLayout {
+                Line { }
+                VerticalLayout { padding: 0.8rem; padding-left: 1.2rem; padding-right: 1.2rem; if App.web-note != "": Para { text: App.web-note; } Field { value: App.web; label: Ui.tr("Open on your phone:"); fixed: true; bare: true; } }
+            }
+        }
+    }
+    Panel {
+        VerticalLayout {
+            PanelHead { title: Ui.tr("Say it in your own words"); }
+            VerticalLayout {
+                padding: 1.2rem; padding-top: 0; spacing: 0.7rem;
+                Para { text: Ui.tr("For example: at least 5k dark, stop after 3 hours, only play at night. You see the changes before they are made."); }
+                HorizontalLayout {
+                    spacing: 0.6rem;
+                    goal := Field { horizontal-stretch: 1; label: Ui.tr("Your goal"); enter => { App.act("goal", self.text); } }
+                    Btn { icon: "wand"; text: Ui.tr("Show the changes"); clicked => { App.act("goal", goal.text); } }
+                }
+            }
+        }
+    }
+    Panel {
+        VerticalLayout {
+            PanelHead { title: Ui.tr("About"); }
+            Beside {
+                title: "Clash Rekt Bot " + App.version;
+                text: App.update-text;
+                Btn { text: App.update-ready ? Ui.tr("Update now") : Ui.tr("Look for updates"); clicked => { App.act(App.update-ready ? "update" : "lookup", ""); } }
+            }
+            for r in App.about: Option { r: r; }
+            Line { }
+            VerticalLayout {
+                padding: 0.9rem; padding-left: 1.2rem; padding-right: 1.2rem; padding-bottom: 1.1rem; spacing: 0.8rem;
+                FlexboxLayout {
+                    flex-direction: Ui.row; flex-wrap: wrap; spacing: 0.6rem;
+                    Btn { icon: "book"; text: Ui.tr("Help"); clicked => { App.act("open", "help"); } }
+                    Btn { text: "Discord"; clicked => { App.act("open", "discord"); } }
+                    Btn { text: "GitHub"; clicked => { App.act("open", "github"); } }
+                    if App.undo != "": Btn { text: App.undo; clicked => { App.act("undo", ""); } }
+                    if App.advanced: Btn { text: Ui.tr("Session replay"); clicked => { App.act("open", "replay"); } }
+                    if App.advanced: Btn { text: Ui.tr("Measure the scenery again"); clicked => { App.act("forgetzoom", ""); } }
+                    if App.advanced: Btn { text: Ui.tr("Run recovery"); enabled: App.active; clicked => { App.act("recovery", ""); } }
+                }
+                HorizontalLayout { alignment: Ui.rtl ? end : start; Rectangle { width: 9rem; height: 4.6rem; AboutSlint { width: 100%; height: 100%; } } }
+            }
+        }
+    }
+}
+
+export component Welcome inherits PageScroll {
+    most: 46rem;
+    Panel {
+        clip: true;
+        VerticalLayout {
+            if App.welcome == 0: Rectangle {
+                height: 15rem; background: @linear-gradient(180deg, Ui.sky1 0%, Ui.sky2 70%); clip: true;
+                Image { y: 0.6rem; width: 100%; height: 100%; source: App.village; image-fit: contain; }
+            }
+            VerticalLayout {
+                padding: 1.6rem; padding-top: 1.5rem; padding-bottom: 1.3rem; spacing: 1rem;
+                HorizontalLayout { spacing: 0.4rem; for i in 3: Rectangle { height: 0.35rem; border-radius: 0.17rem; background: (Ui.rtl ? 2 - i : i) <= App.welcome ? Ui.main : Ui.line; } }
+                VerticalLayout {
+                    spacing: 0.2rem;
+                    Title { font-size: 1.75rem; text: App.welcome == 0 ? Ui.tr("Welcome") : App.welcome == 1 ? Ui.tr("Your emulator") : Ui.tr("What should it do?"); }
+                    Para { font-size: 1rem; text: App.welcome == 0 ? Ui.tr("Three short steps and the bot can play for you.") : App.welcome == 1 ? Ui.tr("Open it with Clash of Clans inside, then let the bot look at it.") : Ui.tr("You can change all of this later under Jobs. Nothing is spent unless you switch it on."); }
+                }
+                if App.welcome == 0: VerticalLayout { for r in App.welcome-options: Option { r: r; side: 0px; } }
+                if App.welcome == 1: EmulatorPart { side: 0px; }
+                if App.welcome == 2: Panel { VerticalLayout { for j[i] in App.welcome-jobs: JobLine { j: j; first: i == 0; last: i == App.welcome-jobs.length - 1; opens: false; } } }
+                if App.welcome == 2: Para { text: Ui.tr("The bot shares anonymous statistics: attacks, loot and whether it runs. You can switch this off in Settings, under About, with Advanced on."); font-size: 0.86rem; }
+                HorizontalLayout {
+                    spacing: 0.6rem;
+                    alignment: Ui.rtl ? start : end;
+                    if App.welcome > 0 && !Ui.rtl: Btn { kind: "quiet"; text: Ui.tr("Back"); clicked => { App.act("step", "-1"); } }
+                    Btn { kind: "main"; text: App.welcome == 2 ? Ui.tr("Done") : Ui.tr("Next"); clicked => { App.act("step", "1"); } }
+                    if App.welcome > 0 && Ui.rtl: Btn { kind: "quiet"; text: Ui.tr("Back"); clicked => { App.act("step", "-1"); } }
+                }
+            }
+        }
+    }
+}

@@ -40,11 +40,11 @@ Farming loot, emptying collectors, keeping builders and the lab busy and answeri
 
 ## New in version 3
 
-Version 3 is written from scratch in Rust, with a new window. It does what version 2 did, and your settings and accounts come along.
+Version 3 is written from scratch in Rust, window included. It does what version 2 did, and your settings and accounts come along.
 
 - **One small program.** No Python and no setup at the first start. The Windows installer is 33 MB instead of 61 MB.
-- **Light.** It waits with about 6 MB of memory instead of about 620 MB, and reads a screen about 6 times faster with less than half the CPU work (measured on one PC with 15 screenshots, version 2.1.37 against 3.0). With the window closed it keeps working near the clock.
-- **A new window.** Five pages: Home, Jobs, Accounts, Activity and Settings. You see what most people need; the **Advanced** switch shows every option.
+- **Light.** About 10 MB of memory with the window open and 6 MB with it closed, instead of about 620 MB. At rest it uses no processor time. It reads a screen about 6 times faster with less than half the CPU work (measured on one PC with 15 screenshots, version 2.1.37 against 3.0). With the window closed it keeps working near the clock.
+- **A native window.** The program draws it itself on Windows, macOS and Linux, without a browser inside. Five pages: Home, Jobs, Accounts, Activity and Settings. You see what most people need; the **Advanced** switch shows every option.
 - **A check that explains itself.** **Check everything** tests the emulator, the game, the screen size and the language, and says what to do.
 - **Wall upgrades rebuilt.** The bot checks that the menu is really open, looks again before every tap, and reads the price before it confirms.
 
@@ -85,7 +85,7 @@ Every file is on the **[latest release](https://github.com/PriyanshuGeTRekT/Clas
 Three short steps: language, emulator, and what the bot should do. Nothing else on your system is changed and no admin rights are needed.
 
 - **adb** (Google's program that talks to Android) comes with the Windows installer. With the zip and on macOS the bot gets it from Google once, about 15 MB, unless it is on your computer already.
-- **Linux** needs WebKitGTK 4.1 for the window (`libwebkit2gtk-4.1-0`, installed by the .deb). Without a screen, start it with `--headless` and use the web page.
+- **Linux** needs nothing special for the window: it works on X11 and Wayland. Without a screen, start it with `--headless` and use the web page.
 
 Where the app keeps its files (settings and logs):
 - **Windows:** inside its install folder.
@@ -386,7 +386,7 @@ Not in the list? Ask in the help forum on [our Discord server](https://discord.g
 | Taps land in the wrong place | Same as above. Also check the game language is **English**. |
 | **MuMu Player 12**: the bot never finds the village, or stops with *"Clash of Clans is running on Android display …"* | MuMu's keep-alive option gives every app its own display, and the bot can only see the main one. In MuMu open **Settings → Other**, turn off **Keep running in the background**, restart MuMu and press Start again. |
 | macOS says the script "can't be opened" | Close the message, go to **System Settings → Privacy & Security**, scroll down and click **Open Anyway**. On macOS 14 or older you can also right-click **Start Clash Rekt Bot.command** → **Open** → **Open**. |
-| Linux: window doesn't open | Install WebKitGTK: `sudo apt install libwebkit2gtk-4.1-0`, or start it with `--headless` and open the web page. |
+| Linux: window doesn't open | The bot then opens its page in your browser by itself. You can also start it with `--headless`. |
 | **Accounts**: the bot opens the Supercell ID screen but finds no accounts (seen on MEmu) | On some emulators the account list is missing from normal screenshots. Since 2.1.6 the bot reads it from a short screen recording instead and says so in the log. Each account must already be in the game's **Switch ID** list (Settings → Supercell ID). |
 | A troop stays in the battle bar after the attack (for example 1 of 17 Dragons) | Since 2.1.21, with every strategy except 50% Loot Maxxing, the bot reads the whole bar, every page of a scrolling bar, again during the battle and plays what is left, including cards it has no picture for (new or event troops, Clan Castle troops) and heroes. Fixed in 2.1.9 for **50% Loot Maxxing**: the bot reads the bar again after dropping and plays whatever the game refused, on another spot. If a card still stays, the log says *"Still not deployed after every try"*; send that log and the screenshot. |
 | Spells land away from the troops, or all at once on the Town Hall | Fixed in 2.1.10 for **50% Loot Maxxing**, and in 2.1.21 for spells the other strategies (or a CSV script) don't place themselves: each is cast when it is useful, Rage, Haste and Heal on the troops, Freeze and the like just ahead of them, Clone on the troops right after they go in, Revive late. Earthquake and Lightning still go on the Town Hall. If a spell can't be cast, the first failed try is saved as `runtime/logs/spell_not_cast_*.png`, and after 3 tries the log says it was left. |
@@ -400,7 +400,7 @@ All paths are inside the app's folder (see [First start](#first-start) for where
 - **Logs and screenshots:** `runtime/logs/`. Each session's log is kept for 7 days.
 - **Updates:** `.crb/updates/` (the previous version for **Go back**, and `updater.log`).
 
-**Community statistics** are sent only after you agreed: the window asks once. (Who came from version 2 keeps the choice made there; it was on by default since 2.1.33.) When they are on, the app registers with `clashvip.io` and uses an installation ID and token to report the app version, whether the bot is idle, running or paused, completed attacks and loot totals. It queues reports locally when offline. To stop reporting and clear the queue, turn off **Settings → About → Share community statistics**. Previously submitted totals remain. The local preference and queue are in `runtime/community-stats.json` and `runtime/community-stats.sqlite3`. Keep the database private.
+**Community statistics** are **on by default** (since 2.1.33); a choice you made in version 2 is kept, and the first steps in the app say so. The app registers with `clashvip.io` and uses an installation ID and token to report the app version, whether the bot is idle, running or paused, completed attacks and loot totals. It queues reports locally when offline. To stop reporting and clear the queue, switch on **Advanced**, then turn off **Settings → About → Share community statistics**. Previously submitted totals remain. The local preference and queue are in `runtime/community-stats.json` and `runtime/community-stats.sqlite3`. Keep the database private.
 
 The updater checks GitHub for releases. You can turn that off under **Settings → About**. Telegram and Discord notifications are optional [Smart features](#smart-features-all-optional). **Join our Discord** opens the invite in your browser.
 
@@ -412,7 +412,7 @@ The updater checks GitHub for releases. You can turn that off under **Settings �
 
 ## Build from source
 
-You need [Rust](https://rustup.rs) and a C compiler. On Linux also `libwebkit2gtk-4.1-dev libgtk-3-dev libayatana-appindicator3-dev libxdo-dev`.
+You need [Rust](https://rustup.rs) and a C compiler. On Linux also `libfontconfig-dev libxkbcommon-dev`.
 
 ```bash
 git clone https://github.com/PriyanshuGeTRekT/Clashofclans-REKTBOT.git
@@ -467,7 +467,7 @@ More videos on the [GET REKT YouTube channel](https://www.youtube.com/channel/UC
 
 You can use the covered code for free for personal, noncommercial purposes, make private changes and submit contributions here. Resale, redistribution and rebranding require prior written permission. Please link to the [official releases](https://github.com/PriyanshuGeTRekT/Clashofclans-REKTBOT/releases) when sharing the bot.
 
-See the [personal use license](source/LICENSE.txt) and [third-party notices](source/THIRD_PARTY_NOTICES.txt). The license covers only material the maintainer has the rights to license. GitHub's public viewing and forking rights remain unchanged.
+See the [personal use license](source/LICENSE.txt) and [third-party notices](source/THIRD_PARTY_NOTICES.txt). The license covers only material the maintainer has the rights to license. GitHub's public viewing and forking rights remain unchanged. The window is made with [Slint](https://slint.dev), used under its royalty-free license.
 
 ## Contributing
 

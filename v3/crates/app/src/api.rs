@@ -205,6 +205,7 @@ const PLACES: &[(&str, &str)] = &[
     ("help", "https://github.com/PriyanshuGeTRekT/Clashofclans-REKTBOT#readme"),
     ("discord", "https://discord.gg/AA4f52nqcj"),
     ("github", "https://github.com/PriyanshuGeTRekT/Clashofclans-REKTBOT"),
+    ("slint", "https://slint.dev"),
     ("releases", "https://github.com/PriyanshuGeTRekT/Clashofclans-REKTBOT/releases"),
 ];
 

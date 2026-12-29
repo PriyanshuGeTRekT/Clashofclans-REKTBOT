@@ -8,7 +8,7 @@ pub struct Prefs(Mutex<Map<String, Value>>);
 fn defaults() -> Value {
     json!({
         "theme": "auto", "scale": 1, "language": "en", "advanced": false, "tray": true, "autostart": false, "saver": false,
-        "welcomed": false, "community_seen": false, "width": 1180, "height": 800,
+        "welcomed": false, "width": 1180, "height": 800,
     })
 }
 

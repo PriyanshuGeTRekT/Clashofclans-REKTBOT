@@ -1,0 +1,197 @@
+// The window: the menu at the side, one page, dialogs over it, and the icon near the clock.
+import { Palette } from "std-widgets.slint";
+import { Ui } from "theme.slint";
+import { Txt, Para, Title, Icon, Btn, Switch, Field, Panel, Line, Press, Scroll } from "controls.slint";
+import { App } from "data.slint";
+import { FactLine } from "rows.slint";
+import { Home, Jobs, Accounts, Activity, Settings, Welcome } from "pages.slint";
+export { Ui, App }
+
+component Menu {
+    property <bool> slim: App.small;
+    width: slim ? 4.2rem : 13.6rem;
+    Rectangle { background: Ui.panel; }
+    Rectangle { x: Ui.rtl ? 0px : parent.width - 1px; width: 1px; background: Ui.line; }
+    VerticalLayout {
+        padding: root.slim ? 0.6rem : 0.75rem; padding-top: 1.1rem; padding-bottom: 0.9rem;
+        spacing: 0.2rem;
+        GridLayout {
+            spacing: 0.6rem; padding-left: root.slim ? 0.35rem : 0.5rem; padding-right: self.padding-left; padding-bottom: 1.1rem;
+            Image { row: 0; col: Ui.rtl ? 1 : 0; source: @image-url("art/logo.svg"); width: 2.3rem; height: 2.3rem; horizontal-stretch: 0; accessible-role: none; }
+            Title { row: 0; col: Ui.rtl ? 0 : 1; horizontal-stretch: 1; text: root.slim ? "" : "Clash Rekt Bot"; font-size: 1.06rem; wrap: no-wrap; }
+        }
+        for p in App.pages: Rectangle {
+            property <bool> here: App.page == p.id;
+            property <color> ink: self.here ? Ui.panel : t.hover ? Ui.ink : Ui.soft;
+            height: 2.75rem;
+            border-radius: 10px;
+            background: self.here ? Ui.ink : t.hover ? Ui.sunk : transparent;
+            accessible-role: tab; accessible-label: p.title; accessible-item-selected: self.here;
+            accessible-action-default => { App.act("go", p.id); }
+            Icon { x: root.slim ? (parent.width - self.width) / 2 : Ui.rtl ? parent.width - self.width - 0.7rem : 0.7rem; name: p.icon; tint: parent.ink; }
+            if !root.slim: Txt { x: Ui.rtl ? 0.7rem : 2.9rem; width: parent.width - 3.6rem; height: 100%; text: p.title; font-weight: 700; color: parent.ink; overflow: elide; }
+            if p.dot: Rectangle { x: Ui.rtl ? 0.7rem : parent.width - self.width - 0.7rem; y: root.slim ? 0.5rem : (parent.height - self.height) / 2; width: 0.55rem; height: 0.55rem; border-radius: 0.28rem; background: Ui.main; }
+            t := Press { width: 100%; height: 100%; stay: true; clicked => { App.act("go", p.id); } }
+        }
+        Rectangle { vertical-stretch: 1; }
+        if App.active && App.page != "home": VerticalLayout {
+            spacing: 0.6rem; padding-bottom: 0.7rem;
+            if !root.slim: Txt { text: App.phase-text; color: App.phase == "running" ? Ui.good : Ui.warn; font-weight: 700; font-size: 0.88rem; }
+            Btn { icon: "stop"; text: root.slim ? "" : Ui.tr("Stop"); label: Ui.tr("Stop"); enabled: !App.stopping; clicked => { App.act("stop", ""); } }
+        }
+        Line { }
+        GridLayout {
+            padding-top: 0.8rem; padding-left: root.slim ? 0.05rem : 0.7rem; padding-right: root.slim ? 0px : 0.7rem;
+            Txt { row: 0; col: Ui.rtl ? 1 : 0; horizontal-stretch: 1; text: root.slim ? "" : Ui.tr("Advanced"); font-weight: 700; color: Ui.soft; overflow: elide; }
+            Switch { row: 0; col: Ui.rtl ? 0 : 1; on: App.advanced; label: Ui.tr("Advanced"); toggled(v) => { App.toggle("p:advanced", v); } }
+        }
+    }
+}
+
+component Tiles {
+    // small pictures to tick, in groups
+    VerticalLayout {
+        for g in App.tiles: VerticalLayout {
+            if g.title != "": Title { text: g.title; height: 2.9rem; }
+            Rectangle {
+                property <int> columns: max(1, floor((self.width + 0.45rem) / 9.4rem));
+                property <length> cell: (self.width - (self.columns - 1) * 0.45rem) / self.columns;
+                height: ceil(g.tiles.length / self.columns) * 3.55rem;
+                for t[i] in g.tiles: Rectangle {
+                    property <int> place: mod(i, parent.columns);
+                    x: (Ui.rtl ? parent.columns - 1 - self.place : self.place) * (parent.cell + 0.45rem);
+                    y: floor(i / parent.columns) * 3.55rem;
+                    width: parent.cell;
+                    height: 3.1rem;
+                    border-radius: 10px;
+                    border-width: t.on ? 2px : 1px;
+                    border-color: t.on ? Ui.good : c.hover ? Ui.faint : Ui.line;
+                    background: t.on ? Ui.good-soft : Ui.sunk;
+                    accessible-role: checkbox; accessible-label: t.title + " " + t.count; accessible-checkable: true; accessible-checked: t.on;
+                    accessible-action-default => { App.act("tile", t.name); }
+                    if t.picture.width > 0: Image { x: Ui.rtl ? parent.width - self.width - 0.5rem : 0.5rem; width: 2.3rem; height: 2rem; source: t.picture; image-fit: contain; }
+                    Txt {
+                        x: Ui.rtl ? 1.7rem : t.picture.width > 0 ? 3.2rem : 0.7rem; width: parent.width - (t.picture.width > 0 ? 4.9rem : 2.4rem); height: 100%;
+                        text: t.title + (t.count == "" ? "" : " × " + t.count); font-size: 0.93rem; font-weight: t.on ? 700 : 400; wrap: word-wrap; overflow: elide;
+                    }
+                    if t.on: Icon { x: Ui.rtl ? 0.4rem : parent.width - self.width - 0.4rem; size: 1.1rem; name: "check"; tint: Ui.good; }
+                    c := Press { width: 100%; height: 100%; layer: 1; clicked => { App.act("tile", t.name); } }
+                }
+            }
+        }
+        if App.tiles.length == 0: Para { text: Ui.tr("Nothing found."); }
+    }
+}
+
+component Dialog {
+    property <bool> tall: App.dialog == "pick";
+    Rectangle { background: #0a0e08aa; TouchArea { clicked => { App.act("close", ""); } scroll-event(e) => { return accept; } } }
+    keys := FocusScope {
+        focus-on-click: false; focus-on-tab-navigation: false;
+        key-pressed(e) => { if (e.text == Key.Escape) { App.act("close", ""); return accept; } return reject; }
+        box := Rectangle {
+            width: min(root.width - 2.4rem, root.tall ? 46rem : 32rem);
+            height: root.tall ? root.height - 3rem : min(root.height - 2.4rem, inside.preferred-height);
+            border-radius: 18px; background: Ui.panel; border-width: 1px; border-color: Ui.line;
+            accessible-role: groupbox; accessible-label: App.dialog-title;
+            TouchArea { }
+            inside := VerticalLayout {
+                VerticalLayout {
+                    padding: 1.4rem; padding-top: 1.2rem; padding-bottom: 0.9rem; spacing: 0.6rem;
+                    Title { text: App.dialog-title; font-size: 1.13rem; }
+                    if App.dialog-text != "": Para { text: App.dialog-text; font-size: 1rem; }
+                    if App.dialog == "rename": name := Field { layer: 1; value: App.dialog-value; label: Ui.tr("Name"); typed(t) => { App.typed("dialog", t); } enter => { App.act("yes", ""); } init => { self.take-focus(); } }
+                    if root.tall && App.tiles-search: Field { layer: 1; icon: "search"; hint: Ui.tr("Search"); label: Ui.tr("Search"); typed(t) => { App.typed("tiles", t); } init => { self.take-focus(); } }
+                }
+                if App.dialog == "goal": VerticalLayout { padding-left: 0.6rem; padding-right: 0.6rem; padding-bottom: 0.6rem; for f[i] in App.dialog-facts: FactLine { title: f.title; value: f.value; first: i == 0; } }
+                if root.tall: Scroll { vertical-stretch: 1; min-height: 0; VerticalLayout { padding-left: 1.4rem; padding-right: 1.4rem; padding-bottom: 1rem; Tiles { } } }
+                if root.tall && App.tiles-free: VerticalLayout { padding-left: 1.4rem; padding-right: 1.4rem; padding-bottom: 0.9rem; Field { layer: 1; value: App.tiles-other; hint: Ui.tr("Other names, separated by commas"); label: Ui.tr("Other names, separated by commas"); typed(t) => { App.typed("other", t); } } }
+                Line { }
+                HorizontalLayout {
+                    padding: 0.9rem; padding-left: 1.4rem; padding-right: 1.4rem; spacing: 0.6rem;
+                    if Ui.rtl: Btn { layer: 1; kind: "main"; text: App.dialog-yes; clicked => { App.act("yes", ""); } init => { if (App.dialog == "goal") { self.focus(); } } }
+                    if Ui.rtl: Btn { layer: 1; text: Ui.tr("Cancel"); clicked => { App.act("close", ""); } init => { if (App.dialog == "sure") { self.focus(); } } }
+                    if root.tall && !Ui.rtl: Btn { layer: 1; kind: "quiet"; text: Ui.tr("Clear"); clicked => { App.act("clear", ""); } }
+                    Rectangle { horizontal-stretch: 1; }
+                    if root.tall && Ui.rtl: Btn { layer: 1; kind: "quiet"; text: Ui.tr("Clear"); clicked => { App.act("clear", ""); } }
+                    if !Ui.rtl: Btn { layer: 1; text: Ui.tr("Cancel"); clicked => { App.act("close", ""); } init => { if (App.dialog == "sure") { self.focus(); } } }
+                    if !Ui.rtl: Btn { layer: 1; kind: "main"; text: App.dialog-yes; clicked => { App.act("yes", ""); } init => { if (App.dialog == "goal") { self.focus(); } } }
+                }
+            }
+        }
+    }
+}
+
+export component Main inherits Window {
+    in property <string> font;
+    callback resized();
+    callback key(string, bool) -> bool;
+    title: "Clash Rekt Bot";
+    icon: @image-url("art/logo.svg");
+    background: Ui.bg;
+    default-font-family: font;
+    default-font-size: 15px * Ui.scale;
+    min-width: 480px;
+    min-height: 480px;
+    preferred-width: 1180px;
+    preferred-height: 800px;
+    changed width => { self.resized(); }
+    out property <float> room: self.width / 1px / Ui.scale;
+    forward-focus: keys;
+    out property <bool> system-dark: Palette.color-scheme == ColorScheme.dark;
+    changed system-dark => { self.system-look(); }
+    callback system-look();
+    public function copy(text: string) { clip.text = text; clip.select-all(); clip.copy(); clip.text = ""; }
+    clip := TextInput { visible: false; width: 0; height: 0; accessible-role: none; }
+    /// Nothing special has the keyboard any more: what was typed is finished, and the keys of the window work.
+    public function rest() { keys.focus(); }
+    keys := FocusScope {
+        focus-on-tab-navigation: false;
+        key-pressed(e) => { return root.key(e.text, e.modifiers.control) ? accept : reject; }
+        if App.page == "welcome": Welcome { width: 100%; height: 100%; }
+        if App.page != "welcome": Menu { x: Ui.rtl ? parent.width - self.width : 0px; height: 100%; }
+        Rectangle {
+            property <length> menu: App.page == "welcome" ? 0px : App.small ? 4.2rem : 13.6rem;
+            x: Ui.rtl ? 0px : self.menu;
+            width: parent.width - self.menu;
+            height: 100%;
+            if App.page == "home": Home { width: 100%; height: 100%; }
+            if App.page == "jobs": Jobs { width: 100%; height: 100%; }
+            if App.page == "accounts": Accounts { width: 100%; height: 100%; }
+            if App.page == "activity": Activity { width: 100%; height: 100%; }
+            if App.page == "settings": Settings { width: 100%; height: 100%; }
+        }
+    }
+    if App.dialog != "": Dialog { width: 100%; height: 100%; }
+    if App.toast != "": Rectangle {
+        width: min(note.preferred-width + 2.2rem, root.width * 0.9);
+        height: 2.7rem;
+        y: root.height - 4.1rem;
+        border-radius: 10px;
+        background: Ui.ink;
+        note := Txt { width: parent.width - 2.2rem; height: 100%; text: App.toast; color: Ui.panel; font-weight: 700; horizontal-alignment: center; overflow: elide; accessible-role: AccessibleRole.text; }
+    }
+}
+
+export component Tray inherits SystemTrayIcon {
+    in property <string> tip;
+    in property <string> open;
+    in property <string> start;
+    in property <string> pause;
+    in property <string> quit;
+    in property <bool> running;
+    in property <image> picture;
+    callback act(string);
+    icon: picture;
+    tooltip: tip;
+    title: "Clash Rekt Bot";
+    clicked => { root.act("open"); }
+    Menu {
+        MenuItem { title: root.open; activated => { root.act("open"); } }
+        MenuSeparator { }
+        MenuItem { title: root.start; activated => { root.act("start"); } }
+        MenuItem { title: root.pause; enabled: root.running; activated => { root.act("pause"); } }
+        MenuSeparator { }
+        MenuItem { title: root.quit; activated => { root.act("quit"); } }
+    }
+}

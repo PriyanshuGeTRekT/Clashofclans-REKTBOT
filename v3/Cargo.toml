@@ -16,3 +16,7 @@ opt-level = 3
 lto = "thin"
 codegen-units = 4
 strip = true
+
+# the code made from ui/*.slint is large and never busy
+[profile.release.package.window]
+opt-level = "s"

@@ -11,7 +11,7 @@
     battles: running ? [b(2, [812300, 790100, 6120], 16, 2), b(1, [540200, 611900, 3900], 15, 6), b(3, [1204500, 1180300, 9400], 14, 11), b(1, [498000, 520700, 2100], 15, 15), b(0, [120500, 98000, 400], 17, 20), b(2, [903100, 870000, 7300], 16, 24)] : [],
     problem: { text: 'The emulator does not answer', help: 'Open it, wait until Android has started and press Start again.' }, accounts: q.has('accounts') ? [{ name: 'Main', enabled: true, own: 0 }, { name: 'Second', enabled: true, own: 4 }, { name: 'Mini', enabled: false, own: 0 }] : [],
     scripts: ['PHMOD-DragLoon'], update: q.has('update') ? { version: '3.0.1' } : null, community: false, languages: [['en', 'English'], ['de', 'Deutsch'], ['fa', 'فارسی']],
-    prefs: { theme: q.get('theme') || 'auto', advanced: q.has('advanced'), scale: +q.get('scale') || 1, language: q.get('lang') || 'en', tray: true, community_seen: true }, checks: [],
+    prefs: { theme: q.get('theme') || 'auto', advanced: q.has('advanced'), scale: +q.get('scale') || 1, language: q.get('lang') || 'en', tray: true }, checks: [],
   };
   const values = { COLLECT_RESOURCES: true, AUTO_UPGRADE_BUILDINGS: true, DONATE_ENABLED: true, BB_ATTACKS_ENABLED: true, ATTACK_MIN_GOLD: 400000, ATTACK_MIN_ELIXIR: 400000, SCHED_BREAKS_ENABLED: true };
   const log = ['[SEARCH]G:812300 E:790100 D:6120', '[SEARCH]Loot good. Attacking', '[BATTLE] Result: 2 star(s), loot 812300/790100/6120 (edragon)', '[HOME]Home Village confirmed', '[ARMY]Edit Army button not found'].map((l, i) => `12:0${i}:10 ${l}`);

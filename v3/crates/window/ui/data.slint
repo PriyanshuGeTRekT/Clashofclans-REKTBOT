@@ -1,0 +1,129 @@
+// What the program tells the window. Everything here is filled by src/ui/*.rs.
+export struct Row {
+    kind: string, // head, switch, select, number, text, secret, pick, plans, link, words
+    key: string, title: string, help: string, label: string,
+    own: bool, on: bool, small: bool, wide: bool, first: bool,
+    text: string, index: int,
+}
+export struct Page { id: string, icon: string, title: string, dot: bool }
+export struct Job { id: string, icon: string, title: string, say: string, master: string, on: bool, away: bool }
+export struct JobGroup { title: string, jobs: [Job] }
+export struct Choice { id: string, title: string, on: bool }
+export struct Plan { id: string, title: string, picture: image, on: bool }
+export struct Battle { stars: int, gold: string, elixir: string, dark: string, about: string, ago: string }
+export struct Due { icon: string, title: string, at: string }
+export struct Fact { title: string, value: string }
+export struct Notice { id: string, icon: string, tone: int, title: string, text: string, progress: float, yes: string, yes-do: string, no: string, no-do: string }
+export struct Account { name: string, on: bool, playing: bool, about: string }
+export struct Check { title: string, text: string, state: int, fix: string }
+export struct Found { name: string, address: string }
+export struct Tile { name: string, title: string, picture: image, on: bool, count: string }
+export struct TileGroup { title: string, tiles: [Tile] }
+export struct LogLine { time: string, text: string, tone: int }
+
+export global App {
+    // what the person does
+    callback act(string, string);
+    callback toggle(string, bool);
+    callback enter(string, string);
+    callback choose(string, int);
+    callback step(string, int);
+    callback options(string);
+    callback typed(string, string);
+    in property <[string]> choices; // of the list that opens now
+
+    in-out property <string> page: "home";
+    in property <[Page]> pages;
+    in property <bool> advanced;
+    in property <float> room; // the width of the window in pixels at normal text size
+    out property <bool> wide: room > 1020;
+    out property <bool> small: room <= 760;
+    in property <string> version;
+
+    // home
+    in property <string> phase: "stopped";
+    in property <string> phase-text;
+    in property <string> clock;
+    in property <string> headline;
+    in property <string> subline;
+    in property <bool> active;
+    in property <bool> paused;
+    in property <bool> stopping;
+    in property <bool> has-live;
+    in property <image> live;
+    in property <image> village;
+    in property <[Notice]> notices;
+    in property <string> gold;
+    in property <string> gold-hour;
+    in property <string> elixir;
+    in property <string> elixir-hour;
+    in property <string> dark;
+    in property <string> dark-hour;
+    in property <string> attacks;
+    in property <string> stars-average;
+    in property <[Battle]> latest;
+    in property <bool> more-battles;
+    in property <[Due]> next;
+    in property <[Fact]> facts;
+
+    // jobs
+    in property <[JobGroup]> groups;
+    in property <[Choice]> focus;
+    in property <string> focus-note;
+    in property <string> account; // whose settings are shown
+    in property <bool> has-accounts;
+    in property <string> find;
+    in property <string> job;
+    in property <string> job-title;
+    in property <string> job-about;
+    in property <string> job-spends;
+    in property <string> job-master;
+    in property <bool> job-on;
+    in property <[Row]> options-of-job;
+    in property <[Plan]> plans;
+    in property <[string]> needs;
+
+    // accounts
+    in property <[Row]> account-options;
+    in property <[Account]> accounts;
+
+    // activity
+    in property <string> tab: "battles";
+    in property <[Battle]> battles;
+    in property <[LogLine]> log;
+    in property <string> filter;
+    in property <string> look;
+
+    // settings
+    in property <[Row]> emulator;
+    in property <[Row]> farm;
+    in property <[Row]> looks;
+    in property <[Row]> phone;
+    in property <[Row]> about;
+    in property <[Found]> found;
+    in property <bool> searched;
+    in property <[Check]> checks;
+    in property <string> web;
+    in property <string> web-note;
+    in property <string> update-text;
+    in property <bool> update-ready;
+    in property <string> undo;
+
+    // first start
+    in property <int> welcome;
+    in property <[Row]> welcome-options;
+    in property <[Job]> welcome-jobs;
+
+    // dialogs
+    in property <string> dialog; // sure, rename, goal, pick
+    in property <string> dialog-title;
+    in property <string> dialog-text;
+    in property <string> dialog-yes;
+    in property <string> dialog-value;
+    in property <[Fact]> dialog-facts;
+    in property <[TileGroup]> tiles;
+    in property <bool> tiles-search;
+    in property <bool> tiles-free;
+    in property <string> tiles-other;
+    in property <string> toast;
+}

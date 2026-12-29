@@ -1,0 +1,461 @@
+// The controls of the window. All work with the mouse, with Tab and Enter, and tell a screen reader what they are.
+import { Ui } from "theme.slint";
+
+export component Txt inherits Text {
+    color: Ui.ink;
+    font-size: 1rem;
+    horizontal-alignment: Ui.start;
+    vertical-alignment: center;
+}
+
+/// A text that may take several lines.
+export component Para inherits Txt {
+    color: Ui.soft;
+    font-size: 0.92rem;
+    wrap: word-wrap;
+    vertical-alignment: top;
+}
+
+export component Title inherits Txt {
+    font-weight: 700;
+    wrap: word-wrap;
+}
+
+export component Icon inherits Rectangle {
+    in property <string> name;
+    in property <color> tint: Ui.ink;
+    in property <length> size: 1.45rem;
+    width: size;
+    height: size;
+    Path {
+        width: root.size;
+        height: root.size;
+        viewbox-width: 24;
+        viewbox-height: 24;
+        commands: Ui.icon(root.name);
+        stroke: root.tint;
+        stroke-width: root.size * 1.8 / 24;
+        stroke-line-cap: round;
+        stroke-line-join: round;
+    }
+}
+
+/// Mouse, keyboard and the ring that shows where the keyboard is.
+export component Press {
+    in property <bool> enabled: true;
+    in property <int> layer;
+    in property <length> radius: 10px;
+    in property <bool> tab: true;
+    /// Keeps the keyboard focus although the page beside it changes.
+    in property <bool> stay;
+    out property <bool> hover: ta.has-hover;
+    out property <bool> down: ta.pressed;
+    callback clicked();
+    callback key(string) -> bool;
+    public function take-focus() { fs.focus(); }
+    forward-focus: fs;
+    fs := FocusScope {
+        enabled: root.enabled && root.tab && root.layer == Ui.layer;
+        focus-on-click: false;
+        key-pressed(e) => {
+            if (e.text == " " || e.text == Key.Return) {
+                root.clicked();
+                if (root.stay) { fs.focus(); }
+                return accept;
+            }
+            return !e.modifiers.control && root.key(e.text) ? accept : reject;
+        }
+    }
+    ta := TouchArea {
+        enabled: root.enabled;
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+    if fs.has-focus: Rectangle {
+        x: -3px;
+        y: -3px;
+        width: parent.width + 6px;
+        height: parent.height + 6px;
+        border-radius: root.radius + 3px;
+        border-width: 2.5px;
+        border-color: Ui.focus;
+    }
+}
+
+export component Btn {
+    in property <string> text;
+    in property <string> icon;
+    in property <string> label: text;
+    in property <string> kind; // main, quiet, bad, glass (on the picture)
+    in property <bool> big;
+    in property <bool> enabled: true;
+    in property <int> layer;
+    callback clicked();
+    forward-focus: p;
+    accessible-role: button;
+    accessible-label: label;
+    accessible-enabled: enabled;
+    accessible-action-default => { root.clicked(); }
+    horizontal-stretch: 0;
+    vertical-stretch: 0;
+    min-height: big ? 3.3rem : 2.6rem;
+    property <color> ink: kind == "main" ? Ui.on-main : kind == "bad" ? Ui.bad : kind == "quiet" && !p.hover ? Ui.soft : kind == "glass" ? (Ui.dark ? #fff : #17301a) : Ui.ink;
+    opacity: enabled ? 1 : 0.5;
+    Rectangle {
+        border-radius: root.big ? 12px : 10px;
+        border-width: root.kind == "" || Ui.contrast ? 1px : 0px;
+        border-color: p.hover && !Ui.contrast ? Ui.faint : Ui.line;
+        background: root.kind == "main" ? (p.hover ? Ui.main2 : Ui.main)
+            : root.kind == "glass" ? (Ui.contrast ? #000 : Ui.dark ? (p.hover ? #ffffff38 : #ffffff1f) : (p.hover ? #fff : #ffffffb8))
+            : root.kind == "quiet" || root.kind == "bad" ? (p.hover ? Ui.sunk : transparent) : Ui.panel;
+        animate background { duration: Ui.quick; }
+        HorizontalLayout {
+            padding-left: root.text == "" ? 0.6rem : root.big ? 1.6rem : 0.95rem;
+            padding-right: self.padding-left;
+            spacing: 0.5rem;
+            alignment: center;
+            if root.icon != "" && !Ui.rtl: VerticalLayout { alignment: center; Icon { name: root.icon; tint: root.ink; } }
+            if root.text != "": Txt { text: root.text; color: root.ink; font-weight: 700; font-size: root.big ? 1.13rem : 1rem; horizontal-alignment: center; }
+            if root.icon != "" && Ui.rtl: VerticalLayout { alignment: center; Icon { name: root.icon; tint: root.ink; } }
+        }
+    }
+    p := Press { width: 100%; height: 100%; enabled: root.enabled; layer: root.layer; clicked => { root.clicked(); } }
+}
+
+/// Text that does something.
+export component Link {
+    in property <string> text;
+    in property <int> layer;
+    callback clicked();
+    accessible-role: button;
+    accessible-label: text;
+    accessible-action-default => { root.clicked(); }
+    horizontal-stretch: 0;
+    min-height: t.preferred-height + 2px;
+    min-width: t.preferred-width;
+    t := Txt { width: 100%; text: root.text; color: Ui.link; font-weight: 700; }
+    Rectangle { x: 0; y: parent.height - 1.5px; width: 100%; height: 1.5px; background: Ui.link; opacity: p.hover ? 1 : 0.55; }
+    p := Press { width: 100%; height: 100%; radius: 4px; layer: root.layer; clicked => { root.clicked(); } }
+}
+
+export component Switch {
+    in property <bool> on;
+    in property <string> label;
+    in property <int> layer;
+    callback toggled(bool);
+    accessible-role: switch;
+    accessible-label: label;
+    accessible-checkable: true;
+    accessible-checked: on;
+    accessible-action-default => { root.toggled(!root.on); }
+    width: 2.9rem;
+    height: 1.7rem;
+    Rectangle {
+        border-radius: self.height / 2;
+        background: root.on ? Ui.switch-on : Ui.off;
+        border-width: Ui.contrast ? 2px : 0px;
+        border-color: #fff;
+        animate background { duration: Ui.quick; }
+        Rectangle {
+            width: 1.3rem;
+            height: 1.3rem;
+            border-radius: self.width / 2;
+            y: 0.2rem;
+            x: root.on != Ui.rtl ? 1.4rem : 0.2rem;
+            background: Ui.contrast && root.on ? #000 : #fff;
+            animate x { duration: Ui.quick; }
+        }
+    }
+    p := Press { width: 100%; height: 100%; radius: 1rem; layer: root.layer; clicked => { root.toggled(!root.on); } }
+}
+
+export component Chip {
+    in property <string> text;
+    in property <bool> on;
+    callback clicked();
+    accessible-role: radio-button;
+    accessible-label: text;
+    accessible-checkable: true;
+    accessible-checked: on;
+    accessible-action-default => { root.clicked(); }
+    height: 2.4rem;
+    min-width: t.preferred-width + 1.9rem;
+    horizontal-stretch: 0;
+    Rectangle {
+        border-radius: self.height / 2;
+        background: root.on ? Ui.ink : Ui.panel;
+        border-width: 1px;
+        border-color: root.on ? Ui.ink : p.hover ? Ui.faint : Ui.line;
+        t := Txt { width: 100%; height: 100%; text: root.text; font-weight: 700; horizontal-alignment: center; color: root.on ? Ui.panel : p.hover ? Ui.ink : Ui.soft; }
+    }
+    p := Press { width: 100%; height: 100%; radius: 1.2rem; clicked => { root.clicked(); } }
+}
+
+/// One line of text to type into. `done` comes with Enter or when the field is left, `typed` with every letter.
+export component Field {
+    in property <string> value;
+    in property <string> label;
+    in property <string> hint;
+    in property <bool> secret;
+    in property <bool> centered;
+    in property <bool> bare;
+    in property <bool> fixed; // only to read and to mark
+    in property <int> layer;
+    in property <string> icon;
+    callback done(string);
+    callback typed(string);
+    callback enter();
+    callback step(int);
+    out property <string> text <=> t.text;
+    out property <bool> focused: t.has-focus;
+    /// Show the saved value again, whatever was typed.
+    public function again() { t.text = root.value; }
+    public function take-focus() { t.focus(); t.select-all(); }
+    forward-focus: t;
+    accessible-role: text-input;
+    accessible-label: label;
+    accessible-value: secret ? "" : t.text;
+    min-height: 2.5rem;
+    min-width: 4rem;
+    property <bool> dirty;
+    function finish() {
+        if (dirty) {
+            dirty = false;
+            root.done(t.text);
+        }
+    }
+    changed value => { if (!(dirty && t.has-focus)) { t.text = value; } }
+    Rectangle {
+        border-radius: 10px;
+        background: root.bare ? transparent : Ui.sunk;
+        border-width: root.bare ? 0px : t.has-focus && !root.fixed ? 2px : 1px;
+        border-color: t.has-focus && !root.fixed ? Ui.focus : Ui.line;
+        clip: true;
+        if root.icon != "": Icon { x: Ui.rtl ? parent.width - self.width - 0.7rem : 0.7rem; size: 1.2rem; name: root.icon; tint: Ui.faint; }
+        t := TextInput {
+            accessible-role: none;
+            property <length> before: root.icon == "" ? 0.75rem : 2.3rem;
+            x: root.bare ? 0px : Ui.rtl ? 0.75rem : self.before;
+            width: parent.width - (root.bare ? 0px : self.before + 0.75rem);
+            height: 100%;
+            init => { self.text = root.value; }
+            enabled: root.layer == Ui.layer;
+            read-only: root.fixed;
+            color: Ui.ink;
+            selection-background-color: Ui.focus;
+            selection-foreground-color: Ui.dark ? #000 : #fff;
+            font-size: 1rem;
+            font-weight: root.centered ? 700 : 400;
+            single-line: true;
+            input-type: root.secret ? InputType.password : InputType.text;
+            vertical-alignment: center;
+            horizontal-alignment: root.centered ? center : Ui.start;
+            edited => { root.dirty = true; root.typed(self.text); }
+            accepted => { root.finish(); root.enter(); }
+            changed has-focus => { if (!self.has-focus) { root.finish(); } }
+            key-pressed(e) => {
+                if (e.text == Key.UpArrow) { root.step(1); return accept; }
+                if (e.text == Key.DownArrow) { root.step(-1); return accept; }
+                return reject;
+            }
+        }
+        if t.text == "" && root.hint != "": Txt { x: t.x; width: t.width; height: 100%; text: root.hint; color: Ui.faint; overflow: elide; }
+    }
+}
+
+/// − number +
+export component Stepper {
+    in property <string> value;
+    in property <string> label;
+    in property <bool> small;
+    in property <int> layer;
+    callback done(string);
+    callback typed(string);
+    callback step(int);
+    forward-focus: f;
+    height: 2.5rem;
+    width: small ? 8.7rem : 12.2rem;
+    Rectangle {
+        border-radius: 10px;
+        border-width: f.focused ? 2px : 1px;
+        border-color: f.focused ? Ui.focus : Ui.line;
+        background: Ui.sunk;
+        clip: true;
+        HorizontalLayout {
+            for d in [-1, 0, 1]: Rectangle {
+                horizontal-stretch: d == 0 ? 1 : 0;
+                min-width: 2.4rem;
+                background: d != 0 && (d < 0 ? less.has-hover : more.has-hover) ? Ui.line : transparent;
+                Txt { text: d < 0 ? "−" : d > 0 ? "+" : ""; font-size: 1.2rem; color: Ui.soft; horizontal-alignment: center; }
+            }
+        }
+        f := Field {
+            x: 2.4rem; width: parent.width - 4.8rem; height: 100%;
+            bare: true; centered: true; layer: root.layer;
+            value: root.value; label: root.label;
+            typed(t) => { root.typed(t); }
+            done(t) => { root.done(t); self.again(); }
+            step(d) => { root.step(d); }
+        }
+        less := TouchArea { x: 0; width: 2.4rem; mouse-cursor: pointer; clicked => { root.step(-1); } }
+        more := TouchArea { x: parent.width - 2.4rem; width: 2.4rem; mouse-cursor: pointer; clicked => { root.step(1); } }
+    }
+}
+
+/// A list that opens. The entries are asked for when it opens.
+export component Select {
+    in property <string> text;
+    in property <string> label;
+    in property <int> layer;
+    in property <int> index;
+    in property <[string]> options;
+    in property <length> wish: 0px;
+    callback open();
+    callback chosen(int);
+    forward-focus: p;
+    accessible-role: combobox;
+    accessible-label: label;
+    accessible-value: text;
+    accessible-action-default => { root.show(); }
+    height: 2.5rem;
+    min-width: max(wish, min(t.preferred-width + 3.2rem, 20rem));
+    horizontal-stretch: 0;
+    function show() { root.open(); list.show(); }
+    Rectangle {
+        border-radius: 10px;
+        border-width: 1px;
+        border-color: p.hover ? Ui.faint : Ui.line;
+        background: Ui.sunk;
+        t := Txt { x: Ui.rtl ? 2.3rem : 0.8rem; width: parent.width - 3.1rem; height: 100%; text: root.text; font-weight: 700; overflow: elide; }
+        Icon { x: Ui.rtl ? 0.7rem : parent.width - self.width - 0.7rem; size: 1.1rem; name: "down"; tint: Ui.soft; }
+    }
+    p := Press {
+        width: 100%; height: 100%; layer: root.layer;
+        clicked => { root.show(); }
+        key(k) => {
+            if (k == Key.DownArrow || k == Key.UpArrow) {
+                root.open();
+                root.chosen(max(0, min(root.options.length - 1, root.index + (k == Key.DownArrow ? 1 : -1))));
+                return true;
+            }
+            return false;
+        }
+    }
+    list := PopupWindow {
+        x: 0; y: root.height + 4px;
+        width: max(root.width, 11rem);
+        height: min(18rem, root.options.length * 2.3rem + 0.7rem);
+        close-policy: close-on-click-outside;
+        Rectangle {
+            border-radius: 11px; border-width: 1px; border-color: Ui.dark ? Ui.faint : Ui.line; background: Ui.panel; clip: true;
+            keys := FocusScope {
+                property <int> at: root.index;
+                init => { self.focus(); view.content-y = -max(0px, min(self.at * 2.3rem - 6rem, root.options.length * 2.3rem + 0.7rem - parent.height)); }
+                key-pressed(e) => {
+                    if (e.text == Key.Escape) { list.close(); return accept; }
+                    if (e.text == Key.Return || e.text == " ") { list.close(); root.chosen(self.at); return accept; }
+                    if (e.text == Key.DownArrow) { self.at = min(root.options.length - 1, self.at + 1); }
+                    else if (e.text == Key.UpArrow) { self.at = max(0, self.at - 1); }
+                    else if (e.text == Key.Home) { self.at = 0; }
+                    else if (e.text == Key.End) { self.at = root.options.length - 1; }
+                    else { return reject; }
+                    view.content-y = max(min(view.content-y, -self.at * 2.3rem), view.height - self.at * 2.3rem - 3rem);
+                    view.content-y = min(0px, view.content-y);
+                    return accept;
+                }
+                view := Flickable {
+                    interactive: false;
+                    content-height: root.options.length * 2.3rem + 0.7rem;
+                    for o[i] in root.options: Rectangle {
+                        x: 0.35rem; y: 0.35rem + i * 2.3rem; width: parent.width - 0.7rem; height: 2.3rem;
+                        border-radius: 8px;
+                        background: i == keys.at ? Ui.good-soft : a.has-hover ? Ui.sunk : transparent;
+                        border-width: Ui.contrast && i == keys.at ? 2px : 0px; border-color: Ui.good;
+                        Txt { x: 0.7rem; width: parent.width - 1.4rem; height: 100%; text: o; overflow: elide; font-weight: i == root.index ? 700 : 400; }
+                        a := TouchArea { mouse-cursor: pointer; clicked => { list.close(); root.chosen(i); } moved => { } changed has-hover => { if (self.has-hover) { keys.at = i; } } }
+                    }
+                }
+            }
+        }
+    }
+}
+
+export component Panel inherits Rectangle {
+    background: Ui.panel;
+    border-radius: 14px;
+    border-width: 1px;
+    border-color: Ui.edge;
+}
+
+/// A title and a text, with something at the end of the line. The text is measured with the width it really has,
+/// and where there is too little room the thing at the end goes below it.
+export component Beside {
+    in property <string> title;
+    in property <string> text;
+    in property <length> title-size: 1rem;
+    in property <length> text-size: 0.92rem;
+    in property <color> ink: Ui.ink;
+    in property <length> side: 1.2rem;
+    in property <length> pad: 0.7rem;
+    /// room for something at the start of the line
+    in property <length> lead;
+    in property <length> least;
+    property <length> end-width: end.preferred-width;
+    property <length> left: root.width - 2 * root.side - root.lead;
+    property <bool> below: root.end-width > 0 && root.left - root.end-width - 1rem < 8rem;
+    property <length> words-height: words.preferred-height;
+    horizontal-stretch: 1;
+    vertical-stretch: 0;
+    height: (root.below ? root.words-height + 0.5rem + end.preferred-height : max(root.words-height, end.preferred-height, root.least)) + 2 * root.pad;
+    words := VerticalLayout {
+        width: max(1px, root.left - (root.below || root.end-width == 0 ? 0px : root.end-width + 1rem));
+        x: Ui.rtl ? root.width - root.side - root.lead - self.width : root.side + root.lead;
+        y: root.below ? root.pad : (root.height - self.height) / 2;
+        height: root.words-height;
+        spacing: 0.1rem;
+        if root.title != "": Title { text: root.title; font-size: root.title-size; color: root.ink; }
+        if root.text != "": Para { text: root.text; font-size: root.text-size; }
+    }
+    end := HorizontalLayout {
+        width: root.end-width;
+        height: self.preferred-height;
+        x: Ui.rtl == root.below ? root.width - root.side - self.width - (root.below ? root.lead : 0px) : root.side + (root.below ? root.lead : 0px);
+        y: root.below ? root.height - root.pad - self.height : (root.height - self.height) / 2;
+        spacing: 0.4rem;
+        @children
+    }
+}
+
+export component Line inherits Rectangle {
+    height: 1px;
+    vertical-stretch: 0;
+    background: Ui.line;
+}
+
+/// A page that scrolls when it is higher than the window.
+export component Scroll {
+    in property <length> gap;
+    in-out property <length> top <=> f.content-y;
+    in property <bool> free: true; // the content decides its own height
+    f := Flickable {
+        interactive: false;
+        content-width: root.width;
+        content-height: free ? max(inner.preferred-height, root.height) : root.height;
+        inner := VerticalLayout { width: root.width; alignment: start; @children }
+        changed content-height => { if (self.content-y < root.height - self.content-height) { self.content-y = min(0px, root.height - self.content-height); } }
+    }
+    if f.content-height > root.height + 1px: Rectangle {
+        property <length> size: max(2.4rem, root.height * (root.height / f.content-height));
+        property <length> way: root.height - self.size - 6px;
+        x: Ui.rtl ? 3px : parent.width - 9px;
+        y: 3px + self.way * (-f.content-y / (f.content-height - root.height));
+        width: 6px;
+        height: self.size;
+        border-radius: 3px;
+        background: bar.has-hover || bar.pressed ? Ui.faint : Ui.line;
+        bar := TouchArea {
+            x: -4px; width: 14px;
+            moved => { f.content-y = max(root.height - f.content-height, min(0px, f.content-y - (self.mouse-y - self.pressed-y) * ((f.content-height - root.height) / parent.way))); }
+        }
+    }
+}

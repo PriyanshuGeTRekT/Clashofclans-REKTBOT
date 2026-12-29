@@ -30,7 +30,7 @@ SCRIPTS = ('.sh', '.command')
 # what version 2 may replace by itself, see source/updates/engine.py
 OLD_DIRS = ('launcher/', 'runtime/templates/', 'runtime/assets/', 'runtime/CSV/', 'runtime/Tools/uiautomator2_data/')
 OLD_FILES = ('VERSION', 'README.md', 'runtime/run_bot.py', 'Start Clash Rekt Bot.bat', 'Start Clash Rekt Bot.command', 'start-clash-rekt-bot.sh')
-ASSETS = ('runtime/assets/crb_icon.png', 'runtime/assets/trader/', 'runtime/assets/upgrades/')
+ASSETS = ('runtime/assets/crb_icon.png', 'runtime/assets/Inter-', 'runtime/assets/trader/', 'runtime/assets/upgrades/')
 
 
 def version():
@@ -68,6 +68,7 @@ def fill(to, programs, systems):
     for n in ('README.md', 'LICENSE.txt'):
         files[n] = REPO / n
     files['launcher/THIRD_PARTY_NOTICES.txt'] = REPO / 'source/THIRD_PARTY_NOTICES.txt'
+    files['launcher/Inter-LICENSE.txt'] = REPO / 'website/community-stats/bot-stats-private/discord-assets/Inter-LICENSE.txt'
     if (V3 / 'package/RUST_LICENSES.txt').is_file():
         files['launcher/RUST_LICENSES.txt'] = V3 / 'package/RUST_LICENSES.txt'
     if any(s.startswith('windows') for s in systems):
@@ -205,7 +206,7 @@ Version: {version().replace('-', '~')}
 Section: games
 Priority: optional
 Architecture: {chip}
-Depends: bash, libwebkit2gtk-4.1-0, libgtk-3-0, libayatana-appindicator3-1 | libappindicator3-1
+Depends: bash, libfontconfig1, libxkbcommon0, libxkbcommon-x11-0, libx11-6, libx11-xcb1, libxcursor1, libxi6, libxrandr2
 Recommends: tesseract-ocr, adb
 Maintainer: PriyanshuGeTRekT <PriyanshuGeTRekT@users.noreply.github.com>
 Description: Clash Rekt Bot
@@ -258,11 +259,12 @@ def notices(out):
         if p['source'] is None:
             continue
         lines.append(f"{p['name']} {p['version']}  {p['license'] or 'see its files'}  {p['repository'] or ''}".rstrip())
-        for f in sorted(Path(p['manifest_path']).parent.glob('*')):
-            if f.is_file() and re.match(r'(?i)(licen[sc]e|copying|notice)', f.name):
+        here = Path(p['manifest_path']).parent
+        for f in sorted(here.glob('*')) + sorted(here.glob('LICENSES/*')):
+            if f.is_file() and (f.parent != here or re.match(r'(?i)(licen[sc]e|copying|notice)', f.name)):
                 text = '\n'.join(x.rstrip() for x in f.read_text(encoding='utf-8', errors='replace').strip().splitlines())
                 texts.setdefault(text, []).append(p['name'])
-    body = ['Clash Rekt Bot contains these Rust libraries.', '', *lines]
+    body = ['Clash Rekt Bot contains these Rust libraries. Slint, which draws the window, is used under its Royalty-free License 2.0.', '', *lines]
     for text, who in texts.items():
         body += ['', '=' * 80, ', '.join(dict.fromkeys(who)), '=' * 80, text]
     Path(out).write_text('\n'.join(body) + '\n', encoding='utf-8', newline='\n')

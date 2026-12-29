@@ -15,8 +15,8 @@
 #define Numbers Pos("-", AppVersion) > 0 ? Copy(AppVersion, 1, Pos("-", AppVersion) - 1) : AppVersion
 #define Program "launcher\bin\windows-x86_64\ClashRektBot.exe"
 ; 2.1.34 once went out without these
-#if !FileExists(Src + "\" + Program) || !FileExists(Src + "\launcher\bin\windows-x86_64\WebView2Loader.dll")
-  #error the program or WebView2Loader.dll is missing
+#if !FileExists(Src + "\" + Program)
+  #error the program is missing
 #endif
 #if !FileExists(Src + "\runtime\Tools\adb\adb.exe") || !FileExists(Src + "\runtime\Tools\tesseract\tesseract.exe")
   #error adb or tesseract is missing: set CRB_WINDOWS_TOOLS for tools\package.py
@@ -96,6 +96,5 @@ Type: filesandordirs; Name: "{app}\.crb"
 Type: filesandordirs; Name: "{app}\launcher"
 Type: filesandordirs; Name: "{app}\runtime\templates"
 Type: filesandordirs; Name: "{app}\runtime\assets"
-Type: filesandordirs; Name: "{app}\runtime\webview"
 Type: files; Name: "{app}\app_manifest.json"
 Type: files; Name: "{app}\VERSION"

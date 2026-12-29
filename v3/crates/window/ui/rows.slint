@@ -1,0 +1,208 @@
+// Lines that show one thing each: an option, a job, a battle.
+import { Ui } from "theme.slint";
+import { Txt, Para, Title, Icon, Btn, Link, Switch, Field, Stepper, Select, Line, Press, Beside } from "controls.slint";
+import { App, Row, Job, Battle, Plan } from "data.slint";
+
+component Plans {
+    in property <int> columns: max(1, floor((self.width + 0.5rem) / 11.5rem));
+    property <length> cell: (self.width - (columns - 1) * 0.5rem) / columns;
+    property <int> lines: ceil(App.plans.length / columns);
+    VerticalLayout {
+        spacing: 0.5rem;
+        Rectangle {
+            height: root.lines * 3.7rem - 0.5rem;
+            for p[i] in App.plans: Rectangle {
+                property <int> place: mod(i, root.columns);
+                x: (Ui.rtl ? root.columns - 1 - self.place : self.place) * (root.cell + 0.5rem);
+                y: floor(i / root.columns) * 3.7rem;
+                width: root.cell;
+                height: 3.2rem;
+                border-radius: 11px;
+                border-width: p.on ? 2px : 1px;
+                border-color: p.on ? Ui.good : c.hover ? Ui.faint : Ui.line;
+                background: p.on ? Ui.good-soft : Ui.sunk;
+                accessible-role: radio-button;
+                accessible-label: p.title;
+                accessible-checkable: true;
+                accessible-checked: p.on;
+                accessible-action-default => { App.act("plan", p.id); }
+                if p.picture.width > 0: Rectangle {
+                    x: Ui.rtl ? parent.width - self.width - 0.6rem : 0.6rem;
+                    width: 3.4rem; height: 2.2rem; border-radius: 6px; clip: true;
+                    Image { width: 100%; height: 100%; source: p.picture; image-fit: cover; }
+                }
+                if p.picture.width == 0: Icon { x: Ui.rtl ? parent.width - self.width - 1.5rem : 1.5rem; name: "book"; tint: Ui.soft; }
+                Txt { x: Ui.rtl ? 0.6rem : 4.6rem; width: parent.width - 5.2rem; height: 100%; text: p.title; font-weight: 700; wrap: word-wrap; font-size: 0.95rem; overflow: elide; }
+                c := Press { width: 100%; height: 100%; radius: 11px; clicked => { App.act("plan", p.id); } }
+            }
+        }
+        Rectangle {
+            border-radius: 10px;
+            background: Ui.sunk;
+            VerticalLayout {
+                padding: 0.8rem;
+                spacing: 0.15rem;
+                Txt { text: Ui.tr("What it needs"); font-weight: 700; color: Ui.soft; font-size: 0.92rem; }
+                for x in App.needs: Para { text: x; }
+            }
+        }
+    }
+}
+
+export component Option {
+    in property <Row> r;
+    in property <length> side: 1.2rem;
+    in property <int> layer;
+    accessible-role: groupbox;
+    accessible-label: r.title;
+    VerticalLayout {
+        if !r.first: Line { }
+        if r.kind == "head": VerticalLayout {
+            padding-left: root.side; padding-right: root.side; padding-top: 1rem; padding-bottom: 0.3rem;
+            Title { text: r.title; color: Ui.soft; font-size: 0.92rem; }
+        }
+        if r.kind == "link": HorizontalLayout {
+            padding: 0.9rem; padding-left: root.side; padding-right: root.side;
+            alignment: Ui.rtl ? end : start;
+            Link { text: r.title; clicked => { App.act(r.key, r.text); } }
+        }
+        if r.kind != "head" && r.kind != "link": Beside {
+            side: root.side;
+            title: r.title;
+            text: r.help;
+            if r.kind == "switch": Switch { on: r.on; label: r.title; layer: root.layer; toggled(v) => { App.toggle(r.key, v); } }
+            if r.kind == "select": Select {
+                text: r.text; label: r.title; index: r.index; layer: root.layer; options: App.choices;
+                open => { App.options(r.key); }
+                chosen(i) => { App.choose(r.key, i); }
+            }
+            if r.kind == "number": Stepper { value: r.text; label: r.title; small: r.small; layer: root.layer; typed(t) => { App.typed("=" + r.key, t); } done(t) => { App.enter(r.key, t); } step(d) => { App.step(r.key, d); } }
+            if r.kind == "pick": Btn { text: r.text; label: r.title + ": " + r.text; layer: root.layer; clicked => { App.act("pick", r.key); } }
+            if (r.kind == "text" || r.kind == "secret") && !r.wide: Field { width: App.small ? 11rem : 15rem; value: r.text; label: r.title; secret: r.kind == "secret"; layer: root.layer; typed(t) => { App.typed("=" + r.key, t); } done(t) => { App.enter(r.key, t); self.again(); } }
+        }
+        if r.own: HorizontalLayout {
+            padding-left: root.side; padding-right: root.side; padding-bottom: 0.7rem;
+            alignment: Ui.rtl ? end : start;
+            spacing: 0.5rem;
+            if !Ui.rtl: Para { text: Ui.tr("Only for this account"); wrap: no-wrap; }
+            Link { text: Ui.tr("Use the main setting"); clicked => { App.act("unown", r.key); } }
+            if Ui.rtl: Para { text: Ui.tr("Only for this account"); wrap: no-wrap; }
+        }
+        if (r.kind == "text" || r.kind == "secret") && r.wide: VerticalLayout {
+            padding-left: root.side; padding-right: root.side; padding-bottom: 0.8rem;
+            Field { value: r.text; label: r.title; secret: r.kind == "secret"; layer: root.layer; typed(t) => { App.typed("=" + r.key, t); } done(t) => { App.enter(r.key, t); self.again(); } }
+        }
+        if r.kind == "plans": VerticalLayout { padding-left: root.side; padding-right: root.side; padding-bottom: 0.8rem; Plans { } }
+    }
+}
+
+export component JobLine {
+    in property <Job> j;
+    in property <bool> selected;
+    in property <bool> first;
+    in property <bool> last;
+    in property <bool> opens: true;
+    height: line.height;
+    accessible-role: groupbox;
+    accessible-label: j.title;
+    opacity: j.away ? 0.45 : 1;
+    Rectangle {
+        background: root.opens && (p.hover || root.selected) ? Ui.sunk : transparent;
+        border-top-left-radius: root.first ? 13px : 0px; border-top-right-radius: self.border-top-left-radius;
+        border-bottom-left-radius: root.last ? 13px : 0px; border-bottom-right-radius: self.border-bottom-left-radius;
+    }
+    if root.selected: Rectangle { x: Ui.rtl ? parent.width - 4px : 1px; y: 0.7rem; width: 3px; height: parent.height - 1.4rem; border-radius: 2px; background: Ui.main; }
+    if !root.first: Line { y: 0; }
+    p := Press { width: 100%; height: 100%; enabled: root.opens; radius: 8px; stay: true; clicked => { App.act("job", j.id); } }
+    Rectangle {
+        x: Ui.rtl ? parent.width - self.width - 0.95rem : 0.95rem;
+        width: 2.4rem; height: 2.4rem; border-radius: 10px;
+        background: j.on ? Ui.good-soft : Ui.sunk;
+        border-width: Ui.contrast ? 1px : 0px; border-color: j.on ? Ui.good : Ui.line;
+        Icon { name: j.icon; tint: j.on ? Ui.good : Ui.soft; }
+    }
+    line := Beside {
+        width: 100%;
+        side: 0.95rem; pad: 0.75rem; lead: 3.25rem; least: 2.5rem;
+        title: j.title; ink: j.on ? Ui.ink : Ui.soft;
+        text: j.say; text-size: 0.9rem;
+        if j.master != "": Switch { on: j.on; label: j.title; toggled(v) => { App.toggle(j.master, v); } }
+    }
+}
+
+export component Stars {
+    in property <int> count;
+    accessible-role: image;
+    accessible-label: count + "/3";
+    width: 3.7rem;
+    height: 1.15rem;
+    for i in 3: Path {
+        x: (Ui.rtl ? 2 - i : i) * 1.25rem; y: 0; width: 1.15rem; height: 1.15rem;
+        viewbox-width: 24; viewbox-height: 24;
+        commands: "M12 2.5l2.9 6.1 6.7.9-4.900 4.600 1.200 6.600-5.900-3.200-5.900 3.200 1.200-6.600L2.400 9.500l6.700-.9z";
+        fill: i < root.count ? Ui.star : Ui.contrast ? #555 : Ui.line;
+    }
+}
+
+export component Coin inherits Image {
+    in property <string> kind;
+    in property <length> size: 1.25rem;
+    width: size; height: size;
+    source: kind == "gold" ? @image-url("art/gold.svg") : kind == "elixir" ? @image-url("art/elixir.svg")
+        : Ui.theme == 0 ? @image-url("art/dark-light.svg") : Ui.theme == 1 ? @image-url("art/dark-dark.svg") : @image-url("art/dark-contrast.svg");
+}
+
+component Loot {
+    in property <string> kind;
+    in property <string> value;
+    horizontal-stretch: 0;
+    HorizontalLayout {
+        spacing: 0.3rem;
+        if !Ui.rtl: VerticalLayout { alignment: center; Coin { kind: root.kind; size: 1rem; } }
+        Txt { text: root.value; }
+        if Ui.rtl: VerticalLayout { alignment: center; Coin { kind: root.kind; size: 1rem; } }
+    }
+}
+
+export component BattleLine {
+    in property <Battle> b;
+    in property <bool> first;
+    VerticalLayout {
+        if !root.first: Line { }
+        GridLayout {
+            padding: 0.6rem; padding-left: 0.8rem; padding-right: 0.8rem;
+            spacing-horizontal: 0.9rem;
+            VerticalLayout { row: 0; col: Ui.rtl ? 2 : 0; alignment: center; horizontal-stretch: 0; Stars { count: b.stars; } }
+            VerticalLayout {
+                row: 0; col: 1; horizontal-stretch: 1; alignment: center; spacing: 0.1rem;
+                FlexboxLayout {
+                    flex-direction: Ui.row; flex-wrap: wrap; spacing-horizontal: 0.9rem; spacing-vertical: 0.1rem;
+                    Loot { kind: "gold"; value: b.gold; }
+                    Loot { kind: "elixir"; value: b.elixir; }
+                    Loot { kind: "dark"; value: b.dark; }
+                }
+                if b.about != "": Para { text: b.about; font-size: 0.88rem; }
+            }
+            VerticalLayout { row: 0; col: Ui.rtl ? 0 : 2; alignment: center; horizontal-stretch: 0; Txt { text: b.ago; color: Ui.soft; font-size: 0.88rem; } }
+        }
+    }
+}
+
+/// Text at one side, a value at the other.
+export component FactLine {
+    in property <string> icon;
+    in property <string> title;
+    in property <string> value;
+    in property <bool> strong;
+    in property <bool> first;
+    VerticalLayout {
+        if !root.first: Line { }
+        GridLayout {
+            padding: 0.6rem; padding-left: 0.8rem; padding-right: 0.8rem;
+            spacing-horizontal: 0.8rem;
+            VerticalLayout { row: 0; col: Ui.rtl ? 2 : 0; alignment: center; horizontal-stretch: 0; if root.icon != "": Icon { name: root.icon; tint: Ui.soft; } }
+            Txt { row: 0; col: 1; horizontal-stretch: 1; text: root.title; font-weight: root.strong ? 400 : 700; wrap: word-wrap; }
+            Txt { row: 0; col: Ui.rtl ? 0 : 2; horizontal-stretch: 0; text: root.value; color: root.strong ? Ui.ink : Ui.soft; font-weight: root.strong ? 700 : 400; font-size: root.strong ? 1rem : 0.88rem; }
+        }
+    }
+}

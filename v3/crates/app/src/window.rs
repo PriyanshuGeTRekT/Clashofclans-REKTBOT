@@ -1,251 +1,267 @@
-//! The window: the page in the web view of the system. Closed to the tray it is gone completely, and the program waits
+//! The window and the icon near the clock. Closed to the tray the window is gone completely, and the program waits
 //! without using any power.
 use crate::{api, app::App, files, run};
-use imgproc::{resize, Interp};
 use core3::{paths, say, Img};
-use serde_json::Value;
-use std::borrow::Cow;
+use serde_json::{json, Map, Value};
+use std::cell::RefCell;
+use std::rc::Rc;
 use std::sync::atomic::Ordering::SeqCst;
-use std::sync::Arc;
-use tao::dpi::LogicalSize;
-use tao::event::{Event, StartCause, WindowEvent};
-use tao::event_loop::{ControlFlow, EventLoop, EventLoopBuilder, EventLoopProxy, EventLoopWindowTarget};
-use tao::window::{Icon, Window, WindowBuilder};
-use tray_icon::menu::{Menu, MenuEvent, MenuItem, PredefinedMenuItem};
-use tray_icon::{MouseButton, MouseButtonState, TrayIcon, TrayIconBuilder, TrayIconEvent};
-use wry::{WebContext, WebView, WebViewBuilder};
+use std::sync::mpsc::{channel, Sender};
+use std::sync::{Arc, Mutex};
+use window::slint::winit_030::winit::event::WindowEvent;
+use window::slint::winit_030::{EventResult, WinitWindowAccessor};
+use window::slint::{self, CloseRequestResponse, ComponentHandle, LogicalSize};
+use window::{Picture, Program, Tray, View};
 
 pub enum Ask {
-    /// run this in the page
-    Script(String),
     Show,
-    Menu(String),
+    /// closed by the person
+    Closed,
     /// the state changed: the tray menu may say something else
     Changed,
     Quit,
 }
 
-/// How the page is called inside the window.
-const HOME: &str = if cfg!(windows) { "http://crb.localhost/" } else { "crb://localhost/" };
+/// Asks the window for something, from any thread.
+pub type Door = Box<dyn Fn(Ask) + Send + Sync>;
 
-struct Shown {
-    view: WebView,
-    window: Window,
+struct Open {
+    view: Rc<View>,
     listener: u64,
 }
 
-struct Tray {
-    icon: TrayIcon,
-    start: MenuItem,
-    pause: MenuItem,
+struct Gui {
+    app: Arc<App>,
+    open: Option<Open>,
+    tray: Option<Tray>,
+    /// what the tray menu says now: running, paused
+    last: Option<(bool, bool)>,
 }
 
-fn picture(size: usize) -> Option<(Vec<u8>, u32)> {
+thread_local!(static GUI: RefCell<Option<Gui>> = const { RefCell::new(None) });
+
+fn rgba(img: &Img) -> Picture {
+    let d = img.d.chunks_exact(img.c).flat_map(|p| [p[2], p[1], p[0], if img.c == 4 { p[3] } else { 255 }]).collect();
+    (d, img.w as u32, img.h as u32)
+}
+
+/// The program as the window sees it.
+struct Behind {
+    app: Arc<App>,
+    listener: u64,
+    /// what is saved is saved in the order it was asked for
+    ordered: Mutex<Sender<Question>>,
+}
+
+struct Question {
+    id: u64,
+    what: String,
+    body: Value,
+}
+
+fn answer(app: &Arc<App>, q: Question) {
+    let a = api::ask(app, &q.what, &q.body, api::From::Window);
+    let _ = slint::invoke_from_event_loop(move || with_view(|v| v.answer(q.id, a)));
+}
+
+impl Behind {
+    fn new(app: &Arc<App>, listener: u64) -> Behind {
+        let (tx, rx) = channel::<Question>();
+        let a = app.clone();
+        // ends with the window: then nothing can be asked any more
+        let _ = std::thread::Builder::new().name("questions".into()).spawn(move || rx.iter().for_each(|q| answer(&a, q)));
+        Behind { app: app.clone(), listener, ordered: Mutex::new(tx) }
+    }
+}
+
+impl Program for Behind {
+    fn ask(&self, id: u64, what: &str, mut body: Value) {
+        if what == "visible" {
+            body["id"] = self.listener.into();
+        }
+        let q = Question { id, what: what.into(), body };
+        if matches!(what, "visible" | "values" | "set" | "unown" | "prefs" | "order" | "words" | "list" | "goal" | "daily" | "community") {
+            let _ = self.ordered.lock().unwrap().send(q);
+        } else {
+            // these can take seconds
+            let app = self.app.clone();
+            let _ = std::thread::Builder::new().name("question".into()).spawn(move || answer(&app, q));
+        }
+    }
+
+    fn picture(&self, path: &str) -> Option<Picture> {
+        Some(rgba(&Img::decode_with_alpha(&files::get(&format!("pic/{path}"))?.data)?))
+    }
+
+    fn live(&self) -> Option<Picture> {
+        self.app.live_image().map(|i| rgba(&i))
+    }
+}
+
+fn with_view(f: impl FnOnce(&View)) {
+    let v = GUI.with(|g| g.try_borrow().ok()?.as_ref()?.open.as_ref().map(|o| o.view.clone()));
+    if let Some(v) = v {
+        f(&v);
+    }
+}
+
+fn door(ask: Ask) {
+    let _ = slint::invoke_from_event_loop(move || handle(ask));
+}
+
+fn open_window(app: &Arc<App>) -> Result<Open, String> {
+    let hello = api::ask(app, "hello", &json!({}), api::From::Window)?;
+    let listener = app.listen(|m| {
+        let m = m.to_string();
+        let _ = slint::invoke_from_event_loop(move || with_view(|v| v.event(&m)));
+    });
+    let made = View::new(Rc::new(Behind::new(app, listener)), hello).and_then(|view| {
+        let w = view.ui.window();
+        w.set_size(LogicalSize::new(app.prefs.num("width").clamp(480.0, 4000.0) as f32, app.prefs.num("height").clamp(480.0, 3000.0) as f32));
+        w.on_close_requested(|| {
+            door(Ask::Closed);
+            CloseRequestResponse::KeepWindowShown
+        });
+        // covered, minimised or on another desktop it gets no news and draws nothing
+        let v = Rc::downgrade(&view);
+        w.on_winit_window_event(move |_, e| {
+            let seen = match e {
+                WindowEvent::Occluded(hidden) => Some(!hidden),
+                WindowEvent::Resized(s) => Some(s.width > 0 && s.height > 0),
+                _ => None,
+            };
+            if let (Some(seen), Some(v)) = (seen, v.upgrade()) {
+                let _ = slint::Timer::single_shot(std::time::Duration::ZERO, move || v.visible(seen));
+            }
+            EventResult::Propagate
+        });
+        view.ui.show()?;
+        Ok(view)
+    });
+    match made {
+        Ok(view) => {
+            view.begin();
+            Ok(Open { view, listener })
+        }
+        Err(e) => {
+            app.forget(listener);
+            Err(e.to_string())
+        }
+    }
+}
+
+fn close_window(app: &App, open: Option<Open>) {
+    let Some(o) = open else { return };
+    o.view.closing();
+    let w = o.view.ui.window();
+    if !w.is_maximized() && !w.is_minimized() && !w.is_fullscreen() {
+        let (width, height) = o.view.size();
+        let _ = app.prefs.change(&Map::from_iter([("width".into(), width.round().into()), ("height".into(), height.round().into())]));
+    }
+    let _ = o.view.ui.hide();
+    app.forget(o.listener);
+}
+
+fn say_in(app: &App, s: &str) -> slint::SharedString {
+    crate::words::of(&app.prefs.text("language"))[s].as_str().unwrap_or(s).into()
+}
+
+fn tray(app: &Arc<App>) -> Option<Tray> {
+    let t = Tray::new().map_err(|e| say!("[WINDOW] No icon near the clock: {e}")).ok()?;
     let img = Img::decode_with_alpha(&std::fs::read(paths::app("assets/crb_icon.png")).ok()?)?;
-    let mut small = resize(&img, size, size, Interp::Area);
-    if small.c != 4 {
-        return None;
-    }
-    small.d.chunks_exact_mut(4).for_each(|p| p.swap(0, 2));
-    Some((small.d, size as u32))
-}
-
-fn answer(app: &App, path: &str) -> wry::http::Response<Cow<'static, [u8]>> {
-    let made = |code: u16, kind: &str, keep: bool, data: Cow<'static, [u8]>| wry::http::Response::builder().status(code).header("Content-Type", kind)
-        .header("Cache-Control", if keep { "max-age=86400" } else { "no-store" }).header("X-Content-Type-Options", "nosniff").body(data).expect("plain headers");
-    if path == "/live.jpg" {
-        return app.live_picture().map_or_else(|| made(404, "text/plain", false, Cow::Borrowed(b"")), |p| made(200, "image/jpeg", false, p.into()));
-    }
-    match files::get(path) {
-        Some(f) => made(200, f.kind, f.keep, f.data),
-        None => made(404, "text/plain", false, Cow::Borrowed(b"Not found")),
-    }
-}
-
-/// A question of the page: {id, path, body}. Answered on a thread of its own, since some take seconds.
-fn asked(app: &Arc<App>, proxy: &EventLoopProxy<Ask>, listener: u64, text: &str) {
-    let Ok(q) = serde_json::from_str::<Value>(text) else { return };
-    let (app, proxy) = (app.clone(), proxy.clone());
-    let _ = std::thread::Builder::new().name("question".into()).spawn(move || {
-        let mut body = q["body"].clone();
-        if q["path"] == "visible" {
-            body["id"] = listener.into();
+    let (d, w, h) = rgba(&imgproc::resize(&img, 64, 64, imgproc::Interp::Area));
+    t.set_picture(window::image((d, w, h)));
+    t.set_open(say_in(app, "Open"));
+    t.set_quit(say_in(app, "Quit"));
+    let app = app.clone();
+    t.on_act(move |what| match what.as_str() {
+        "open" => door(Ask::Show),
+        "start" if app.active() => run::stop(&app),
+        "start" => {
+            let _ = run::start(&app);
         }
-        let a = api::ask(&app, q["path"].as_str().unwrap_or_default(), &body, api::From::Window);
-        let (error, value) = match a {
-            Ok(v) => (Value::Null, v),
-            Err(e) => (e.into(), Value::Null),
-        };
-        let _ = proxy.send_event(Ask::Script(format!("crb.reply({},{},{})", q["id"], js(&error), js(&value))));
+        "pause" => {
+            app.ctl.pause(!app.ctl.is_paused());
+            app.changed();
+        }
+        "quit" => door(Ask::Quit),
+        _ => {}
     });
+    Some(t)
 }
 
-/// JSON that is also safe inside a script.
-fn js(v: &Value) -> String {
-    v.to_string().replace('\u{2028}', "\\u2028").replace('\u{2029}', "\\u2029")
+fn follow(app: &App, t: &Tray, on: bool, paused: bool) {
+    t.set_start(say_in(app, if on { "Stop" } else { "Start" }));
+    t.set_pause(say_in(app, if paused { "Resume" } else { "Pause" }));
+    t.set_open(say_in(app, "Open"));
+    t.set_quit(say_in(app, "Quit"));
+    t.set_running(on);
+    t.set_tip(format!("Clash Rekt Bot: {}", say_in(app, if !on { "Not running" } else if paused { "Paused" } else { "Running" })).into());
 }
 
-fn build(app: &Arc<App>, target: &EventLoopWindowTarget<Ask>, proxy: &EventLoopProxy<Ask>, context: &mut WebContext) -> Result<Shown, String> {
-    let mut w = WindowBuilder::new().with_title("Clash Rekt Bot").with_min_inner_size(LogicalSize::new(360.0, 480.0)).with_visible(false)
-        .with_inner_size(LogicalSize::new(app.prefs.num("width").clamp(360.0, 4000.0), app.prefs.num("height").clamp(480.0, 3000.0)));
-    if let Some((rgba, n)) = picture(64) {
-        w = w.with_window_icon(Icon::from_rgba(rgba, n, n).ok());
-    }
-    let window = w.build(target).map_err(|e| e.to_string())?;
-    let p = proxy.clone();
-    let listener = app.listen(move |m| {
-        let _ = p.send_event(Ask::Script(format!("crb.event(...{})", m.replace('\u{2028}', "\\u2028").replace('\u{2029}', "\\u2029"))));
-    });
-    let dark = match app.prefs.text("theme").as_str() {
-        "dark" | "contrast" => true,
-        "light" => false,
-        _ => window.theme() == tao::window::Theme::Dark,
-    };
-    let (for_files, for_questions, p) = (app.clone(), app.clone(), proxy.clone());
-    let view = WebViewBuilder::new_with_web_context(context)
-        .with_background_color(if dark { (18, 20, 17, 255) } else { (234, 237, 232, 255) })
-        .with_custom_protocol("crb".into(), move |_, request| answer(&for_files, request.uri().path()))
-        .with_ipc_handler(move |request| {
-            if request.uri().to_string().starts_with(HOME) {
-                asked(&for_questions, &p, listener, request.body());
+fn handle(ask: Ask) {
+    let Some(app) = GUI.with(|g| g.borrow().as_ref().map(|g| g.app.clone())) else { return };
+    let take = || GUI.with(|g| g.borrow_mut().as_mut().and_then(|g| g.open.take()));
+    match ask {
+        Ask::Changed => GUI.with(|g| {
+            let mut g = g.borrow_mut();
+            let Some(g) = g.as_mut() else { return };
+            let now = (app.active(), app.ctl.is_paused());
+            if let Some(t) = g.tray.as_ref().filter(|_| g.last != Some(now)) {
+                follow(&app, t, now.0, now.1);
+                g.last = Some(now);
             }
-        })
-        // only the page itself: links open in the browser through the program
-        .with_navigation_handler(|url| url.starts_with(HOME))
-        .with_new_window_req_handler(|_, _| wry::NewWindowResponse::Deny)
-        .with_devtools(cfg!(debug_assertions))
-        .with_url(HOME);
-    let view = view.build(&window).map_err(|e| e.to_string())?;
-    window.set_visible(true);
-    window.set_focus();
-    Ok(Shown { view, window, listener })
-}
-
-fn close(app: &App, shown: &mut Option<Shown>) {
-    let Some(s) = shown.take() else { return };
-    app.forget(s.listener);
-    if !s.window.is_maximized() && !s.window.is_minimized() {
-        let size = s.window.inner_size().to_logical::<f64>(s.window.scale_factor());
-        let _ = app.prefs.change(&serde_json::Map::from_iter([("width".into(), size.width.round().into()), ("height".into(), size.height.round().into())]));
-    }
-    drop(s.view);
-    drop(s.window);
-}
-
-fn tray(app: &App) -> Option<Tray> {
-    let words = crate::words::of(&app.prefs.text("language"));
-    let t = |s: &str| words[s].as_str().unwrap_or(s).to_string();
-    let menu = Menu::new();
-    let item = |id: &str, text: &str| MenuItem::with_id(id, t(text), true, None);
-    let (open, start, pause, quit) = (item("open", "Open"), item("start", "Start"), item("pause", "Pause"), item("quit", "Quit"));
-    menu.append_items(&[&open, &PredefinedMenuItem::separator(), &start, &pause, &PredefinedMenuItem::separator(), &quit]).ok()?;
-    let mut b = TrayIconBuilder::new().with_menu(Box::new(menu)).with_menu_on_left_click(false).with_tooltip("Clash Rekt Bot");
-    if let Some((rgba, n)) = picture(32) {
-        b = b.with_icon(tray_icon::Icon::from_rgba(rgba, n, n).ok()?);
-    }
-    Some(Tray { icon: b.build().ok()?, start, pause })
-}
-
-impl Tray {
-    fn follow(&self, app: &App) {
-        let words = crate::words::of(&app.prefs.text("language"));
-        let t = |s: &str| words[s].as_str().unwrap_or(s).to_string();
-        let (on, paused) = (app.active(), app.ctl.is_paused());
-        self.start.set_text(t(if on { "Stop" } else { "Start" }));
-        self.pause.set_text(t(if paused { "Resume" } else { "Pause" }));
-        self.pause.set_enabled(on);
-        let _ = self.icon.set_tooltip(Some(format!("Clash Rekt Bot: {}", t(if !on { "Not running" } else if paused { "Paused" } else { "Running" }))));
-    }
-}
-
-/// Run the window until the program ends. `quiet`: begin in the tray.
-pub fn run(app: Arc<App>, quiet: bool, ready: impl FnOnce(EventLoopProxy<Ask>)) -> ! {
-    let events: EventLoop<Ask> = EventLoopBuilder::with_user_event().build();
-    let proxy = events.create_proxy();
-    ready(proxy.clone());
-    let p = proxy.clone();
-    MenuEvent::set_event_handler(Some(Arc::new(move |e: MenuEvent| {
-        let _ = p.send_event(Ask::Menu(e.id.0));
-    })));
-    let p = proxy.clone();
-    TrayIconEvent::set_event_handler(Some(move |e: TrayIconEvent| {
-        if matches!(e, TrayIconEvent::Click { button: MouseButton::Left, button_state: MouseButtonState::Up, .. }) {
-            let _ = p.send_event(Ask::Show);
+        }),
+        Ask::Show => {
+            let there = GUI.with(|g| g.borrow().as_ref().and_then(|g| g.open.as_ref().map(|o| o.view.clone())));
+            if let Some(v) = there {
+                v.ui.window().set_minimized(false);
+                v.ui.window().with_winit_window(|w| w.focus_window());
+                return;
+            }
+            match open_window(&app) {
+                Ok(o) => {
+                    GUI.with(|g| if let Some(g) = g.borrow_mut().as_mut() { g.open = Some(o) });
+                    slint::Timer::single_shot(std::time::Duration::from_millis(200), host::update::finish_after_start);
+                }
+                Err(e) => {
+                    say!("[WINDOW] The window could not be opened: {e}");
+                    crate::without_window(&app, &e);
+                }
+            }
         }
-    }));
-    let mut context = WebContext::new(Some(paths::data("webview")));
-    let (mut shown, mut icon): (Option<Shown>, Option<Tray>) = (None, None);
-    let mut last = (false, false);
-    events.run(move |event, target, flow| {
-        *flow = ControlFlow::Wait;
-        let mut show = false;
-        match event {
-            Event::NewEvents(StartCause::Init) => {
-                icon = tray(&app);
-                show = !quiet || icon.is_none();
-            }
-            Event::UserEvent(Ask::Script(s)) => {
-                if let Some(w) = &shown {
-                    let _ = w.view.evaluate_script(&s);
-                }
-            }
-            Event::UserEvent(Ask::Changed) => {
-                let now = (app.active(), app.ctl.is_paused());
-                if let Some(i) = icon.as_ref().filter(|_| now != last) {
-                    i.follow(&app);
-                    last = now;
-                }
-            }
-            Event::UserEvent(Ask::Show) => show = true,
-            Event::UserEvent(Ask::Menu(id)) => match id.as_str() {
-                "open" => show = true,
-                "start" if app.active() => run::stop(&app),
-                "start" => {
-                    let _ = run::start(&app);
-                }
-                "pause" => {
-                    app.ctl.pause(!app.ctl.is_paused());
-                    app.changed();
-                }
-                "quit" => {
-                    let _ = proxy.send_event(Ask::Quit);
-                }
-                _ => {}
-            },
-            Event::UserEvent(Ask::Quit) => {
-                app.quitting.store(true, SeqCst);
-                close(&app, &mut shown);
-                icon = None;
-                crate::finish(&app);
-                *flow = ControlFlow::Exit;
-            }
-            Event::WindowEvent { event: WindowEvent::CloseRequested, .. } => {
-                if app.prefs.on("tray") && icon.is_some() {
-                    close(&app, &mut shown);
-                } else {
-                    let _ = proxy.send_event(Ask::Quit);
-                }
-            }
-            #[cfg(target_os = "macos")]
-            Event::Reopen { .. } => show = true,
-            _ => {}
-        }
-        if show {
-            if let Some(s) = &shown {
-                s.window.set_minimized(false);
-                s.window.set_focus();
+        Ask::Closed => {
+            let stay = app.prefs.on("tray") && GUI.with(|g| g.borrow().as_ref().is_some_and(|g| g.tray.is_some()));
+            if stay {
+                close_window(&app, take());
             } else {
-                match build(&app, target, &proxy, &mut context) {
-                    Ok(s) => {
-                        shown = Some(s);
-                        host::update::finish_after_start();
-                    }
-                    Err(e) => {
-                        say!("[WINDOW] The window could not be opened: {e}");
-                        crate::without_window(&app, &e);
-                    }
-                }
+                handle(Ask::Quit);
             }
         }
-    })
+        Ask::Quit => {
+            app.quitting.store(true, SeqCst);
+            close_window(&app, take());
+            GUI.with(|g| if let Some(g) = g.borrow_mut().as_mut() { g.tray = None });
+            crate::finish(&app);
+            let _ = slint::quit_event_loop();
+        }
+    }
+}
+
+/// Run the window until the program ends. `quiet`: begin in the tray. An error: this computer cannot show one.
+pub fn run(app: &Arc<App>, quiet: bool, ready: impl FnOnce(Door)) -> Result<(), String> {
+    slint::BackendSelector::new().backend_name("winit".into()).renderer_name("software".into()).select().map_err(|e| e.to_string())?;
+    window::fonts(["Inter-Regular.ttf", "Inter-Bold.ttf"].iter().filter_map(|f| std::fs::read(paths::app(&format!("assets/{f}"))).ok()));
+    let icon = tray(app);
+    let show = !quiet || icon.is_none();
+    GUI.with(|g| *g.borrow_mut() = Some(Gui { app: app.clone(), open: None, tray: icon, last: None }));
+    handle(Ask::Changed);
+    ready(Box::new(door));
+    if show {
+        door(Ask::Show);
+    }
+    let end = slint::run_event_loop_until_quit().map_err(|e| e.to_string());
+    let left = GUI.with(|g| g.borrow_mut().take());
+    drop(left);
+    end
 }

@@ -502,8 +502,9 @@ pub fn check(app: &Arc<App>) -> Value {
     ctl.start();
     let adb = Arc::new(Adb::new(ctl.clone(), &choice.host, &choice.port.to_string()));
     let address = adb.address();
-    if devices::wait_ready(&ctl, &adb, choice.kind, 6.0).is_err() {
-        let gone = emulators::is_gone(&choice);
+    // not open: one try is enough, in case it is open under a name the bot does not know
+    let gone = emulators::is_gone(&choice);
+    if devices::wait_ready(&ctl, &adb, choice.kind, if gone { 0.5 } else { 6.0 }).is_err() {
         let text = if gone { "{0} is not open." } else { "{0} does not answer at {1}. Is ADB switched on in its settings?" };
         return json!([line("Emulator", false, text, &[choice.kind.name(), &address], if gone { "emulator" } else { "" })]);
     }

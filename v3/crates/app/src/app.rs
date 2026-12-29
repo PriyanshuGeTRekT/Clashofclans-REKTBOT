@@ -64,7 +64,7 @@ pub struct App {
     /// what the bot wants to know before it goes on, and the answer
     question: Mutex<(Option<(String, Vec<String>)>, Option<bool>)>,
     web: Mutex<Option<crate::web::Server>>,
-    pub proxy: Mutex<Option<tao::event_loop::EventLoopProxy<crate::window::Ask>>>,
+    pub proxy: Mutex<Option<crate::window::Door>>,
     /// without a window the page is always there
     pub headless: AtomicBool,
     pub farm: host::farm::Farm,
@@ -135,10 +135,9 @@ impl App {
         self.community.get().expect("set in new").clone()
     }
 
-    /// Statistics are sent only after the user was asked; who came from version 2 was asked there.
+    /// On unless the user turned it off. Test copies set CRB_NO_COMMUNITY, so that they are not counted.
     fn sharing(&self) -> bool {
-        self.community().enabled()
-            && (self.prefs.on("community_seen") || ["community-stats.json", "community-stats.sqlite3"].iter().any(|f| paths::data(f).exists()))
+        self.community().enabled() && std::env::var_os("CRB_NO_COMMUNITY").is_none()
     }
 
     /// The web page, the messages and the statistics follow the settings.
@@ -296,7 +295,7 @@ impl App {
             std::thread::sleep(Duration::from_millis(150));
             let _ = woken.try_recv();
             if let Some(p) = &*lock(&self.proxy) {
-                let _ = p.send_event(crate::window::Ask::Changed);
+                p(crate::window::Ask::Changed);
             }
             if !lock(&self.listeners).iter().any(|l| l.awake) {
                 before.clear();
@@ -333,9 +332,12 @@ impl App {
         self.tell("frame", &n.into());
     }
 
+    pub fn live_image(&self) -> Option<Img> {
+        lock(&self.live).1.clone()
+    }
+
     pub fn live_picture(&self) -> Option<Vec<u8>> {
-        let img = lock(&self.live).1.clone()?;
-        Some(img.jpeg(72))
+        self.live_image().map(|i| i.jpeg(72))
     }
 
     pub fn forget_live(&self) {
