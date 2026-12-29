@@ -6,7 +6,7 @@ Under *Fixed*, an entry usually names the problem that was fixed. The newest ver
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
-## Unreleased
+## [2.1.37] - 2026-12-29
 
 ### Added
 - **Buy with Raid Medals** (Village, off by default). Every 6 hours the bot visits the Trader and buys what you ticked, the three ores at first, until it is sold out for the week. You can set how many medals stay. It only presses a button that shows the medal and the price of the card, never spends gems, and stops when the medals did not go down by that price ([#28](https://github.com/PriyanshuGeTRekT/Clashofclans-REKTBOT/issues/28)). Offers, prices and the "Buy Deal?" window are recognised on real pictures of the shop; a purchase has not been made in a live game yet.
@@ -463,6 +463,7 @@ Choosing upgrades and wall levels, waves, Town Hall counts and the narrow menu s
 - Installers for Windows, macOS and Linux.
 - More reliable: reconnects when the emulator drops, restarts a frozen emulator, Stop is instant and safe.
 
+[2.1.37]: https://github.com/PriyanshuGeTRekT/Clashofclans-REKTBOT/releases/tag/v2.1.37
 [2.1.36]: https://github.com/PriyanshuGeTRekT/Clashofclans-REKTBOT/releases/tag/v2.1.36
 [2.1.35]: https://github.com/PriyanshuGeTRekT/Clashofclans-REKTBOT/releases/tag/v2.1.35
 [2.1.34]: https://github.com/PriyanshuGeTRekT/Clashofclans-REKTBOT/releases/tag/v2.1.34

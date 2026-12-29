@@ -38,16 +38,24 @@ Automating Clash of Clans is against Supercell's Terms of Service, and accounts 
 
 Farming loot, emptying collectors, keeping builders and the lab busy and answering clan requests is the same handful of taps, hour after hour. Clash Rekt Bot does that routine for you in an Android emulator: it searches for bases with the loot you want, attacks them, looks after the village and the Builder Base, and shows you what it earned. Everything that **spends resources** is **off** until you turn it on.
 
-## What changed in [2.1.36](https://github.com/PriyanshuGeTRekT/Clashofclans-REKTBOT/releases/tag/v2.1.36)
+## What changed in [2.1.37](https://github.com/PriyanshuGeTRekT/Clashofclans-REKTBOT/releases/tag/v2.1.37)
+
+- **Buy with Raid Medals:** the bot visits the Trader and buys the ores, potions or wall rings you ticked, and keeps as many medals as you want. Off until you turn it on, and never spends gems.
+- **Security:** the web page (off by default) refuses requests from other websites. If you use it without a password, please update.
+- **Town Hall level diagnostics** for troubleshooting, by SATTAM9. Off by default.
+
+No purchase has been made in a live game yet, so please watch the first one and tell us how it went.
+
+From 2.1.36, released the same day:
 
 - **Collect the Clan Castle Treasury** by itself, once it is as full as you want. Off until you turn it on.
 - **Place new buildings first,** before any upgrade. Off until you turn it on.
 
 **"Home village: not recognised"** in the connection test now asks about the game language and saves a picture of what the bot sees.
 
-Both features are new and not proven in a live game yet, so please watch them the first time and tell us how it went.
+Both are new and not proven in a live game yet, so please watch them the first time and tell us how it went.
 
-From 2.1.35, released the same day:
+From 2.1.35, also the same day:
 
 - **Event troops are used right away,** also ones the bot has never seen, such as the Cookie P.E.K.K.A.
 - **Minimum loot is a real minimum again.** Snow next to the numbers no longer adds a digit, and nothing overrides the minimums any more, except when there is too little gold to keep searching.
