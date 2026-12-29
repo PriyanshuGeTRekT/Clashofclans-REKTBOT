@@ -135,7 +135,7 @@ svg.i{width:1.45em;height:1.45em;fill:none;stroke:currentColor;stroke-width:1.8;
 .first #app{grid-template-columns:minmax(0,1fr)}
 .welcome{max-width:46rem;margin:3vh auto 0;width:100%;overflow:hidden}.welcome>.pad{padding:1.5rem 1.6rem 1.3rem;display:grid;gap:1rem}
 .welcome .art{height:15rem;position:relative;overflow:hidden;background:linear-gradient(var(--sky1),var(--sky2) 70%)}.welcome .scene{inset-inline-end:0;width:100%;height:112%;z-index:0}
-.welcome .opts .opt{padding-inline:0}
+.welcome .opts .opt,.welcome .opts .moreline{padding-inline:0}
 
 /* controls */
 .sw{appearance:none;width:2.9rem;height:1.7rem;border-radius:99px;background:var(--off);position:relative;margin:0;cursor:pointer;flex:none;transition:background .15s}
@@ -200,7 +200,7 @@ select{font-weight:700;padding-inline-end:2rem}
 .small .hero{grid-template-columns:minmax(0,1fr);min-height:0}
 .small .hero .say{padding:1.3rem 1.3rem 9.5rem}
 .small .hero h1{font-size:1.9rem}
-.small .hero.on .say{padding-bottom:.2rem}
+.small .hero.on:not(:has(.scene)) .say{padding-bottom:.2rem}
 .small .live{margin:.9rem 1.3rem 1.3rem}
 .small .scene{width:104%;height:12.5rem;bottom:-1.2rem}
 .small .gains{grid-template-columns:repeat(2,minmax(0,1fr))}

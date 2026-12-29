@@ -6,7 +6,7 @@
   const b = (stars, won, townhall, min) => ({ stars, won, townhall, at: now - min * 60, kind: 'farm' });
   const running = q.get('phase') === 'running';
   const state = {
-    version: '3.0.0', phase: q.get('phase') || 'stopped', doing: { text: 'Attacking a base' }, account: null, frame: running ? 1 : 0, next: { collect: now + 260, buildings: now + 1100, builderbase: now + 2900, donate: now + 20 }, builders: [],
+    version: '3.0.0', phase: q.get('phase') || 'stopped', doing: { text: 'Attacking a base' }, account: null, frame: running && !q.has('art') ? 1 : 0, next: { collect: now + 260, buildings: now + 1100, builderbase: now + 2900, donate: now + 20 }, builders: [],
     stats: running ? { started: now - 7480, paused_total: 0, attacks: 38, gold: 21840300, elixir: 23110850, dark: 201400, stars: [2, 21, 11, 4], townhalls: { 15: 14, 16: 9, 14: 8 }, walls: 11, troops_donated: 24, spells_donated: 3, requests_answered: 6, builder: { attacks: 3 } } : { started: now, paused_total: 0, attacks: 0, gold: 0, elixir: 0, dark: 0, stars: [0, 0, 0, 0], townhalls: {}, walls: 0, builder: { attacks: 0 } },
     battles: running ? [b(2, [812300, 790100, 6120], 16, 2), b(1, [540200, 611900, 3900], 15, 6), b(3, [1204500, 1180300, 9400], 14, 11), b(1, [498000, 520700, 2100], 15, 15), b(0, [120500, 98000, 400], 17, 20), b(2, [903100, 870000, 7300], 16, 24)] : [],
     problem: { text: 'The emulator does not answer', help: 'Open it, wait until Android has started and press Start again.' }, accounts: q.has('accounts') ? [{ name: 'Main', enabled: true, own: 0 }, { name: 'Second', enabled: true, own: 4 }, { name: 'Mini', enabled: false, own: 0 }] : [],
@@ -26,4 +26,5 @@
     if (path === 'goal') return { changes: [{ key: 'ATTACK_MIN_DARK', value: 5000 }, { key: 'END_CONDITIONS_ENABLED', value: true }, { key: 'END_AFTER_HOURS', value: 3 }], unknown: [] };
     return {};
   };
+  if (q.has('page')) addEventListener('load', () => setTimeout(() => { if (q.has('job')) U.job = q.get('job'); U.page = q.get('page'); nav(); show(); }, 300));
 }

@@ -64,6 +64,16 @@ impl Frame {
         })
     }
 
+    /// The score of a picture at one place, None when it is not inside the area there.
+    fn at(&self, tpl: &Img, (x, y): (i32, i32), area: Area) -> Option<Hit> {
+        let (area, w, h) = (self.clamp(area), tpl.w as i32, tpl.h as i32);
+        if x < area.0 || y < area.1 || x + w > area.2 || y + h > area.3 {
+            return None;
+        }
+        let img = if tpl.c == 3 { self.img.crop((x, y, x + w, y + h)) } else { self.grey().crop((x, y, x + w, y + h)) };
+        Field::new(&img).scores(tpl).d.first().map(|&score| Hit { score, x, y, w, h })
+    }
+
     /// Every place with at least this score, best first, none closer than (dx, dy) to a better one.
     pub fn all(&self, tpl: &Img, area: Area, threshold: f32, dx: i32, dy: i32) -> Vec<Hit> {
         let area = self.clamp(area);
@@ -147,6 +157,8 @@ pub struct Vision {
     groups: Mutex<HashMap<String, Arc<Group>>>,
     digits_ui: Vec<(char, Img)>,
     digits_battle: Vec<(char, Img)>,
+    /// where each picture was last seen, almost pixel for pixel
+    seen: Mutex<HashMap<String, (i32, i32)>>,
 }
 
 fn folder(dir: &Path, deep: bool, out: &mut Vec<std::path::PathBuf>) {
@@ -160,6 +172,17 @@ fn folder(dir: &Path, deep: bool, out: &mut Vec<std::path::PathBuf>) {
         } else if e.extension().is_some_and(|x| x.eq_ignore_ascii_case("png")) {
             out.push(e);
         }
+    }
+}
+
+/// A score this high is the picture itself.
+const SAME: f32 = 0.98;
+
+/// The searches share a few threads. More of them hardly saves time, but costs twice the power: they wait for each other.
+fn few_threads() {
+    if std::env::var_os("RAYON_NUM_THREADS").is_none() {
+        let cores = std::thread::available_parallelism().map_or(2, |n| n.get());
+        let _ = rayon::ThreadPoolBuilder::new().num_threads((cores / 2).clamp(1, 4)).build_global(); // set already: fine
     }
 }
 
@@ -181,6 +204,7 @@ impl Default for Vision {
 
 impl Vision {
     pub fn new() -> Vision {
+        few_threads();
         let root = paths::app("templates");
         let mut files = vec![];
         folder(&root, true, &mut files);
@@ -196,7 +220,7 @@ impl Vision {
             }
             t.map(|t| (t.name.clone(), Arc::new(t)))
         }).collect();
-        Vision { templates: RwLock::new(all), groups: Default::default(), digits_ui: digits("ui", 35), digits_battle: digits("battle", 0) }
+        Vision { templates: RwLock::new(all), groups: Default::default(), digits_ui: digits("ui", 35), digits_battle: digits("battle", 0), seen: Default::default() }
     }
 
     pub fn get(&self, key: &str) -> Option<Arc<Tpl>> {
@@ -229,7 +253,17 @@ impl Vision {
             // the clan's request buttons are kept apart, in colour
             self.group("cc_requests").get(key).map(|t| Arc::new(Tpl { name: t.name.clone(), img: gray(&t.img) }))
         })?;
-        f.best(&t.img, area.into().unwrap_or(f.whole()))
+        let area = area.into().unwrap_or(f.whole());
+        // Most buttons stay where they are: look there first, which costs next to nothing.
+        let last = self.seen.lock().unwrap().get(key).copied();
+        if let Some(h) = last.and_then(|at| f.at(&t.img, at, area)).filter(|h| h.score >= SAME) {
+            return Some(h);
+        }
+        let hit = f.best(&t.img, area);
+        if let Some(h) = hit.filter(|h| h.score >= SAME) {
+            self.seen.lock().unwrap().insert(key.into(), (h.x, h.y));
+        }
+        hit
     }
 
     /// Where a picture is, None below the threshold.

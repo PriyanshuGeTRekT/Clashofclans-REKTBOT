@@ -20,7 +20,7 @@ The only Clash of Clans bot you will ever need! One click to start, no setup kno
 [![Last commit](https://img.shields.io/github/last-commit/PriyanshuGeTRekT/Clashofclans-REKTBOT?style=flat-square&color=FF3B5C)](https://github.com/PriyanshuGeTRekT/Clashofclans-REKTBOT/commits/main)
 <br>
 ![Windows, macOS, Linux](https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-FF3B5C?style=flat-square)
-![Python 3.12](https://img.shields.io/badge/python-3.12-FF3B5C?style=flat-square&logo=python&logoColor=white)
+![Written in Rust](https://img.shields.io/badge/written%20in-Rust-FF3B5C?style=flat-square&logo=rust&logoColor=white)
 ![Tested on MEmu 9.5.8.0](https://img.shields.io/badge/tested%20on-MEmu%209.5.8.0-FF3B5C?style=flat-square)
 ![Clash of Clans 19.32.21](https://img.shields.io/badge/Clash%20of%20Clans-19.32.21-FF3B5C?style=flat-square)
 ![Views](https://komarev.com/ghpvc/?username=PriyanshuGeTRekT-Clashofclans-REKTBOT&label=views&color=ff3b5c&style=flat-square)
@@ -38,31 +38,15 @@ Automating Clash of Clans is against Supercell's Terms of Service, and accounts 
 
 Farming loot, emptying collectors, keeping builders and the lab busy and answering clan requests is the same handful of taps, hour after hour. Clash Rekt Bot does that routine for you in an Android emulator: it searches for bases with the loot you want, attacks them, looks after the village and the Builder Base, and shows you what it earned. Everything that **spends resources** is **off** until you turn it on.
 
-## What changed in [2.1.37](https://github.com/PriyanshuGeTRekT/Clashofclans-REKTBOT/releases/tag/v2.1.37)
+## New in version 3
 
-- **Buy with Raid Medals:** the bot visits the Trader and buys the ores, potions or wall rings you ticked, and keeps as many medals as you want. Off until you turn it on, and never spends gems.
-- **Security:** the web page (off by default) refuses requests from other websites. If you use it without a password, please update.
-- **Town Hall level diagnostics** for troubleshooting, by SATTAM9. Off by default.
+Version 3 is written from scratch in Rust, with a new window. It does what version 2 did, and your settings and accounts come along.
 
-No purchase has been made in a live game yet, so please watch the first one and tell us how it went.
-
-From 2.1.36, released the same day:
-
-- **Collect the Clan Castle Treasury** by itself, once it is as full as you want. Off until you turn it on.
-- **Place new buildings first,** before any upgrade. Off until you turn it on.
-
-**"Home village: not recognised"** in the connection test now asks about the game language and saves a picture of what the bot sees.
-
-Both are new and not proven in a live game yet, so please watch them the first time and tell us how it went.
-
-From 2.1.35, also the same day:
-
-- **Event troops are used right away,** also ones the bot has never seen, such as the Cookie P.E.K.K.A.
-- **Minimum loot is a real minimum again.** Snow next to the numbers no longer adds a digit, and nothing overrides the minimums any more, except when there is too little gold to keep searching.
-- **Builder Base troops** find a place when the base reaches the edge of the map.
-- **Several accounts:** every account has its own timers for collecting, donating, obstacles, raids and the other chores.
-- **Raid spells** go on buildings by themselves.
-- **2.1.34 installed with the Windows installer?** That installer came without the text reader (Tesseract). Run the newest installer once over your copy; your settings stay.
+- **One small program.** No Python and no setup at the first start. The Windows installer is 33 MB instead of 61 MB.
+- **Light.** It waits with about 6 MB of memory instead of about 620 MB, and reads a screen about 6 times faster with less than half the CPU work (measured on one PC with 15 screenshots, version 2.1.37 against 3.0). With the window closed it keeps working near the clock.
+- **A new window.** Five pages: Home, Jobs, Accounts, Activity and Settings. You see what most people need; the **Advanced** switch shows every option.
+- **A check that explains itself.** **Check everything** tests the emulator, the game, the screen size and the language, and says what to do.
+- **Wall upgrades rebuilt.** The bot checks that the menu is really open, looks again before every tap, and reads the price before it confirms.
 
 All versions are in the [changelog](CHANGELOG.md).
 
@@ -87,20 +71,23 @@ Every file is on the **[latest release](https://github.com/PriyanshuGeTRekT/Clas
 |---|---|---|
 | **Windows** 10/11 | `ClashRektBot-Setup-<version>.exe` | Run it and click through the wizard. It installs for your user only (no admin password), adds a Start menu entry and an optional desktop shortcut, and offers to start the app at the end. Uninstall from **Settings → Apps**. |
 | **macOS** 11+ (Apple Silicon or Intel) | `ClashRektBot-<version>-macOS.dmg` | Open the .dmg and drag **Clash Rekt Bot** into **Applications**. The first time, macOS blocks it because it is from outside the App Store: open it once and close the warning, then go to **System Settings → Privacy & Security**, scroll down and click **Open Anyway**. On macOS 14 or older, **right-click the app → Open → Open** also works. |
-| **Linux** (Ubuntu/Debian) | `clash-rekt-bot_<version>_all.deb` | `sudo apt install ./clash-rekt-bot_*_all.deb` in the download folder, then start **Clash Rekt Bot** from your app menu or run `clash-rekt-bot`. |
-| **Linux** (any distro) | `ClashRektBot-<version>-linux.tar.gz` | Unpack it anywhere and run `./start-clash-rekt-bot.sh`. |
-| **No installer** (any system) | `ClashRektBot-<version>.zip` | Unzip anywhere, then run **`Start Clash Rekt Bot.bat`** (Windows), **`Start Clash Rekt Bot.command`** (macOS) or `./start-clash-rekt-bot.sh` (Linux). |
+| **Linux** (Ubuntu/Debian) | `clash-rekt-bot_<version>_x86_64.deb` (or `_aarch64.deb` for ARM) | `sudo apt install ./clash-rekt-bot_*.deb` in the download folder, then start **Clash Rekt Bot** from your app menu or run `clash-rekt-bot`. |
+| **Linux** (any distro) | `ClashRektBot-<version>-linux-x86_64.tar.gz` (or `-aarch64`) | Unpack it anywhere and run `./start-clash-rekt-bot.sh`. |
+| **No installer** (any system) | `ClashRektBot-<version>-<system>.zip` | Unzip anywhere, then run **`Start Clash Rekt Bot.bat`** (Windows), **`Start Clash Rekt Bot.command`** (macOS) or `./start-clash-rekt-bot.sh` (Linux). |
 | **From source** | `git clone` | See [Build from source](#build-from-source). |
 
-The other files on a release (`-update.zip`, its `.sha256` and `latest.json`) are for the in-app updater; you don't need them. The Windows installer (`.exe`) is built separately and may appear on a release a little later than the other files; the `.zip` works on Windows right away.
+`ClashRektBot-<version>-update.zip` and `latest.json` are for the in-app updater; you don't need them. The Windows installer (`.exe`) is built separately and may appear on a release a little later than the other files; the `.zip` works on Windows right away.
 
 > **Windows SmartScreen:** the installer isn't code-signed, so Windows may show *"Windows protected your PC"*.
 > Click **More info → Run anyway**.
 
 ### First start
-The first start takes a few minutes. A window shows the progress while it downloads its own copy of **Python 3.12**, the libraries it needs and Google's **adb**. Nothing else on your system is changed and no admin rights are needed. After that, every start takes a couple of seconds.
+Three short steps: language, emulator, and what the bot should do. Nothing else on your system is changed and no admin rights are needed.
 
-Where the app keeps its files (settings, logs and the downloaded Python):
+- **adb** (Google's program that talks to Android) comes with the Windows installer. With the zip and on macOS the bot gets it from Google once, about 15 MB, unless it is on your computer already.
+- **Linux** needs WebKitGTK 4.1 for the window (`libwebkit2gtk-4.1-0`, installed by the .deb). Without a screen, start it with `--headless` and use the web page.
+
+Where the app keeps its files (settings and logs):
 - **Windows:** inside its install folder.
 - **macOS:** `~/Library/Application Support/Clash Rekt Bot`.
 - **Linux:** `~/.local/share/clash-rekt-bot`.
@@ -115,32 +102,20 @@ Prefer it short? Watch the Shorts: [Short #1](https://youtube.com/shorts/fMxdUoK
 
 ## Screenshots
 
-The dashboard picture was taken after two real **50% Loot Maxxing** attacks: 2.39M gold and 2.22M elixir in 3 minutes. The pictures show version 2.0.0; newer versions have more pages and options.
+The pictures show made-up numbers and account names.
 
 <table>
   <tr>
-    <td align="center"><img src="docs/screenshots/dashboard.png" width="400" alt="Dashboard"><br><b>Dashboard</b></td>
-    <td align="center"><img src="docs/screenshots/attack.png" width="400" alt="Attack"><br><b>Attack</b></td>
+    <td align="center"><img src="docs/screenshots/v3/home.png" width="400" alt="Home"><br><b>Home</b></td>
+    <td align="center"><img src="docs/screenshots/v3/jobs.png" width="400" alt="Jobs"><br><b>Jobs</b></td>
   </tr>
   <tr>
-    <td align="center"><img src="docs/screenshots/village.png" width="400" alt="Village"><br><b>Village</b></td>
-    <td align="center"><img src="docs/screenshots/builder.png" width="400" alt="Builder Base"><br><b>Builder Base</b></td>
+    <td align="center"><img src="docs/screenshots/v3/light.png" width="400" alt="Light colours"><br><b>Light colours</b></td>
+    <td align="center"><img src="docs/screenshots/v3/settings.png" width="400" alt="Settings"><br><b>Settings</b></td>
   </tr>
   <tr>
-    <td align="center"><img src="docs/screenshots/clan.png" width="400" alt="Clan and Events"><br><b>Clan &amp; Events</b></td>
-    <td align="center"><img src="docs/screenshots/schedule.png" width="400" alt="Schedule"><br><b>Schedule</b></td>
-  </tr>
-  <tr>
-    <td align="center"><img src="docs/screenshots/accounts.png" width="400" alt="Accounts"><br><b>Accounts</b></td>
-    <td align="center"><img src="docs/screenshots/emulator.png" width="400" alt="Emulator"><br><b>Emulator</b> (after a real connection test)</td>
-  </tr>
-  <tr>
-    <td align="center"><img src="docs/screenshots/logs.png" width="400" alt="Logs"><br><b>Logs</b> (two real Loot Maxxing attacks)</td>
-    <td align="center"><img src="docs/screenshots/appearance.png" width="400" alt="Appearance and Help"><br><b>Appearance &amp; Help</b></td>
-  </tr>
-  <tr>
-    <td align="center"><img src="docs/screenshots/day_attack.png" width="400" alt="Rekt Day scheme"><br><b>Rekt Day</b> colour scheme</td>
-    <td align="center"><img src="docs/screenshots/contrast_village.png" width="400" alt="High Contrast scheme"><br><b>High Contrast</b> scheme at 120% text</td>
+    <td align="center"><img src="docs/screenshots/v3/accounts.png" width="400" alt="Accounts"><br><b>Accounts</b></td>
+    <td align="center"><img src="docs/screenshots/v3/activity.png" width="400" alt="Activity"><br><b>Activity</b></td>
   </tr>
 </table>
 
@@ -148,9 +123,9 @@ The dashboard picture was taken after two real **50% Loot Maxxing** attacks: 2.3
 
 1. **Get an emulator with Clash of Clans.** Any Android emulator set to **1600 x 900, 300 DPI**, with **ADB on**, Clash of Clans installed and your account logged in. See [Emulator setup](#emulator-setup).
 2. **Install Clash Rekt Bot** as shown [above](#install), and open your emulator.
-3. **Connect.** In Clash Rekt Bot, go to **Emulator** → **Find running emulators**, double-click yours, then press **Test connection**. Every line should show ✓.
-4. **Choose what it does.** Pick your strategy on the **Attack** page and switch on what you want on the other pages.
-5. Press **START**.
+3. **Connect.** Under **Settings → Emulator** press **Find running emulators**, choose yours, then press **Check everything**. Every line should be green.
+4. **Choose what it does.** On the **Jobs** page pick your attack plan under **Farm loot** and switch on the other jobs you want.
+5. Press **Start**.
 
 ## Tested setup
 
@@ -163,7 +138,6 @@ Everything in this README was built and tested on exactly this setup. Matching i
 | **Clash of Clans** | **19.32.21** (December 2026) |
 | **Also tested (2.1.0)** | macOS 27 on Apple Silicon (M2 Pro) with **BlueStacks Air 5.21** (1600 x 900, 300 DPI, ADB 5555) and Clash of Clans **19.32.4** |
 | **Computer** | Windows 11 Pro (build 26300) |
-| **Python** | 3.12 (installed by the launcher; you don't need your own) |
 
 **BlueStacks 5.21.660.2003** was tried too: the bot runs on it, but BlueStacks' virtual machine shut itself down every few minutes. Use MEmu for long runs.
 
@@ -201,8 +175,8 @@ After changing the resolution or DPI, **restart the emulator**.
 | **Every card used** | Whatever the strategy didn't place itself is used for what it is. Troops go in by role (tanks first, then wall breakers, air and melee troops, swarms, ranged troops, healers last), the siege machine from the side nearest the Town Hall, and every spell at its own moment: Rage, Haste and Heal on the troops as they move in, Freeze, Poison and the like just ahead of them, Earthquake and Lightning on the core, Clone on the troops right after they go in, Revive late. The whole battle bar, every page of a scrolling bar, is checked again about every 20 seconds, so troops and spells a reward or an event adds during the battle are used too. Hero abilities that can be used several times in one battle are used again whenever they are ready. (50% Loot Maxxing places its own cards.) |
 | **Village chores** | Collects resources and the loot cart, claims free event rewards, removes obstacles (trees, bushes, trunks and stumps, also with snow on them; no builder needed), collects the Clan Castle Treasury when it is full enough, buys what you choose (ores, potions, wall rings) with Raid Medals, places new buildings, and runs building, hero, lab, pet, equipment and wall upgrades. You can tick exactly which buildings, heroes, research, pets, equipment and wall levels may be upgraded. Walls start when a storage is 90% full, or at the percentage you set. It also handles the Helper Hut and keeps Super Troops boosted. |
 | **Builder Base** | Builder Base battles on a timer, or a **Builder Base only** mode, plus Builder Base upgrades and walls. The troops can go down on one side or around the base, and their abilities can be used a set time later. An optional quick-battle mode drops one troop and surrenders, for fast visits. |
-| **Donation-only mode** | No attacks: the bot keeps the clan chat open and donates the moment a request appears (Clan & Events → Donations). |
-| **Donate what is asked for** | When a clan request names the troops and spells it wants, the bot gives exactly those; other requests get your own "What to donate" list (Clan & Events → Donations). In that list a count of `max` (for example `troop_valkyrie:max`) gives as many as the request takes, whatever the castle size. Between attacks the bot looks for requests every 5 minutes, or as often as you set (**Look for requests every**); the dashboard counts what was donated. |
+| **Donation-only mode** | No attacks: the bot keeps the clan chat open and donates the moment a request appears (Jobs → Only donations, or Donate troops). |
+| **Donate what is asked for** | When a clan request names the troops and spells it wants, the bot gives exactly those; other requests get your own "What to donate" list (Jobs → Only donations, or Donate troops). In that list a count of `max` (for example `troop_valkyrie:max`) gives as many as the request takes, whatever the castle size. Between attacks the bot looks for requests every 5 minutes, or as often as you set (**Look for requests every**); the dashboard counts what was donated. |
 | **Clan & events** | Requests and donates troops, plays Clan Games, and handles Clan Capital raids. For Clan Games you choose which challenges the bot may play, how many points one must give, what happens when none fits and at how many points it stops. It can also put your Capital Gold into the Capital Treasury once your clan has finished every Capital upgrade (**Give Capital Gold to the Capital Treasury**, off unless you turn it on), collect Capital Gold from the Forge, and turn resources from full storages into Capital Gold (both off unless you turn them on). With **Only play for Clan Games** it leaves everything else out. Ranked tournaments and Clan War attacks are both **off unless you turn them on**. |
 | **Plays like a person** | Set play hours, take random breaks and stop automatically after N attacks, hours or loot gained. |
 | **Many accounts** | Rotates between your Supercell ID accounts. Each account can have its own settings. |
@@ -235,7 +209,7 @@ The idea: **50% damage gives 1 star, and the star unlocks the attack's star bonu
 
 **To use it:**
 1. In the game, save the replay army in a free army slot.
-2. In the app, open **Attack → 50% Loot Maxxing** and switch it on.
+2. In the app, choose **50% Loot Maxxing** under **Jobs → Farm loot**.
 3. Pick that slot under **Army slot for this strategy**. Leave it on **Current Army** to use whatever is trained.
 
 <p align="center">
@@ -246,32 +220,28 @@ The idea: **50% damage gives 1 star, and the star unlocks the attack's star bonu
 
 | Page | What's there |
 |---|---|
-| **Dashboard** | The big **START / STOP** button, live loot and stars, the Town Halls attacked, quick switches and recent activity. |
-| **Attack** | Strategy and army, minimum loot, ending battles early, ranked tournaments and Clan War. |
-| **Village** | Collecting, upgrades, Helper Hut and Super Troops. |
-| **Builder Base** | Battles, Builder Base only mode and upgrades. |
-| **Clan & Events** | Donations, Clan Games and Clan Capital. |
-| **Schedule** | Play hours, random breaks and stopping automatically. |
-| **Accounts** | Several Supercell ID accounts: order, on/off, per-account settings. |
-| **Emulator** | Pick your emulator, find it, test the connection, and the scenery zoom calibration. |
-| **Logs** | Everything the bot does, live, with filters and search. |
-| **Appearance & Help** | Colour scheme (Rekt Night, Rekt Day, **High Contrast**), text size, reduce motion and the app's **language** (24 languages). |
-| **Smart** | Optional extras: self-healing after game updates, spend-aware targeting, upgrade planner, plain-word goals, Telegram remote, Discord messages, session replay, web dashboard and multi-emulator farm. |
+| **Home** | Start, Pause and Stop, the picture of the game, loot and stars, the latest battles and what comes next. |
+| **Jobs** | Everything the bot can do, each with a switch. Click a job for its settings: Farm loot, Builder Base, ranked battles, upgrades, walls, donations, Clan Games, raids, breaks and more. |
+| **Accounts** | Several Supercell ID accounts: order, on/off, and their own settings. |
+| **Activity** | Every battle, and the log with filters and search. |
+| **Settings** | Emulator and the check, colours, text size and language, Telegram, Discord, the web page, updates and help. |
 
-Settings are locked while the bot runs. Stop it to change them.
+The **Advanced** switch at the bottom left shows the rest: every option, power saving, repairs, reports and several emulators at once.
 
-**Language:** the app can be shown in English, Arabic, Chinese (Simplified or Traditional), Dutch, Finnish, French, German, Hindi, Indonesian, Italian, Japanese, Korean, Malay, Norwegian, Persian, Polish, Portuguese (Brazil), Russian, Spanish, Thai, Turkish, Ukrainian or Vietnamese (**Appearance & Help → Language**, then **Restart now**). Arabic and Persian show the window right to left. The translations were made with care but not by native speakers of every language: corrections are welcome as a pull request to `source/crb/lang/<code>.json`. Only the app is translated: Clash of Clans itself must stay in English, because the bot reads the game's English buttons, and the log stays in English. To add a language, copy `source/crb/lang/tr.json` to `<code>.json`, translate the values and add the language to `LANGS` in `source/crb/i18n.py`; `python tools/i18n_strings.py check <code>` finds missing texts.
+You can change settings while the bot runs. They count from the next round.
+
+**Language:** the app can be shown in English, Arabic, Chinese (Simplified or Traditional), Dutch, Finnish, French, German, Hindi, Indonesian, Italian, Japanese, Korean, Malay, Norwegian, Persian, Polish, Portuguese (Brazil), Russian, Spanish, Thai, Turkish, Ukrainian or Vietnamese (**Settings → Language**, at once). Arabic and Persian show the window right to left. The translations were made with care but not by native speakers of every language: corrections are welcome as a pull request to `v3/lang/<code>.json`. Only the app is translated: Clash of Clans itself must stay in English, because the bot reads the game's English buttons, and the log stays in English. `python v3/tools/texts.py` finds missing texts.
 
 **Keyboard:** everything works without a mouse.
 - **Tab** moves between controls.
 - **Space** or **Enter** flips a switch or presses a button.
 - **F5** starts, **F6** pauses and **F7** stops the bot. **F8** (or **Run recovery** below Pause and Stop) is for a bot that is stuck: it drops what it is doing and starts a new round, and restarts the game when the village is not on the screen.
-- **Ctrl+1 … Ctrl+0** jump to a page.
+- **Ctrl+1 … Ctrl+5** jump to a page.
 - **Ctrl + / Ctrl −** change the text size.
 
 ### Multiple accounts
 1. Turn on **Accounts → Switch between accounts** and set the number of accounts.
-2. Press **START**. The bot opens the Supercell ID switch screen once and learns your accounts. Follow the pop-up.
+2. Press **Start**. The bot opens the Supercell ID switch screen once and learns your accounts. Follow the pop-up.
 3. Tick, untick or reorder accounts on the Accounts page. Select one and press **Edit its settings** to give it its own settings.
 4. An account follows the main settings in everything you did not change for it. **Use the main settings** takes its own settings away again, and the log says at the start which ones an account has.
 
@@ -281,7 +251,7 @@ Account names are read with Tesseract OCR. Without it the accounts are still fou
 - **Linux:** `sudo apt install tesseract-ocr`.
 
 ### Sceneries
-Nothing to do. The first time the bot needs your village at the right size (for collecting, the Helper Hut and so on), it calibrates the zoom for your scenery, which takes about a minute. The result is remembered. If you change scenery, it recalibrates by itself. **Emulator → Forget zoom calibration** starts over.
+Nothing to do. The first time the bot needs your village at the right size (for collecting, the Helper Hut and so on), it calibrates the zoom for your scenery, which takes about a minute. The result is remembered. If you change scenery, it recalibrates by itself. **Settings → About → Measure the scenery again** (Advanced) starts over.
 
 ### Builder Base visits
 
@@ -291,7 +261,7 @@ Nothing to do. The first time the bot needs your village at the right size (for 
 
 The bot tries every raid card on a building first. The game refuses troops there and accepts spells, so spells land on buildings and troops go to the deployment area. You don't have to set anything.
 
-To choose what a spell is aimed at, count every battle card from the left under **Clan & Events**, starting with 1. For example, with one troop card followed by Frost and Graveyard, enter 2 for Frost and 3 for Graveyard. Use different positions and check them whenever you change your army. Zero leaves it to the bot.
+To choose what a spell is aimed at, count every battle card from the left under **Jobs → Raid weekends** (Advanced), starting with 1. For example, with one troop card followed by Frost and Graveyard, enter 2 for Frost and 3 for Graveyard. Use different positions and check them whenever you change your army. Zero leaves it to the bot.
 
 Frost aims at clusters and Graveyard at a prominent building. This experimental option uses contrast and detail, so it can mistake scenery for buildings and cannot read defense levels. If there is no clear target, the configured spell is held back. Automatic spell placement was tested offline and on a player's raid screenshot, not in a live raid yet.
 
@@ -307,40 +277,39 @@ Both timers are adjustable. Rotation replaces the usual visit interval, battle c
 
 ## Smart features (all optional)
 
-The **Smart** page adds extra brains. Every switch is **off** until you turn it on, and with all of them off the bot behaves exactly as before. None of it uses AI or an online service, except the Telegram and Discord options, which talk to Telegram and Discord.
+These extras are on the **Jobs** and **Settings** pages, most of them with **Advanced** on. Every switch is **off** until you turn it on, and with all of them off the bot behaves exactly as before. None of it uses AI or an online service, except the Telegram and Discord options, which talk to Telegram and Discord.
 
 | Feature | What it does |
 |---|---|
 | **Repair button pictures by itself** | When a game update redraws a button and the bot stops finding it, the bot reads the button's text from the screen (Tesseract), saves a new picture and carries on. Old pictures go to `runtime/logs/selfheal_backup/`. Covers buttons with text on them: Edit Army, Battle, Build, Shop, Return Home, End Battle, Surrender, Next, Okay. |
-| **Check the screens after a game update** | When the game's version number changes, the bot walks Battle menu → army screen → saved armies once without attacking and reports which pictures still match (`runtime/logs/canary_report_<version>.txt`). **Run update check** on the Smart page does it on demand. |
-| **Pick bases by loot per hour** | A Next costs seconds, an attack costs minutes. The bot remembers what bases offer in your league, times its own attacks and Nexts, learns the league bonus, and works out the break-even: the loot below which searching on earns more per hour than attacking. It watches 20 bases before it starts skipping, never skips more than a set number in a row, and counts a full storage's resource as nothing. **Economy and ledger report** on the Smart page shows the current rule. |
-| **Rest when every storage is full** | With gold, elixir and dark elixir all full, more attacks earn nothing: the game is closed for a while instead. (To spend the overflow instead, turn on **Upgrade walls** on the Village page or **Make Capital Gold from full storages** under Clan Capital.) |
+| **Check the screens after a game update** | When the game's version number changes, the bot walks Battle menu → army screen → saved armies once without attacking and reports which pictures still match (`runtime/logs/canary_report_<version>.txt`). A button under **Repairs** does it on demand. |
+| **Pick bases by loot per hour** | A Next costs seconds, an attack costs minutes. The bot remembers what bases offer in your league, times its own attacks and Nexts, learns the league bonus, and works out the break-even: the loot below which searching on earns more per hour than attacking. It watches 20 bases before it starts skipping, never skips more than a set number in a row, and counts a full storage's resource as nothing. A report on the **Jobs** page shows the current rule. |
+| **Rest when every storage is full** | With gold, elixir and dark elixir all full, more attacks earn nothing: the game is closed for a while instead. (To spend the overflow instead, turn on **Walls** or **Make Capital Gold from full storages** under Clan Capital.) |
 | **Check every attack's numbers** | After each attack the bot checks that loot won = loot offered + league bonus, and that the village counters moved by that much. A failed check is logged, the result screen and the "Available Loot" picture are saved to `runtime/logs/ledger/`, and loot lost to full storages is counted (`runtime/logs/ledger.jsonl`). |
 | **Do not farm what is already full** | Loot that does not fit in a full storage is lost. A full resource stops counting: with gold or elixir full a base must offer enough of the other one, and with both full only dark elixir counts. With all three full, every base is skipped. |
 | **Attack log / Skip bases this army keeps failing on** | Every attack is written to `runtime/logs/attacks.jsonl`. With the skip switch on, the bot checks the enemy Town Hall level before attacking and presses Next when the chosen strategy has averaged too few stars against it. |
-| **Upgrade planner** | Never-idle (look for a free builder or lab every 5 minutes instead of 30), upgrade order (list order, cheapest or priciest first, or heroes or the Town Hall before everything else) and no hero upgrades while a clan war countdown is showing. Works with the upgrade switches on the Village page. |
+| **Upgrade planner** | Never-idle (look for a free builder or lab every 5 minutes instead of 30), upgrade order (list order, cheapest or priciest first, or heroes or the Town Hall before everything else) and no hero upgrades while a clan war countdown is showing. Works with the upgrade switches. |
 | **Try to get home before restarting** | On a screen the bot does not know, it tries up to 5 safe moves before restarting the game: tap Return Home / Continue / Reload / Close / Cancel when the screen shows one, tap a red X, or press Back. It never taps Okay, Confirm, Use or anything with a price. |
 | **Entry side: shortest real path** | Dragon strategies normally start from the outer edge whose middle is nearest the Town Hall. This measures from where troops can actually be dropped (the red line) and takes the edge with the shortest flight to the Town Hall. |
 | **Goals in plain words** | Type what you want ("at least 5k dark, stop after 3 hours, only play at night, don't upgrade walls"), press **Turn goal into settings**, and confirm the changes. Keyword rules understand stopping points, wanted loot, play hours and the on/off switches; parts they don't understand are listed back. |
 | **Phone remote (Telegram)** | `/status`, `/screenshot`, `/start`, `/pause`, `/resume`, `/stop`, `/backoff 20` (leave the village alone for 20 minutes), `/summary`, `/builders` (when each builder becomes free, per account), plus optional messages after each attack and a daily summary. Only your chat id is obeyed. |
 | **Discord messages** | Paste a channel webhook address to get the attack messages in Discord. A webhook only receives messages, so commands stay in Telegram. |
 | **Session replay** | A timeline of every attack and recovery with a thumbnail, the result and what the bot was doing: `runtime/logs/replay/<session>/index.html`. |
-| **Web dashboard / headless** | Status, the emulator screen, the log and Start / Pause / Stop as a web page (`http://127.0.0.1:8765/`). Opening it to your network needs a password. `runtime/run_bot.py --headless` runs the bot with no window. |
-| **Farm** | One extra bot per emulator instance (`name=port, name=port`; a name may contain spaces, for example `MuMu Player 12=16416`), each with its own settings, accounts and logs in `runtime/instances/<name>/` (spaces become `_` in the folder name). **START** and **STOP** work for all of them, and closing the app closes them too. |
+| **Web dashboard / headless** | Status, the emulator screen, the log and Start / Pause / Stop as a web page (`http://127.0.0.1:8765/`). Opening it to your network needs a password. Starting the program with `--headless` runs the bot with no window. |
+| **Farm** | One extra bot per emulator instance (`name=port, name=port`; a name may contain spaces, for example `MuMu Player 12=16416`), each with its own settings, accounts and logs in `runtime/instances/<name>/` (spaces become `_` in the folder name). **Start** and **Stop** work for all of them, and closing the app closes them too. |
 
 The Telegram remote sends status and screenshots to Telegram, and the Discord option sends attack results to your webhook. See [Privacy and files](#privacy-and-files) for the separate community statistics setting.
 
 ### Using donation-only mode on several emulators
 
-For existing accounts, turn on **Clan & Events → Donations → Donation-only mode** in the main settings before creating new instances under **Smart → Farm**. Assign each running emulator a distinct name and port. New instances inherit donation settings on first use. Existing instances keep their own settings, so check each one separately. This does not create accounts or join or leave clans.
+For existing accounts, turn on **Jobs → Only donations** in the main settings before creating new instances under **Settings → Emulator → More bots at once**. Assign each running emulator a distinct name and port. New instances inherit donation settings on first use. Existing instances keep their own settings, so check each one separately. This does not create accounts or join or leave clans.
 
 ## Updating Clash Rekt Bot
 
 From version **2.1.0** on, the app updates itself. (2.0.1 and older can't: install 2.1.0 once with the installer, and every later version arrives by itself.)
 
-1. When the app starts, and every 6 hours, it looks at the [Releases page](https://github.com/PriyanshuGeTRekT/Clashofclans-REKTBOT/releases/latest) for a newer version.
-2. If there is one, a window shows what's new, with **Update now**, **Later** and **Skip this version**. An **Update to …** button also appears under the version number in the sidebar.
-3. **Update now** downloads the update (about 20 MB), checks it, closes the app, installs it and opens the app again, usually in under a minute. If the bot was running, it is stopped first and started again afterwards.
+1. Once a day the app looks at the [Releases page](https://github.com/PriyanshuGeTRekT/Clashofclans-REKTBOT/releases/latest) for a newer version, and tells you when there is one.
+2. **Update now** downloads it, checks it, closes the app, installs it and opens the app again, usually in under a minute. If the bot was running, it goes on afterwards. Nothing is installed without your click.
 
 What an update keeps:
 - **Your data:** settings, accounts, logs and your own attack scripts.
@@ -349,12 +318,9 @@ What an update keeps:
 If something goes wrong:
 - **The new version doesn't start:** the previous one is put back and opened by itself, and that version isn't offered again automatically.
 - **A failed or damaged download:** nothing is changed.
-- **You don't like the new version:** **Appearance & Help → Updates → Go back to …** undoes the last update.
+- **You don't like the new version:** **Settings → About → Back to version …** (Advanced) undoes the last update.
 
-Settings, in **Appearance & Help → Updates**:
-- **Look for new versions:** turn the checks off.
-- **Install updates by themselves:** download and install without asking, after a 20-second notice and never while the bot is running.
-- **Check now:** look right away.
+**From version 2 to 3:** version 2 offers it like any other update, and puts itself back when version 3 does not start. **Back to version …** does not reach back to version 2: install the last 2.1 again if you want it.
 
 The check only downloads the release information from GitHub; nothing about you or your computer is sent. Developer copies made with `git clone` are not updated by the app: use `git pull`.
 
@@ -381,7 +347,7 @@ Clash Rekt Bot has been prepared for this update from the official patch notes a
 
 **After your game updates:**
 1. Update Clash of Clans in the emulator's Play Store.
-2. Open the game on your village and press **Emulator → Test connection**. It should show **Home village: ✓ recognised**.
+2. Open the game on your village and press **Settings → Check everything**. The line for the village should be green.
 3. If it shows ✗, or the bot saves screens to `logs/th_unknown/` or `logs/startup_stuck_*.png`, those screens are what's needed to add the new pictures.
 
 ## FAQ
@@ -401,11 +367,11 @@ Yes. All four looks of Town Hall 19 are recognised since 2.1.27, both in attacks
 **Does the game have to be in English?**
 Yes. The bot reads English text on the game's buttons. The app itself can be shown in 24 languages.
 
-**Do I need to install Python?**
-No. The first start downloads its own copy of Python 3.12 into the app's folder.
+**Do I need to install Python or anything else?**
+No. It is one program.
 
 **Does it use AI or an online service?**
-No. After the first-start download, only the update check and the optional Telegram and Discord features go online. See [Privacy and files](#privacy-and-files).
+No. Only the update check, the community statistics and the optional Telegram and Discord features go online. See [Privacy and files](#privacy-and-files).
 
 ## Troubleshooting
 
@@ -413,31 +379,29 @@ Not in the list? Ask in the help forum on [our Discord server](https://discord.g
 
 | Problem | Fix |
 |---|---|
-| *"No emulator answered at 127.0.0.1:…"* | Start the emulator first and check ADB is on. Use **Emulator → Find running emulators** to get the right port. When the emulator runs on another port than the one set, the bot looks for it and saves the new port, unless more than one window could be meant. |
+| *"No emulator answered at 127.0.0.1:…"* | Start the emulator first and check ADB is on. Use **Settings → Find running emulators** to get the right port. When the emulator runs on another port than the one set, the bot looks for it and saves the new port, unless more than one window could be meant. |
 | Connection test shows ✗ next to the screen size or DPI | Set **1600 x 900** and **300 DPI** in the emulator and restart it. |
 | Taps land in the wrong place | Same as above. Also check the game language is **English**. |
 | **MuMu Player 12**: the bot never finds the village, or stops with *"Clash of Clans is running on Android display …"* | MuMu's keep-alive option gives every app its own display, and the bot can only see the main one. In MuMu open **Settings → Other**, turn off **Keep running in the background**, restart MuMu and press Start again. |
-| First start fails ("Setup failed") | Check your internet connection and start again. To rebuild the setup from scratch, run `Start Clash Rekt Bot.bat -Repair` (Windows) or `./start-clash-rekt-bot.sh --repair` (macOS/Linux). |
 | macOS says the script "can't be opened" | Close the message, go to **System Settings → Privacy & Security**, scroll down and click **Open Anyway**. On macOS 14 or older you can also right-click **Start Clash Rekt Bot.command** → **Open** → **Open**. |
-| Linux: window doesn't open | Install the Qt runtime libraries: `sudo apt install libxcb-cursor0 libxkbcommon-x11-0 libegl1`. |
+| Linux: window doesn't open | Install WebKitGTK: `sudo apt install libwebkit2gtk-4.1-0`, or start it with `--headless` and open the web page. |
 | **Accounts**: the bot opens the Supercell ID screen but finds no accounts (seen on MEmu) | On some emulators the account list is missing from normal screenshots. Since 2.1.6 the bot reads it from a short screen recording instead and says so in the log. Each account must already be in the game's **Switch ID** list (Settings → Supercell ID). |
 | A troop stays in the battle bar after the attack (for example 1 of 17 Dragons) | Since 2.1.21, with every strategy except 50% Loot Maxxing, the bot reads the whole bar, every page of a scrolling bar, again during the battle and plays what is left, including cards it has no picture for (new or event troops, Clan Castle troops) and heroes. Fixed in 2.1.9 for **50% Loot Maxxing**: the bot reads the bar again after dropping and plays whatever the game refused, on another spot. If a card still stays, the log says *"Still not deployed after every try"*; send that log and the screenshot. |
 | Spells land away from the troops, or all at once on the Town Hall | Fixed in 2.1.10 for **50% Loot Maxxing**, and in 2.1.21 for spells the other strategies (or a CSV script) don't place themselves: each is cast when it is useful, Rage, Haste and Heal on the troops, Freeze and the like just ahead of them, Clone on the troops right after they go in, Revive late. Earthquake and Lightning still go on the Town Hall. If a spell can't be cast, the first failed try is saved as `runtime/logs/spell_not_cast_*.png`, and after 3 tries the log says it was left. |
 | Account names show as `account1`, `account2`... | Tesseract (the text reader) is not installed: the Windows installer brings it, the zip does not. The names are only labels, switching works the same; rename the accounts on the Accounts page, or install Tesseract and learn them again. |
 | *"Resource assets/u2.jar not found"* in the log, and the village does not zoom out | Fixed in 2.1.13: the zoom helper files were missing from the packages since 2.1.0. Update from inside the app. |
-| The bot does something odd | Open **Logs**, set the filter to **Problems only**, and look at the screenshots saved in `runtime/logs`. |
-| Want the old window back | Start `runtime/run_bot.py --classic`. |
+| The bot does something odd | Open **Activity → Log**, choose **Problems only**, and look at the screenshots saved in `runtime/logs`. |
 
 ## Privacy and files
 All paths are inside the app's folder (see [First start](#first-start) for where that is on each system):
 - **Settings:** `runtime/profiles/` (main settings, plus one folder per account).
-- **App preferences:** `runtime/bot.config` (theme, text size, window position).
+- **App preferences:** `runtime/window.json` (colours, text size, window size).
 - **Logs and screenshots:** `runtime/logs/`. Each session's log is kept for 7 days.
 - **Updates:** `.crb/updates/` (the previous version for **Go back**, and `updater.log`).
 
-**Community statistics are on by default since 2.1.33.** The app registers with `clashvip.io` and uses an installation ID and token to report the app version, whether the bot is idle, running or paused, completed attacks and loot totals. It queues reports locally when offline. To stop reporting and clear the queue, turn off **Appearance & Help → Community statistics → Share community statistics**. Previously submitted totals remain. The local preference and queue are in `runtime/community-stats.json` and `runtime/community-stats.sqlite3`. Keep the database private.
+**Community statistics are on by default since 2.1.33.** The app registers with `clashvip.io` and uses an installation ID and token to report the app version, whether the bot is idle, running or paused, completed attacks and loot totals. It queues reports locally when offline. To stop reporting and clear the queue, turn off **Settings → About → Share community statistics**. Previously submitted totals remain. The local preference and queue are in `runtime/community-stats.json` and `runtime/community-stats.sqlite3`. Keep the database private.
 
-The updater checks GitHub for releases. You can turn that off under **Appearance & Help → Updates**. Telegram and Discord notifications are optional [Smart features](#smart-features-all-optional). **Join our Discord** opens the invite in your browser.
+The updater checks GitHub for releases. You can turn that off under **Settings → About**. Telegram and Discord notifications are optional [Smart features](#smart-features-all-optional). **Join our Discord** opens the invite in your browser.
 
 **Uninstall:**
 - **Windows:** **Settings → Apps → Clash Rekt Bot → Uninstall**. Your settings and logs stay in the install folder until you delete it.
@@ -447,22 +411,21 @@ The updater checks GitHub for releases. You can turn that off under **Appearance
 
 ## Build from source
 
-There is nothing to compile: a clone runs with the same start scripts as the zip, and the first start downloads Python 3.12, the libraries and adb into the folder.
+You need [Rust](https://rustup.rs) and a C compiler. On Linux also `libwebkit2gtk-4.1-dev libgtk-3-dev libayatana-appindicator3-dev libxdo-dev`.
 
 ```bash
 git clone https://github.com/PriyanshuGeTRekT/Clashofclans-REKTBOT.git
-cd Clashofclans-REKTBOT
+cd Clashofclans-REKTBOT/v3
+cargo run --release -p app
 ```
 
-Then run **`Start Clash Rekt Bot.bat`** (Windows), **`Start Clash Rekt Bot.command`** (macOS) or `./start-clash-rekt-bot.sh` (Linux). Update a clone with `git pull`; the app doesn't update developer copies.
+The tests can teach the bot new pictures, so give them a copy: `cp -r ../runtime /tmp/runtime && CRB_APP_DIR=/tmp/runtime cargo test --workspace`.
 
-### Shipping an update (maintainers)
+### Shipping a version (maintainers)
 
-1. Put the new version number in `VERSION` (for example `2.1.1`), commit and push.
-2. Publish a GitHub release with the tag `v2.1.1` and the release notes, for example `gh release create v2.1.1 --title "Clash Rekt Bot 2.1.1" --notes "Fixed …"`.
-3. The **Build installers and the update package** workflow runs by itself. It builds the update package, `latest.json` and the macOS/Linux installers and attaches them to the release. Within a few hours every running copy shows the update window.
-
-The Windows installer is still built by hand with Inno Setup (`installer/ClashRektBot.iss`, which reads `VERSION`). Run `python tools\build_update.py --manifest-only dist\ClashRektBot` before compiling it. Windows copies don't need it to update: they use the same update package as everyone else.
+1. Set the version in `v3/Cargo.toml`, commit and push.
+2. Publish a GitHub release with the tag `v` and that version. A pre-release is not offered to running copies.
+3. The **Build the programs, installers and updates** workflow tests, builds and attaches everything except the Windows installer: `v3/tools/package.py folder` and `v3/package/ClashRektBot.iss` (Inno Setup) make that one.
 
 ## More free tools by PriyanshuGeTRekT
 

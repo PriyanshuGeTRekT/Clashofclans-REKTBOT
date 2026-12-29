@@ -3,7 +3,7 @@
 //! window is up; when that does not happen, the old version comes back and opens instead.
 //!
 //! Settings, logs, attack scripts the user changed and everything else outside `package::in_scope` are never touched.
-mod net;
+pub(crate) mod net;
 pub mod package;
 mod swap;
 

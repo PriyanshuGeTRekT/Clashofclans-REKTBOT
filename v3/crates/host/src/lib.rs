@@ -6,5 +6,6 @@ pub mod emulators;
 pub mod farm;
 mod state;
 pub mod sys;
+mod tools;
 pub mod update;
 pub mod video;

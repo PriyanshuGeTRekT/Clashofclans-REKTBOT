@@ -6,7 +6,7 @@ class H(http.server.SimpleHTTPRequestHandler):
         p = path.split('?')[0].lstrip('/')
         if p.startswith('pic/'): return str(RUNTIME / p[4:])
         if p.startswith('font/'): return str(RUNTIME / 'assets' / p[5:])
-        if p.startswith('lang/'): return str(UI.parents[1] / 'source/crb' / p)
+        if p.startswith('lang/'): return str(UI.parent / p)
         if p.startswith('crates/'): return str(UI.parent / p)
         if p == 'live.jpg': return str(UI.parents[1] / 'docs/screenshots/day_attack.png')
         return str(UI / (p or 'index.html'))

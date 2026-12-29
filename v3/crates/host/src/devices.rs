@@ -1,4 +1,5 @@
 //! Running emulators and phones as adb sees them, and what to do when nothing answers at the port in the settings.
+use crate::tools;
 use crate::{emulators::{self, Kind}, farm, sys};
 use core3::device::{self, Adb};
 use core3::{say, Control, Frame, Halt, Res, Vision, PACKAGE};
@@ -122,7 +123,7 @@ fn shared(port: u16) -> Option<[Kind; 2]> {
 
 /// Start the adb server. One that hangs is ended first.
 pub fn start_adb() -> bool {
-    if device::start_server() {
+    if device::start_server() || (device::adb_program().is_none() && tools::get_adb() && device::start_server()) {
         return true;
     }
     for p in sys::processes().iter().filter(|p| p.name.eq_ignore_ascii_case("adb.exe") || p.name == "adb") {

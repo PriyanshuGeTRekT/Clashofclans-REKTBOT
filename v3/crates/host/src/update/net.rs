@@ -1,4 +1,4 @@
-//! The downloads: only from GitHub, only over https, and nothing about the user or the computer is sent.
+//! The downloads: only from GitHub (and adb from Google), only over https, and nothing about the user or the computer is sent.
 use serde_json::Value;
 use std::io::Read;
 use std::sync::Arc;
@@ -26,6 +26,9 @@ fn parts(url: &str) -> Option<(bool, String)> {
 fn allowed(url: &str, tests: &[String]) -> bool {
     let Some((secure, host)) = parts(url) else { return false };
     if secure && (matches!(host.as_str(), "github.com" | "api.github.com" | "codeload.github.com") || host.ends_with(".githubusercontent.com")) {
+        return true;
+    }
+    if url.starts_with(super::super::tools::PLACE) {
         return true;
     }
     tests.contains(&host) && (secure || matches!(host.as_str(), "127.0.0.1" | "localhost" | "::1"))
@@ -100,11 +103,12 @@ mod tests {
     #[test]
     fn only_github() {
         let ok = |u| allowed(u, &["127.0.0.1".into(), "example.com".into()]);
-        for good in ["https://github.com/a/b", "https://objects.githubusercontent.com/x?y=1", "http://127.0.0.1:99/x", "https://example.com/x"] {
+        for good in ["https://github.com/a/b", "https://objects.githubusercontent.com/x?y=1", "http://127.0.0.1:99/x", "https://example.com/x",
+            "https://dl.google.com/android/repository/platform-tools-latest-darwin.zip"] {
             assert!(ok(good), "{good}");
         }
         for bad in ["http://github.com/a", "https://github.com.evil.org/a", "https://evilgithubusercontent.com/", "https://github.com@evil.org/", "http://example.com/x",
-            "file:///c:/x", "http://localhost/x", "github.com/a", ""] {
+            "file:///c:/x", "http://localhost/x", "https://dl.google.com/other.zip", "http://dl.google.com/android/repository/platform-tools-latest-darwin.zip", "github.com/a", ""] {
             assert!(!ok(bad), "{bad}");
         }
     }

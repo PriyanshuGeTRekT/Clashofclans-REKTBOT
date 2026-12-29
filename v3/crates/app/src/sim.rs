@@ -124,7 +124,7 @@ fn play(name: &str, battles: usize, settings: &[(&str, Value)]) -> Option<(Vec<S
         // one lock after the other: the game holds the first while it asks for the second
         let played = g.lock().unwrap().battles;
         let now = f.scene.lock().unwrap().now;
-        if !ctl.running.load(SeqCst) || played >= battles || now > 1_800_000_000.0 + 7200.0 * battles as f64 || start.elapsed().as_secs() > 40 {
+        if !ctl.running.load(SeqCst) || played >= battles || now > 1_800_000_000.0 + 7200.0 * battles as f64 || start.elapsed().as_secs() > 90 {
             ctl.running.store(false, SeqCst);
             return;
         }
