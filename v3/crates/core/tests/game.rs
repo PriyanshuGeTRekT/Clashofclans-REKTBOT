@@ -1,0 +1,73 @@
+use core3::testing::*;
+use core3::{actions, recovery, zoom, Frame, Halt};
+
+#[test]
+fn knows_the_village_and_a_darkened_one() {
+    let v = vision();
+    let f = Frame::new(home());
+    assert!(v.is_home(&f) && !v.is_battle(&f) && !v.is_battle_end(&f));
+    assert!(!v.is_home(&Frame::new(f.map(|p| p / 2))), "a window darkens the village: not home");
+}
+
+#[test]
+fn stop_ends_a_wait_at_once() {
+    let b = bot(Fake::new(home(), |_, _| {}), &[]);
+    b.ctl.stop();
+    assert_eq!(b.wait(1000.0), Err(Halt::Stopped));
+    assert_eq!(b.grab().err(), Some(Halt::Stopped));
+    assert_eq!(b.tap((5, 5)), Err(Halt::Stopped));
+}
+
+#[test]
+fn the_village_is_left_to_the_other_device() {
+    let mut s = plain([40, 40, 40]);
+    put(&mut s, "error_device", (800, 420));
+    let fake = Fake::new(s, |s, what| if tapped(what).is_some() { s.screen = home() });
+    let b = bot(fake.clone(), &[("DEVICE_CONFLICT_WAIT_MINUTES", 3.into())]);
+    let start = b.now();
+    assert_eq!(b.grab().err(), Some(Halt::Restarted));
+    assert!(b.now() - start >= 180.0, "it waits before it takes the village back");
+    assert!(near(fake.taps()[0], (558, 511), 8), "Reload, inside the window: {:?}", fake.taps());
+}
+
+#[test]
+fn recovery_restarts_the_game_only_when_lost() {
+    let fake = Fake::new(home(), |_, _| {});
+    let b = bot(fake.clone(), &[]);
+    recovery::run(&b, true).unwrap();
+    assert!(fake.done().is_empty(), "the village is there: nothing to do");
+    fake.scene.lock().unwrap().screen = plain([10, 10, 10]);
+    recovery::run(&b, false).unwrap();
+    assert!(fake.done().iter().any(|d| d.contains("force-stop")) && fake.done().iter().any(|d| d.contains("monkey")));
+}
+
+#[test]
+fn a_red_cross_is_tapped_and_a_green_okay_is_not() {
+    let mut s = plain([90, 90, 90]);
+    put(&mut s, "okay_button", (800, 600));
+    let fake = Fake::new(s, |_, _| {});
+    let b = bot(fake.clone(), &[]);
+    assert_eq!(actions::close_popups(&b, 3).unwrap(), None);
+    assert!(fake.taps().is_empty());
+    put(&mut fake.scene.lock().unwrap().screen, "upgrade_window_close", (1300, 120));
+    assert_eq!(actions::close_popups(&b, 1).unwrap(), Some(actions::Closed::Cross));
+    assert!(near(fake.taps()[0], (1300, 120), 8));
+}
+
+#[test]
+fn every_account_has_its_own_timers() {
+    let b = bot(Fake::new(home(), |_, _| {}), &[]);
+    b.set_account(Some("one"));
+    b.later("collect", 600.0);
+    assert!(!b.due("collect"));
+    b.set_account(Some("two"));
+    assert!(b.due("collect"));
+}
+
+#[test]
+fn zooming_out_uses_two_fingers() {
+    let fake = Fake::new(home(), |_, _| {});
+    let b = bot(fake.clone(), &[]);
+    assert!(zoom::out(&b).unwrap());
+    assert_eq!(fake.done(), ["pinch"]);
+}

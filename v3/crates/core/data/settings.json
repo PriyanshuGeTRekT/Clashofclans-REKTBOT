@@ -1,0 +1,3673 @@
+{
+ "settings": [
+  {
+   "key": "UPGRADE_WALLS",
+   "label": "Upgrade Walls",
+   "kind": "bool",
+   "default": false,
+   "min": null,
+   "max": null,
+   "step": null,
+   "choices": null,
+   "choices_source": null,
+   "scope": "profile",
+   "help": "Each home-village cycle spends spare gold/elixir upgrading walls (walls.upgrade_walls); skipped for 1 h once no wall is left to upgrade.",
+   "title": "Upgrade walls",
+   "depends_on": null
+  },
+  {
+   "key": "WALL_MIN_FILL",
+   "label": "Walls start at (% of the storage)",
+   "kind": "int",
+   "default": 90,
+   "min": 10,
+   "max": 100,
+   "step": 5,
+   "choices": null,
+   "choices_source": null,
+   "scope": "profile",
+   "help": "Gold (or elixir) goes into walls once its storage is at least this full, in percent. Needs a free builder; builders kept free count.",
+   "title": "Walls start at (% of the storage)",
+   "depends_on": "UPGRADE_WALLS"
+  },
+  {
+   "key": "WALL_LEVELS",
+   "label": "Which wall levels",
+   "kind": "text",
+   "default": "",
+   "min": null,
+   "max": null,
+   "step": null,
+   "choices": null,
+   "choices_source": null,
+   "scope": "profile",
+   "help": "Only walls that are at a ticked level now are upgraded (15 = from 15 to 16). Nothing ticked means every level.",
+   "title": "Which wall levels",
+   "depends_on": "UPGRADE_WALLS"
+  },
+  {
+   "key": "ATTACK_MIN_GOLD",
+   "label": "Min Gold",
+   "kind": "int",
+   "default": 0,
+   "min": 0,
+   "max": 50000000,
+   "step": 200000,
+   "choices": null,
+   "choices_source": null,
+   "scope": "profile",
+   "help": "Only attack a searched base whose gold is at least this much (ignored by XP farming).",
+   "title": "Minimum gold",
+   "depends_on": null
+  },
+  {
+   "key": "ATTACK_MIN_ELIXIR",
+   "label": "Min Elixir",
+   "kind": "int",
+   "default": 0,
+   "min": 0,
+   "max": 50000000,
+   "step": 200000,
+   "choices": null,
+   "choices_source": null,
+   "scope": "profile",
+   "help": "Only attack a searched base whose elixir is at least this much (ignored by XP farming).",
+   "title": "Minimum elixir",
+   "depends_on": null
+  },
+  {
+   "key": "ATTACK_MIN_DARK",
+   "label": "Min Dark",
+   "kind": "int",
+   "default": 0,
+   "min": 0,
+   "max": 50000,
+   "step": 500,
+   "choices": null,
+   "choices_source": null,
+   "scope": "profile",
+   "help": "Only attack a searched base whose dark elixir is at least this much (ignored by XP farming).",
+   "title": "Minimum dark elixir",
+   "depends_on": null
+  },
+  {
+   "key": "REQUEST_DONATIONS",
+   "label": "Request Donations",
+   "kind": "bool",
+   "default": false,
+   "min": null,
+   "max": null,
+   "step": null,
+   "choices": null,
+   "choices_source": null,
+   "scope": "profile",
+   "help": "Before each search, taps the Clan Castle request button when available and sends the request.",
+   "title": "Request troops from the clan",
+   "depends_on": null
+  },
+  {
+   "key": "CLAN_GAMES",
+   "label": "Enable Clan Games",
+   "kind": "bool",
+   "default": false,
+   "min": null,
+   "max": null,
+   "step": null,
+   "choices": null,
+   "choices_source": null,
+   "scope": "profile",
+   "help": "Each home cycle opens Clan Games, picks/handles challenges (army edits, CG troop requests).",
+   "title": "Play Clan Games",
+   "depends_on": null
+  },
+  {
+   "key": "CG_TROOP_CHALLENGES",
+   "label": "Enable Super Troop Challenges",
+   "kind": "bool",
+   "default": false,
+   "min": null,
+   "max": null,
+   "step": null,
+   "choices": null,
+   "choices_source": null,
+   "scope": "profile",
+   "help": "Prefer super-troop (cgsuper_*) Clan Games challenges, falling back to regular ones.",
+   "title": "Prefer Super Troop challenges",
+   "depends_on": "CLAN_GAMES"
+  },
+  {
+   "key": "CG_ONLY",
+   "label": "Only play for Clan Games",
+   "kind": "bool",
+   "default": false,
+   "min": null,
+   "max": null,
+   "step": null,
+   "choices": null,
+   "choices_source": null,
+   "scope": "profile",
+   "help": "Leaves out everything else (collecting, upgrades, donations, Builder Base, war, Clan Capital). Attacks only while a challenge is running, rests when none can be started, and stops when your points are full or Clan Games are over.",
+   "title": "Only play for Clan Games",
+   "depends_on": "CLAN_GAMES"
+  },
+  {
+   "key": "CG_WAITING",
+   "label": "While no challenge can be played",
+   "kind": "choice",
+   "default": "close",
+   "min": null,
+   "max": null,
+   "step": null,
+   "choices": [
+    [
+     "close",
+     "Close the game and rest"
+    ],
+    [
+     "attack",
+     "Keep attacking"
+    ]
+   ],
+   "choices_source": null,
+   "scope": "profile",
+   "help": "With \"Only play for Clan Games\": rest with the game closed, or keep attacking for loot until the next look.",
+   "title": "While no challenge can be played",
+   "depends_on": "CG_ONLY"
+  },
+  {
+   "key": "CG_PICK",
+   "label": "Which challenges",
+   "kind": "text",
+   "default": "",
+   "min": null,
+   "max": null,
+   "step": null,
+   "choices": null,
+   "choices_source": null,
+   "scope": "profile",
+   "help": "Tick the challenges the bot may play. Nothing ticked: every challenge it can do.",
+   "title": "Which challenges",
+   "depends_on": "CLAN_GAMES"
+  },
+  {
+   "key": "CG_MIN_POINTS",
+   "label": "Fewest points a challenge must give",
+   "kind": "int",
+   "default": 0,
+   "min": 0,
+   "max": 1000,
+   "step": 50,
+   "choices": null,
+   "choices_source": null,
+   "scope": "profile",
+   "help": "Challenges that give fewer points are left alone. 0: any.",
+   "title": "Fewest points a challenge must give",
+   "depends_on": "CLAN_GAMES"
+  },
+  {
+   "key": "CG_FIRST",
+   "label": "Which challenge first",
+   "kind": "choice",
+   "default": "points",
+   "min": null,
+   "max": null,
+   "step": null,
+   "choices": [
+    [
+     "points",
+     "Most points"
+    ],
+    [
+     "easy",
+     "Easiest"
+    ]
+   ],
+   "choices_source": null,
+   "scope": "profile",
+   "help": "Most points, or the easiest: first what every attack does anyway (loot, stars, destruction), then buildings, then challenges that change the army.",
+   "title": "Which challenge first",
+   "depends_on": "CLAN_GAMES"
+  },
+  {
+   "key": "CG_NOTHING",
+   "label": "When no challenge fits",
+   "kind": "choice",
+   "default": "swap",
+   "min": null,
+   "max": null,
+   "step": null,
+   "choices": [
+    [
+     "swap",
+     "Throw one away"
+    ],
+    [
+     "wait",
+     "Look again later"
+    ],
+    [
+     "best",
+     "Play the best other one"
+    ]
+   ],
+   "choices_source": null,
+   "scope": "profile",
+   "help": "Throw one away to get a new one (the game then makes you wait 10 minutes), leave them and look again later, or play the best of the others.",
+   "title": "When no challenge fits",
+   "depends_on": "CLAN_GAMES"
+  },
+  {
+   "key": "CG_LOOK_MINUTES",
+   "label": "Look again after (minutes)",
+   "kind": "int",
+   "default": 10,
+   "min": 1,
+   "max": 120,
+   "step": 1,
+   "choices": null,
+   "choices_source": null,
+   "scope": "profile",
+   "help": "How long the bot waits until it looks at the challenges again when none can be played.",
+   "title": "Look again after (minutes)",
+   "depends_on": "CLAN_GAMES"
+  },
+  {
+   "key": "CG_STOP_AT",
+   "label": "Stop Clan Games at this many points",
+   "kind": "int",
+   "default": 0,
+   "min": 0,
+   "max": 10000,
+   "step": 100,
+   "choices": null,
+   "choices_source": null,
+   "scope": "profile",
+   "help": "No new challenge is started once you have this many points. 0: play until your points are full.",
+   "title": "Stop Clan Games at this many points",
+   "depends_on": "CLAN_GAMES"
+  },
+  {
+   "key": "HOME_ATTACK_ONLY",
+   "label": "Home Village attacks only",
+   "kind": "bool",
+   "default": false,
+   "min": null,
+   "max": null,
+   "step": null,
+   "choices": null,
+   "choices_source": null,
+   "scope": "profile",
+   "help": "Skip collection, upgrades, donations, Clan Games, war, Capital and Builder Base visits. Keep the selected army, attack filters, schedules and stop conditions. Overrides other only modes while enabled.",
+   "title": "Home Village attacks only",
+   "depends_on": null
+  },
+  {
+   "key": "TH_LEVEL_TRIAL_ENABLED",
+   "label": "Experimental Town Hall level diagnostics",
+   "kind": "bool",
+   "default": false,
+   "min": null,
+   "max": null,
+   "step": null,
+   "choices": null,
+   "choices_source": null,
+   "scope": "profile",
+   "help": "Compare an already detected Town Hall with bundled TH1-TH19 artwork and log an estimated level, score and margin. Experimental and off by default. Does not change targeting, attack filters, learning or dashboard statistics.",
+   "title": "Experimental Town Hall level diagnostics",
+   "depends_on": null
+  },
+  {
+   "key": "HERO_TAP_DELAY_ENABLED",
+   "label": "Hero Re-Tap Delay",
+   "kind": "bool",
+   "default": false,
+   "min": null,
+   "max": null,
+   "step": null,
+   "choices": null,
+   "choices_source": null,
+   "scope": "profile",
+   "help": "Use a custom delay before re-tapping heroes to fire their ability (instead of the built-in delay).",
+   "title": "Custom hero ability delay",
+   "depends_on": null
+  },
+  {
+   "key": "HERO_TAP_DELAY_SECONDS",
+   "label": "Hero Re-Tap Delay (seconds)",
+   "kind": "int",
+   "default": 1,
+   "min": 1,
+   "max": 15,
+   "step": 1,
+   "choices": null,
+   "choices_source": null,
+   "scope": "profile",
+   "help": "Seconds to wait before the hero ability re-tap.",
+   "title": "Hero ability delay (seconds)",
+   "depends_on": "HERO_TAP_DELAY_ENABLED"
+  },
+  {
+   "key": "HERO_ABILITY_AGAIN",
+   "label": "Use hero abilities again",
+   "kind": "bool",
+   "default": true,
+   "min": null,
+   "max": null,
+   "step": null,
+   "choices": null,
+   "choices_source": null,
+   "scope": "profile",
+   "help": "Some equipment can be used several times in one battle. The bot uses the ability again as soon as it is ready.",
+   "title": "Use hero abilities again",
+   "depends_on": null
+  },
+  {
+   "key": "AIR_TROOP_WIDTH_ENABLED",
+   "label": "Air Troop Spread",
+   "kind": "bool",
+   "default": false,
+   "min": null,
+   "max": null,
+   "step": null,
+   "choices": null,
+   "choices_source": null,
+   "scope": "profile",
+   "help": "Override the width (px) of the line along which air troops are dropped.",
+   "title": "Custom air troop spread",
+   "depends_on": null
+  },
+  {
+   "key": "AIR_TROOP_WIDTH",
+   "label": "Air Troop Spread (px)",
+   "kind": "int",
+   "default": 300,
+   "min": 50,
+   "max": 500,
+   "step": 50,
+   "choices": null,
+   "choices_source": null,
+   "scope": "profile",
+   "help": "Drop-line width in screen pixels used for air troops.",
+   "title": "Air troop spread (pixels)",
+   "depends_on": "AIR_TROOP_WIDTH_ENABLED"
+  },
+  {
+   "key": "SELECTED_ATTACK_STRATEGY",
+   "label": "Attack Strategy",
+   "kind": "choice",
+   "default": "edragon",
+   "min": null,
+   "max": null,
+   "step": null,
+   "choices": [
+    [
+     "edragon",
+     "Electric Dragon/Loon"
+    ],
+    [
+     "dragon",
+     "Dragon/Loon"
+    ],
+    [
+     "valkyrie",
+     "Valkyrie + Quake"
+    ],
+    [
+     "sminion",
+     "Super Minion + Quake"
+    ],
+    [
+     "sbarb",
+     "Super Barbarian"
+    ],
+    [
+     "barch",
+     "BArch / Goblin"
+    ],
+    [
+     "thrower",
+     "Thrower Smash"
+    ],
+    [
+     "csv",
+     "Custom Script (CSV)"
+    ]
+   ],
+   "choices_source": null,
+   "scope": "profile",
+   "help": "Strategy used for multiplayer attacks (also the fallback for war/ranked).",
+   "title": "Attack strategy",
+   "depends_on": null
+  },
+  {
+   "key": "CSV_ATTACK_SCRIPT",
+   "label": "Attack Script (Custom Script strategy)",
+   "kind": "choice",
+   "default": null,
+   "min": null,
+   "max": null,
+   "step": null,
+   "choices": null,
+   "choices_source": "attack.csv_script.list_scripts()  # sorted .csv basenames (no ext) in <APP_LAUNCH_DIR or cwd>/CSV/Attack",
+   "scope": "profile",
+   "help": "CSV attack script (basename in CSV/Attack) run by the Custom Script strategy; unset = PHMOD-DragLoon.",
+   "title": "Attack script",
+   "depends_on": {
+    "key": "SELECTED_ATTACK_STRATEGY",
+    "is": "csv"
+   }
+  },
+  {
+   "key": "CSV_USE_REDLINE",
+   "label": "Drop on the detected red line (off: outer map edges)",
+   "kind": "bool",
+   "default": true,
+   "min": null,
+   "max": null,
+   "step": null,
+   "choices": null,
+   "choices_source": null,
+   "scope": "profile",
+   "help": "Detects the dashed deploy border while scouting and starts every script vector there (MyBot style); off = outer map edges.",
+   "title": "Drop troops on the detected red line",
+   "depends_on": {
+    "key": "SELECTED_ATTACK_STRATEGY",
+    "is": "csv"
+   }
+  },
+  {
+   "key": "SELECTED_ARMY_SLOT",
+   "label": "Army Slot",
+   "kind": "choice",
+   "default": 1,
+   "min": null,
+   "max": null,
+   "step": null,
+   "choices": [
+    [
+     0,
+     "Slot 1"
+    ],
+    [
+     1,
+     "Slot 2"
+    ],
+    [
+     2,
+     "Slot 3"
+    ],
+    [
+     3,
+     "Slot 4"
+    ],
+    [
+     4,
+     "Slot 5"
+    ],
+    [
+     5,
+     "Slot 6"
+    ],
+    [
+     6,
+     "Slot 7"
+    ],
+    [
+     7,
+     "Slot 8"
+    ],
+    [
+     8,
+     "Current Army"
+    ]
+   ],
+   "choices_source": null,
+   "scope": "profile",
+   "help": "Saved army (quick-train) slot selected before attacking; Current Army = keep whatever is trained.",
+   "title": "Army to use",
+   "depends_on": null
+  },
+  {
+   "key": "LOOTMAX_ENABLED",
+   "label": "50% Loot Maxxing strategy",
+   "kind": "bool",
+   "default": false,
+   "min": null,
+   "max": null,
+   "step": null,
+   "choices": null,
+   "choices_source": null,
+   "scope": "profile",
+   "help": "Every attack: dragons round three sides, heroes on the fourth, all Earthquakes on the Town Hall, then End Battle once 1 star and the target damage are reached (~15 s per attack, star bonus included). Overrides the attack strategy above.",
+   "title": "50% Loot Maxxing",
+   "depends_on": null
+  },
+  {
+   "key": "LOOTMAX_ARMY_SLOT",
+   "label": "Army slot for this strategy",
+   "kind": "choice",
+   "default": 8,
+   "min": null,
+   "max": null,
+   "step": null,
+   "choices": [
+    [
+     0,
+     "Slot 1"
+    ],
+    [
+     1,
+     "Slot 2"
+    ],
+    [
+     2,
+     "Slot 3"
+    ],
+    [
+     3,
+     "Slot 4"
+    ],
+    [
+     4,
+     "Slot 5"
+    ],
+    [
+     5,
+     "Slot 6"
+    ],
+    [
+     6,
+     "Slot 7"
+    ],
+    [
+     7,
+     "Slot 8"
+    ],
+    [
+     8,
+     "Current Army"
+    ]
+   ],
+   "choices_source": null,
+   "scope": "profile",
+   "help": "Save the replay army in an in-game army slot (11 Electro Dragons, Queen, King, Warden, Minion Prince + pets, 11 Earthquake, 2 Freeze, 1 Totem) and pick that slot: the bot trains it before attacking. \"Current Army\" = use whatever is trained (other troops work too).",
+   "title": "Army slot for this strategy",
+   "depends_on": "LOOTMAX_ENABLED"
+  },
+  {
+   "key": "LOOTMAX_TARGET_DAMAGE",
+   "label": "End at about this damage %",
+   "kind": "int",
+   "default": 50,
+   "min": 50,
+   "max": 90,
+   "step": 1,
+   "choices": null,
+   "choices_source": null,
+   "scope": "profile",
+   "help": "The battle is ended once this damage (plus a random 0-6 %) and 1 star are reached.",
+   "title": "End at about this damage %",
+   "depends_on": "LOOTMAX_ENABLED"
+  },
+  {
+   "key": "LOOTMAX_USE_ABILITIES",
+   "label": "Use hero abilities",
+   "kind": "bool",
+   "default": true,
+   "min": null,
+   "max": null,
+   "step": null,
+   "choices": null,
+   "choices_source": null,
+   "scope": "profile",
+   "help": "Fire each hero ability a few seconds after the Earthquakes, in a random order.",
+   "title": "Use hero abilities",
+   "depends_on": "LOOTMAX_ENABLED"
+  },
+  {
+   "key": "LOOTMAX_HUMANIZE",
+   "label": "Vary every attack (human-like)",
+   "kind": "bool",
+   "default": true,
+   "min": null,
+   "max": null,
+   "step": null,
+   "choices": null,
+   "choices_source": null,
+   "scope": "profile",
+   "help": "Randomises tap spots, spacing, sweep direction, hero sides and order, every pause and the exit point, so no two attacks look the same.",
+   "title": "Vary every attack (human-like)",
+   "depends_on": "LOOTMAX_ENABLED"
+  },
+  {
+   "key": "WAVES_ENABLED",
+   "label": "Deploy in waves",
+   "kind": "bool",
+   "default": false,
+   "min": null,
+   "max": null,
+   "step": null,
+   "choices": null,
+   "choices_source": null,
+   "scope": "profile",
+   "help": "The troops go in as several waves with a pause in between, instead of all at once.",
+   "title": "Deploy in waves",
+   "depends_on": "LOOTMAX_ENABLED"
+  },
+  {
+   "key": "WAVES_COUNT",
+   "label": "Number of waves",
+   "kind": "int",
+   "default": 2,
+   "min": 2,
+   "max": 4,
+   "step": 1,
+   "choices": null,
+   "choices_source": null,
+   "scope": "profile",
+   "help": "",
+   "title": "Number of waves",
+   "depends_on": {
+    "all": [
+     "LOOTMAX_ENABLED",
+     "WAVES_ENABLED"
+    ]
+   }
+  },
+  {
+   "key": "WAVES_PAUSE",
+   "label": "Seconds between waves",
+   "kind": "int",
+   "default": 4,
+   "min": 1,
+   "max": 10,
+   "step": 1,
+   "choices": null,
+   "choices_source": null,
+   "scope": "profile",
+   "help": "",
+   "title": "Seconds between waves",
+   "depends_on": {
+    "all": [
+     "LOOTMAX_ENABLED",
+     "WAVES_ENABLED"
+    ]
+   }
+  },
+  {
+   "key": "WAVES_ORDER",
+   "label": "Who goes first in a wave",
+   "kind": "choice",
+   "default": "main",
+   "min": null,
+   "max": null,
+   "step": null,
+   "choices": [
+    [
+     "main",
+     "Main troop"
+    ],
+    [
+     "others",
+     "Other troops"
+    ]
+   ],
+   "choices_source": null,
+   "scope": "profile",
+   "help": "The main troop is the dragon of the army, or else the biggest group.",
+   "title": "Who goes first in a wave",
+   "depends_on": {
+    "all": [
+     "LOOTMAX_ENABLED",
+     "WAVES_ENABLED"
+    ]
+   }
+  },
+  {
+   "key": "WAVES_KEEP",
+   "label": "Keep troops for the end (%)",
+   "kind": "int",
+   "default": 0,
+   "min": 0,
+   "max": 30,
+   "step": 5,
+   "choices": null,
+   "choices_source": null,
+   "scope": "profile",
+   "help": "This share of every troop goes in last, after the heroes and spells. 0 = none.",
+   "title": "Keep troops for the end (%)",
+   "depends_on": {
+    "all": [
+     "LOOTMAX_ENABLED",
+     "WAVES_ENABLED"
+    ]
+   }
+  },
+  {
+   "key": "WAR_ATTACKS_ENABLED",
+   "label": "Attack in Clan War and CWL (uses real war attacks)",
+   "kind": "bool",
+   "default": false,
+   "min": null,
+   "max": null,
+   "step": null,
+   "choices": null,
+   "choices_source": null,
+   "scope": "profile",
+   "help": "On war Battle Day, attacks the game's \"Recommended target\" using real war attacks.",
+   "title": "Attack in Clan War / CWL",
+   "depends_on": null
+  },
+  {
+   "key": "WAR_MAX_ATTACKS",
+   "label": "Attacks per war",
+   "kind": "int",
+   "default": 2,
+   "min": 1,
+   "max": 2,
+   "step": 1,
+   "choices": null,
+   "choices_source": null,
+   "scope": "profile",
+   "help": "Maximum war attacks the bot spends per war.",
+   "title": "War attacks per war",
+   "depends_on": "WAR_ATTACKS_ENABLED"
+  },
+  {
+   "key": "WAR_ATTACK_STRATEGY",
+   "label": "War strategy",
+   "kind": "choice",
+   "default": "edragon",
+   "min": null,
+   "max": null,
+   "step": null,
+   "choices": [
+    [
+     "edragon",
+     "Electric Dragon/Loon"
+    ],
+    [
+     "dragon",
+     "Dragon/Loon"
+    ],
+    [
+     "csv",
+     "Custom Script (CSV)"
+    ]
+   ],
+   "choices_source": null,
+   "scope": "profile",
+   "help": "Strategy used for war attacks (falls back to SELECTED_ATTACK_STRATEGY if unset).",
+   "title": "War strategy",
+   "depends_on": "WAR_ATTACKS_ENABLED"
+  },
+  {
+   "key": "WAR_CSV_SCRIPT",
+   "label": "War script",
+   "kind": "choice",
+   "default": null,
+   "min": null,
+   "max": null,
+   "step": null,
+   "choices": null,
+   "choices_source": "attack.csv_script.list_scripts()  # sorted .csv basenames (no ext) in <APP_LAUNCH_DIR or cwd>/CSV/Attack",
+   "scope": "profile",
+   "help": "CSV script for war attacks when the war strategy is Custom Script; unset = CSV_ATTACK_SCRIPT.",
+   "title": "War script",
+   "depends_on": {
+    "all": [
+     "WAR_ATTACKS_ENABLED",
+     {
+      "key": "WAR_ATTACK_STRATEGY",
+      "is": "csv"
+     }
+    ]
+   }
+  },
+  {
+   "key": "BB_ATTACKS_ENABLED",
+   "label": "Builder Base battles (both stages, Battle Machine ability, Star Bonus)",
+   "kind": "bool",
+   "default": false,
+   "min": null,
+   "max": null,
+   "step": null,
+   "choices": null,
+   "choices_source": null,
+   "scope": "profile",
+   "help": "Periodically sails to the Builder Base, fights battles, then returns home.",
+   "title": "Builder Base battles",
+   "depends_on": null
+  },
+  {
+   "key": "BB_ROTATE",
+   "label": "Rotate villages, then accounts",
+   "kind": "bool",
+   "default": false,
+   "min": null,
+   "max": null,
+   "step": null,
+   "choices": null,
+   "choices_source": null,
+   "scope": "profile",
+   "help": "Replaces \"Battles per visit\", \"Visit every\" and the ordinary account timers. Home first, then Builder Base, then the next enabled account. Clan Games only, donations only and Builder Base only take priority.",
+   "title": "Rotate villages, then accounts",
+   "depends_on": {
+    "all": [
+     "BB_ATTACKS_ENABLED",
+     {
+      "key": "BB_ONLY",
+      "is": false
+     }
+    ]
+   }
+  },
+  {
+   "key": "BB_HOME_MINUTES",
+   "label": "Home Village limit (minutes)",
+   "kind": "int",
+   "default": 15,
+   "min": 1,
+   "max": 1440,
+   "step": 1,
+   "choices": null,
+   "choices_source": null,
+   "scope": "profile",
+   "help": "Visit the Builder Base when time runs out or all home storages are full. Clan Capital time is excluded.",
+   "title": "Home Village limit (minutes)",
+   "depends_on": {
+    "all": [
+     "BB_ROTATE",
+     "BB_ATTACKS_ENABLED",
+     {
+      "key": "BB_ONLY",
+      "is": false
+     }
+    ]
+   }
+  },
+  {
+   "key": "BB_VISIT_MINUTES",
+   "label": "Builder Base limit (minutes)",
+   "kind": "int",
+   "default": 15,
+   "min": 1,
+   "max": 1440,
+   "step": 1,
+   "choices": null,
+   "choices_source": null,
+   "scope": "profile",
+   "help": "Return home at this limit or when all the storage limits below are reached.",
+   "title": "Builder Base limit (minutes)",
+   "depends_on": {
+    "all": [
+     "BB_ROTATE",
+     "BB_ATTACKS_ENABLED",
+     {
+      "key": "BB_ONLY",
+      "is": false
+     }
+    ]
+   }
+  },
+  {
+   "key": "BB_GOLD_CAP",
+   "label": "Builder Gold capacity",
+   "kind": "int",
+   "default": 0,
+   "min": 0,
+   "max": 50000000,
+   "step": 10000,
+   "choices": null,
+   "choices_source": null,
+   "scope": "profile",
+   "help": "Enter your storage capacity. Zero ignores Builder Gold.",
+   "title": "Builder Gold capacity",
+   "depends_on": {
+    "all": [
+     "BB_ROTATE",
+     "BB_ATTACKS_ENABLED",
+     {
+      "key": "BB_ONLY",
+      "is": false
+     }
+    ]
+   }
+  },
+  {
+   "key": "BB_ELIXIR_CAP",
+   "label": "Builder Elixir capacity",
+   "kind": "int",
+   "default": 0,
+   "min": 0,
+   "max": 50000000,
+   "step": 10000,
+   "choices": null,
+   "choices_source": null,
+   "scope": "profile",
+   "help": "Enter your storage capacity. Zero ignores Builder Elixir. Leave both at zero for timed visits only.",
+   "title": "Builder Elixir capacity",
+   "depends_on": {
+    "all": [
+     "BB_ROTATE",
+     "BB_ATTACKS_ENABLED",
+     {
+      "key": "BB_ONLY",
+      "is": false
+     }
+    ]
+   }
+  },
+  {
+   "key": "BB_FREE_CLOCK_BOOST",
+   "label": "Use free Clock Tower boost",
+   "kind": "bool",
+   "default": false,
+   "min": null,
+   "max": null,
+   "step": null,
+   "choices": null,
+   "choices_source": null,
+   "scope": "profile",
+   "help": "Looks for the ready icon and English Free Boost label on arrival. Skips unreadable offers.",
+   "title": "Use free Clock Tower boost",
+   "depends_on": {
+    "any": [
+     "BB_ATTACKS_ENABLED",
+     "BB_ONLY"
+    ]
+   }
+  },
+  {
+   "key": "BB_CART_EVERY",
+   "label": "Elixir Cart every N battles",
+   "kind": "int",
+   "default": 0,
+   "min": 0,
+   "max": 100,
+   "step": 1,
+   "choices": null,
+   "choices_source": null,
+   "scope": "profile",
+   "help": "Requires Collect resources. Zero collects at the end only. Count restarts each visit.",
+   "title": "Elixir Cart every N battles",
+   "depends_on": {
+    "any": [
+     "BB_ATTACKS_ENABLED",
+     "BB_ONLY"
+    ]
+   }
+  },
+  {
+   "key": "BB_ATTACKS_PER_VISIT",
+   "label": "Battles per visit",
+   "kind": "int",
+   "default": 3,
+   "min": 1,
+   "max": 20,
+   "step": 1,
+   "choices": null,
+   "choices_source": null,
+   "scope": "profile",
+   "help": "Builder Base battles per visit (also per loop in BB-only mode).",
+   "title": "Battles per visit",
+   "depends_on": {
+    "any": [
+     "BB_ONLY",
+     {
+      "all": [
+       "BB_ATTACKS_ENABLED",
+       {
+        "key": "BB_ROTATE",
+        "is": false
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "key": "BB_INTERVAL_MINUTES",
+   "label": "Visit every (minutes)",
+   "kind": "int",
+   "default": 60,
+   "min": 10,
+   "max": 720,
+   "step": 10,
+   "choices": null,
+   "choices_source": null,
+   "scope": "profile",
+   "help": "Minutes between Builder Base visits.",
+   "title": "Visit every (minutes)",
+   "depends_on": {
+    "all": [
+     "BB_ATTACKS_ENABLED",
+     {
+      "key": "BB_ROTATE",
+      "is": false
+     }
+    ]
+   }
+  },
+  {
+   "key": "BB_ONLY",
+   "label": "Builder Base battles ONLY (no home village attacks, stays on the Builder Base)",
+   "kind": "bool",
+   "default": false,
+   "min": null,
+   "max": null,
+   "step": null,
+   "choices": null,
+   "choices_source": null,
+   "scope": "profile",
+   "help": "Skips the home village entirely: stays on the Builder Base battling back to back (scheduler/end conditions still apply).",
+   "title": "Builder Base ONLY mode",
+   "depends_on": null
+  },
+  {
+   "key": "BB_QUICK_SURRENDER",
+   "label": "Quick battles: drop one troop, then surrender",
+   "kind": "bool",
+   "default": false,
+   "min": null,
+   "max": null,
+   "step": null,
+   "choices": null,
+   "choices_source": null,
+   "scope": "profile",
+   "help": "Each Builder Base battle drops a single troop and surrenders right away, instead of fighting both stages. Much faster, but you lose Builder Base trophies and get little loot from the base.",
+   "title": "Quick battles: one troop, then surrender",
+   "depends_on": {
+    "any": [
+     "BB_ATTACKS_ENABLED",
+     "BB_ONLY"
+    ]
+   }
+  },
+  {
+   "key": "BB_DEPLOY",
+   "label": "Where to drop the troops",
+   "kind": "choice",
+   "default": "line",
+   "min": null,
+   "max": null,
+   "step": null,
+   "choices": [
+    [
+     "line",
+     "All on one side"
+    ],
+    [
+     "around",
+     "Around the base"
+    ]
+   ],
+   "choices_source": null,
+   "scope": "profile",
+   "help": "All on one side: the whole army on one edge. Around the base: spread over four spots near the edge of the map.",
+   "title": "Where to drop the troops",
+   "depends_on": {
+    "any": [
+     "BB_ATTACKS_ENABLED",
+     "BB_ONLY"
+    ]
+   }
+  },
+  {
+   "key": "BB_TROOP_ABILITY_SECONDS",
+   "label": "Use troop abilities after (seconds)",
+   "kind": "int",
+   "default": 0,
+   "min": 0,
+   "max": 60,
+   "step": 1,
+   "choices": null,
+   "choices_source": null,
+   "scope": "profile",
+   "help": "Starts tapping deployed troop abilities this long after the drop, then repeats every 9 seconds. Mode-switching troops also toggle on each tap. 0: off.",
+   "title": "Use troop abilities after (seconds)",
+   "depends_on": {
+    "any": [
+     "BB_ATTACKS_ENABLED",
+     "BB_ONLY"
+    ]
+   }
+  },
+  {
+   "key": "RANKED_AUTO_SIGNUP",
+   "label": "Sign up for Ranked Battle tournaments automatically",
+   "kind": "bool",
+   "default": false,
+   "min": null,
+   "max": null,
+   "step": null,
+   "choices": null,
+   "choices_source": null,
+   "scope": "profile",
+   "help": "When the Battle menu shows \"Sign Up!/Join Tournament\" on the Ranked card, signs up (once per session).",
+   "title": "Sign up for tournaments automatically",
+   "depends_on": null
+  },
+  {
+   "key": "COLLECT_RESOURCES",
+   "label": "Collect full collectors, gem box and gem mine every 10 minutes",
+   "kind": "bool",
+   "default": false,
+   "min": null,
+   "max": null,
+   "step": null,
+   "choices": null,
+   "choices_source": null,
+   "scope": "profile",
+   "help": "Every 10 min on the home village taps full collectors, gem box and gem mine (also collects on BB visits).",
+   "title": "Collect resources",
+   "depends_on": null
+  },
+  {
+   "key": "COLLECT_LOOT_CART",
+   "label": "Also collect the loot cart",
+   "kind": "bool",
+   "default": true,
+   "min": null,
+   "max": null,
+   "step": null,
+   "choices": null,
+   "choices_source": null,
+   "scope": "profile",
+   "help": "During resource collection also opens and collects the loot cart.",
+   "title": "Collect the loot cart too",
+   "depends_on": "COLLECT_RESOURCES"
+  },
+  {
+   "key": "CLAIM_EVENT_REWARDS",
+   "label": "Claim free event rewards (Events window, every 3 hours)",
+   "kind": "bool",
+   "default": false,
+   "min": null,
+   "max": null,
+   "step": null,
+   "choices": null,
+   "choices_source": null,
+   "scope": "profile",
+   "help": "Every 3 h opens the Events window and claims free rewards.",
+   "title": "Claim free event rewards",
+   "depends_on": null
+  },
+  {
+   "key": "REMOVE_OBSTACLES",
+   "label": "Remove obstacles (templates in templates/obstacles)",
+   "kind": "bool",
+   "default": false,
+   "min": null,
+   "max": null,
+   "step": null,
+   "choices": null,
+   "choices_source": null,
+   "scope": "profile",
+   "help": "Every 30 minutes, removes up to 10 trees, bushes or trunks. No builder is needed. Event decorations are left alone.",
+   "title": "Remove obstacles",
+   "depends_on": null
+  },
+  {
+   "key": "AUTO_UPGRADE_BUILDINGS",
+   "label": "Buildings and heroes (free builders)",
+   "kind": "bool",
+   "default": false,
+   "min": null,
+   "max": null,
+   "step": null,
+   "choices": null,
+   "choices_source": null,
+   "scope": "profile",
+   "help": "Every 30 min starts the first affordable building/hero upgrade(s) in the Build menu with free builders (max 3 per run).",
+   "title": "Upgrade buildings and heroes",
+   "depends_on": null
+  },
+  {
+   "key": "TREASURY_COLLECT",
+   "label": "Collect the Clan Castle Treasury",
+   "kind": "bool",
+   "default": false,
+   "min": null,
+   "max": null,
+   "step": null,
+   "choices": null,
+   "choices_source": null,
+   "scope": "profile",
+   "help": "Once an hour, looks into the Treasury (star bonus and war loot) and collects it when it is full enough and gold and elixir have room for it.",
+   "title": "Collect the Clan Castle Treasury",
+   "depends_on": null
+  },
+  {
+   "key": "TREASURY_MIN_FILL",
+   "label": "Treasury at least this full (%)",
+   "kind": "int",
+   "default": 90,
+   "min": 5,
+   "max": 100,
+   "step": 5,
+   "choices": null,
+   "choices_source": null,
+   "scope": "profile",
+   "help": "Lower collects earlier, for example after a few star bonuses.",
+   "title": "Treasury at least this full (%)",
+   "depends_on": "TREASURY_COLLECT"
+  },
+  {
+   "key": "RAID_MEDALS_BUY",
+   "label": "Buy with Raid Medals",
+   "kind": "bool",
+   "default": false,
+   "min": null,
+   "max": null,
+   "step": null,
+   "choices": null,
+   "choices_source": null,
+   "scope": "profile",
+   "help": "Every 6 hours, visits the Trader and buys what you ticked until it is sold out for the week. Never spends gems.",
+   "title": "Buy with Raid Medals",
+   "depends_on": null
+  },
+  {
+   "key": "RAID_MEDALS_PICK",
+   "label": "What to buy",
+   "kind": "text",
+   "default": "Starry Ore, Glowy Ore, Shiny Ore",
+   "min": null,
+   "max": null,
+   "step": null,
+   "choices": null,
+   "choices_source": null,
+   "scope": "profile",
+   "help": "Only what you tick is bought, in the order of the shop: ores first.",
+   "title": "What to buy",
+   "depends_on": "RAID_MEDALS_BUY"
+  },
+  {
+   "key": "RAID_MEDALS_KEEP",
+   "label": "Keep at least this many medals",
+   "kind": "int",
+   "default": 0,
+   "min": 0,
+   "max": 5000,
+   "step": 50,
+   "choices": null,
+   "choices_source": null,
+   "scope": "profile",
+   "help": "Nothing is bought that would leave you with fewer.",
+   "title": "Keep at least this many medals",
+   "depends_on": "RAID_MEDALS_BUY"
+  },
+  {
+   "key": "PLACE_NEW_BUILDINGS",
+   "label": "Place new buildings first",
+   "kind": "bool",
+   "default": false,
+   "min": null,
+   "max": null,
+   "step": null,
+   "choices": null,
+   "choices_source": null,
+   "scope": "profile",
+   "help": "Buildings you can have but have not placed yet go before every upgrade, on the spot the game suggests. Spends resources and needs a free builder. Also on the Builder Base when its upgrades are on.",
+   "title": "Place new buildings first",
+   "depends_on": {
+    "any": [
+     "AUTO_UPGRADE_BUILDINGS",
+     "BB_AUTO_UPGRADE"
+    ]
+   }
+  },
+  {
+   "key": "AUTO_UPGRADE_KEEP_BUILDERS",
+   "label": "Keep this many builders free (e.g. for walls)",
+   "kind": "int",
+   "default": 0,
+   "min": 0,
+   "max": 6,
+   "step": 1,
+   "choices": null,
+   "choices_source": null,
+   "scope": "profile",
+   "help": "Builders reserved (not used) by building auto-upgrades.",
+   "title": "Keep builders free",
+   "depends_on": {
+    "any": [
+     "AUTO_UPGRADE_BUILDINGS",
+     "FORGE_CRAFT"
+    ]
+   }
+  },
+  {
+   "key": "AUTO_UPGRADE_ONLY",
+   "label": "Only upgrade these (names, comma separated)",
+   "kind": "text",
+   "default": "",
+   "min": null,
+   "max": null,
+   "step": null,
+   "choices": null,
+   "choices_source": null,
+   "scope": "profile",
+   "help": "Leave empty for everything. Otherwise only Build menu rows whose name holds one of these words, e.g. \"king, queen, warden\" or \"eagle, inferno\". Also used on the Builder Base. Needs Tesseract (included with the installers).",
+   "title": "Only upgrade these",
+   "depends_on": "AUTO_UPGRADE_BUILDINGS"
+  },
+  {
+   "key": "UPGRADE_PICK_BUILDINGS",
+   "label": "Which buildings and heroes",
+   "kind": "text",
+   "default": "",
+   "min": null,
+   "max": null,
+   "step": null,
+   "choices": null,
+   "choices_source": null,
+   "scope": "profile",
+   "help": "Tick what may be upgraded. Nothing ticked means everything. Needs Tesseract (included with the installers).",
+   "title": "Which buildings and heroes",
+   "depends_on": "AUTO_UPGRADE_BUILDINGS"
+  },
+  {
+   "key": "UPGRADE_PICK_LAB",
+   "label": "Which research",
+   "kind": "text",
+   "default": "",
+   "min": null,
+   "max": null,
+   "step": null,
+   "choices": null,
+   "choices_source": null,
+   "scope": "profile",
+   "help": "Tick what may be upgraded. Nothing ticked means everything. Needs Tesseract (included with the installers).",
+   "title": "Which research",
+   "depends_on": "AUTO_UPGRADE_LAB"
+  },
+  {
+   "key": "UPGRADE_PICK_PETS",
+   "label": "Which pets",
+   "kind": "text",
+   "default": "",
+   "min": null,
+   "max": null,
+   "step": null,
+   "choices": null,
+   "choices_source": null,
+   "scope": "profile",
+   "help": "Tick what may be upgraded. Nothing ticked means everything. Needs Tesseract (included with the installers).",
+   "title": "Which pets",
+   "depends_on": "AUTO_UPGRADE_PETS"
+  },
+  {
+   "key": "UPGRADE_PICK_EQUIPMENT",
+   "label": "Which equipment",
+   "kind": "text",
+   "default": "",
+   "min": null,
+   "max": null,
+   "step": null,
+   "choices": null,
+   "choices_source": null,
+   "scope": "profile",
+   "help": "Tick what may be upgraded. Nothing ticked means everything. Needs Tesseract (included with the installers).",
+   "title": "Which equipment",
+   "depends_on": "AUTO_UPGRADE_EQUIPMENT"
+  },
+  {
+   "key": "AUTO_UPGRADE_MIN_COST",
+   "label": "Skip upgrades cheaper than (gold/elixir)",
+   "kind": "int",
+   "default": 0,
+   "min": 0,
+   "max": 100000000,
+   "step": 100000,
+   "choices": null,
+   "choices_source": null,
+   "scope": "profile",
+   "help": "0 = off. Gold and elixir upgrades below this price are left alone, so builders go to the big ones. Dark elixir upgrades (heroes) are never held back by it.",
+   "title": "Skip upgrades cheaper than",
+   "depends_on": "AUTO_UPGRADE_BUILDINGS"
+  },
+  {
+   "key": "AUTO_UPGRADE_LAB",
+   "label": "Laboratory research (troops, spells, sieges)",
+   "kind": "bool",
+   "default": false,
+   "min": null,
+   "max": null,
+   "step": null,
+   "choices": null,
+   "choices_source": null,
+   "scope": "profile",
+   "help": "Every 30 min starts the first affordable Laboratory research.",
+   "title": "Laboratory research",
+   "depends_on": null
+  },
+  {
+   "key": "AUTO_UPGRADE_PETS",
+   "label": "Pet House",
+   "kind": "bool",
+   "default": false,
+   "min": null,
+   "max": null,
+   "step": null,
+   "choices": null,
+   "choices_source": null,
+   "scope": "profile",
+   "help": "Every 30 min starts the first affordable Pet House upgrade.",
+   "title": "Pet House upgrades",
+   "depends_on": null
+  },
+  {
+   "key": "AUTO_UPGRADE_EQUIPMENT",
+   "label": "Hero equipment (Blacksmith, spends ores)",
+   "kind": "bool",
+   "default": false,
+   "min": null,
+   "max": null,
+   "step": null,
+   "choices": null,
+   "choices_source": null,
+   "scope": "profile",
+   "help": "Every 30 min upgrades one affordable hero equipment at the Blacksmith (spends ores).",
+   "title": "Hero equipment upgrades",
+   "depends_on": null
+  },
+  {
+   "key": "BB_AUTO_UPGRADE",
+   "label": "Builder Base buildings, Battle Machine/Copter and walls (on BB visits)",
+   "kind": "bool",
+   "default": false,
+   "min": null,
+   "max": null,
+   "step": null,
+   "choices": null,
+   "choices_source": null,
+   "scope": "profile",
+   "help": "On Builder Base visits starts affordable BB building/hero/wall upgrades.",
+   "title": "Upgrade Builder Base buildings",
+   "depends_on": {
+    "any": [
+     "BB_ATTACKS_ENABLED",
+     "BB_ONLY"
+    ]
+   }
+  },
+  {
+   "key": "BB_KEEP_BUILDERS",
+   "label": "Keep this many Builder Base builders free",
+   "kind": "int",
+   "default": 0,
+   "min": 0,
+   "max": 2,
+   "step": 1,
+   "choices": null,
+   "choices_source": null,
+   "scope": "profile",
+   "help": "Builder Base upgrades leave this many builders idle, like \"Keep builders free\" on the home village (asked for in GitHub issue 4).",
+   "title": "Keep Builder Base builders free",
+   "depends_on": "BB_AUTO_UPGRADE"
+  },
+  {
+   "key": "BB_UPGRADE_WALLS",
+   "label": "Upgrade Builder Base walls",
+   "kind": "bool",
+   "default": false,
+   "min": null,
+   "max": null,
+   "step": null,
+   "choices": null,
+   "choices_source": null,
+   "scope": "profile",
+   "help": "On Builder Base visits, after the building upgrades, upgrades as many walls as the gold (or elixir) pays for once it reaches the amount below. Needs a free builder; builders kept free count.",
+   "title": "Upgrade Builder Base walls",
+   "depends_on": {
+    "any": [
+     "BB_ATTACKS_ENABLED",
+     "BB_ONLY"
+    ]
+   }
+  },
+  {
+   "key": "BB_WALL_MIN_LOOT",
+   "label": "Builder Base walls start at (gold or elixir)",
+   "kind": "int",
+   "default": 1000000,
+   "min": 0,
+   "max": 50000000,
+   "step": 100000,
+   "choices": null,
+   "choices_source": null,
+   "scope": "profile",
+   "help": "Walls are only upgraded once the Builder Base gold (or elixir) is at least this much.",
+   "title": "Builder Base walls start at",
+   "depends_on": "BB_UPGRADE_WALLS"
+  },
+  {
+   "key": "BB_AUTO_LAB",
+   "label": "Builder Base Star Laboratory (on BB visits)",
+   "kind": "bool",
+   "default": false,
+   "min": null,
+   "max": null,
+   "step": null,
+   "choices": null,
+   "choices_source": null,
+   "scope": "profile",
+   "help": "On Builder Base visits starts an affordable Star Laboratory upgrade.",
+   "title": "Star Laboratory research",
+   "depends_on": {
+    "any": [
+     "BB_ATTACKS_ENABLED",
+     "BB_ONLY"
+    ]
+   }
+  },
+  {
+   "key": "RANKED_ATTACKS_ENABLED",
+   "label": "Attack in Ranked Battle tournaments (uses the tournament attacks, no loot)",
+   "kind": "bool",
+   "default": false,
+   "min": null,
+   "max": null,
+   "step": null,
+   "choices": null,
+   "choices_source": null,
+   "scope": "profile",
+   "help": "When a ranked tournament is running and attacks remain, attacks via the Ranked card (strategy = RANKED_ATTACK_STRATEGY or SELECTED_ATTACK_STRATEGY).",
+   "title": "Attack in Ranked tournaments",
+   "depends_on": null
+  },
+  {
+   "key": "RANKED_ATTACK_STRATEGY",
+   "label": "Ranked strategy",
+   "kind": "choice",
+   "default": "same",
+   "min": null,
+   "max": null,
+   "step": null,
+   "choices": [
+    [
+     "same",
+     "Same as for farming"
+    ],
+    [
+     "edragon",
+     "Electric Dragon/Loon"
+    ],
+    [
+     "dragon",
+     "Dragon/Loon"
+    ],
+    [
+     "valkyrie",
+     "Valkyrie + Quake"
+    ],
+    [
+     "sminion",
+     "Super Minion + Quake"
+    ],
+    [
+     "sbarb",
+     "Super Barbarian"
+    ],
+    [
+     "barch",
+     "BArch / Goblin"
+    ],
+    [
+     "thrower",
+     "Thrower Smash"
+    ],
+    [
+     "csv",
+     "Custom Script (CSV)"
+    ]
+   ],
+   "choices_source": null,
+   "scope": "profile",
+   "help": "Ranked battles count stars, not loot, so another plan than for farming can do better.",
+   "title": "Ranked strategy",
+   "depends_on": "RANKED_ATTACKS_ENABLED"
+  },
+  {
+   "key": "RANKED_CSV_SCRIPT",
+   "label": "Ranked script",
+   "kind": "choice",
+   "default": null,
+   "min": null,
+   "max": null,
+   "step": null,
+   "choices": null,
+   "choices_source": "attack.csv_script.list_scripts()  # sorted .csv basenames (no ext) in <APP_LAUNCH_DIR or cwd>/CSV/Attack",
+   "scope": "profile",
+   "help": "The script for ranked battles when the ranked strategy is Custom Script.",
+   "title": "Ranked script",
+   "depends_on": {
+    "all": [
+     "RANKED_ATTACKS_ENABLED",
+     {
+      "key": "RANKED_ATTACK_STRATEGY",
+      "is": "csv"
+     }
+    ]
+   }
+  },
+  {
+   "key": "RANKED_ARMY_SLOT",
+   "label": "Ranked army",
+   "kind": "choice",
+   "default": "same",
+   "min": null,
+   "max": null,
+   "step": null,
+   "choices": [
+    [
+     "same",
+     "Same as for farming"
+    ],
+    [
+     0,
+     "Slot 1"
+    ],
+    [
+     1,
+     "Slot 2"
+    ],
+    [
+     2,
+     "Slot 3"
+    ],
+    [
+     3,
+     "Slot 4"
+    ],
+    [
+     4,
+     "Slot 5"
+    ],
+    [
+     5,
+     "Slot 6"
+    ],
+    [
+     6,
+     "Slot 7"
+    ],
+    [
+     7,
+     "Slot 8"
+    ]
+   ],
+   "choices_source": null,
+   "scope": "profile",
+   "help": "The saved army for ranked battles. The bot switches back to your farming army afterwards. It needs a saved army for farming too, not \"Current Army\".",
+   "title": "Ranked army",
+   "depends_on": "RANKED_ATTACKS_ENABLED"
+  },
+  {
+   "key": "RANKED_MAX_PER_DAY",
+   "label": "Ranked attacks per day at most",
+   "kind": "int",
+   "default": 14,
+   "min": 1,
+   "max": 14,
+   "step": 1,
+   "choices": null,
+   "choices_source": null,
+   "scope": "profile",
+   "help": "Daily cap on ranked attacks made by the bot (counter resets at local midnight).",
+   "title": "Ranked attacks per day",
+   "depends_on": "RANKED_ATTACKS_ENABLED"
+  },
+  {
+   "key": "DONATE_ENABLED",
+   "label": "Donate to clan requests",
+   "kind": "bool",
+   "default": false,
+   "min": null,
+   "max": null,
+   "step": null,
+   "choices": null,
+   "choices_source": null,
+   "scope": "profile",
+   "help": "Between attacks opens the clan chat (see \"Look for requests every\") and fills requests: what a request asks for (see \"Give what the request asks for\"), otherwise the troops/spells listed in \"What to donate\".",
+   "title": "Donate to clan requests",
+   "depends_on": null
+  },
+  {
+   "key": "DONATE_TROOPS",
+   "label": "What to donate, e.g. troop_edragon:1, troop_balloon:5, spell_rage:1, troop_valkyrie:max",
+   "kind": "text",
+   "default": "",
+   "min": null,
+   "max": null,
+   "step": null,
+   "choices": null,
+   "choices_source": null,
+   "scope": "profile",
+   "help": "Comma list of 'tab_key:count' to donate per request. The count is 1 when left out; 'max' gives as many as the request takes (castles differ in size).",
+   "title": "What to donate",
+   "depends_on": {
+    "any": [
+     "DONATE_ENABLED",
+     "DONATE_ONLY"
+    ]
+   }
+  },
+  {
+   "key": "CAPITAL_FROST_SLOT",
+   "label": "Frost card position",
+   "kind": "int",
+   "default": 0,
+   "min": 0,
+   "max": 11,
+   "step": 1,
+   "choices": null,
+   "choices_source": null,
+   "scope": "profile",
+   "help": "Zero finds out by itself which cards are spells and drops them on buildings. Or count all cards from the left, starting at 1, to have this one aimed at groups of buildings.",
+   "title": "Frost card position",
+   "depends_on": "CAPITAL_RAIDS_ENABLED"
+  },
+  {
+   "key": "CAPITAL_GRAVEYARD_SLOT",
+   "label": "Graveyard card position",
+   "kind": "int",
+   "default": 0,
+   "min": 0,
+   "max": 11,
+   "step": 1,
+   "choices": null,
+   "choices_source": null,
+   "scope": "profile",
+   "help": "Zero finds out by itself which cards are spells and drops them on buildings. Or count all cards from the left, starting at 1, to have this one aimed at a strong building.",
+   "title": "Graveyard card position",
+   "depends_on": "CAPITAL_RAIDS_ENABLED"
+  },
+  {
+   "key": "CAPITAL_RAIDS_ENABLED",
+   "label": "Use Clan Capital raid attacks during raid weekends (checked every 4 h)",
+   "kind": "bool",
+   "default": false,
+   "min": null,
+   "max": null,
+   "step": null,
+   "choices": null,
+   "choices_source": null,
+   "scope": "profile",
+   "help": "Every 4 h checks for a raid weekend and uses Clan Capital raid attacks.",
+   "title": "Clan Capital raids",
+   "depends_on": null
+  },
+  {
+   "key": "CAPITAL_MAX_RAIDS",
+   "label": "Raid attacks per visit",
+   "kind": "int",
+   "default": 6,
+   "min": 1,
+   "max": 6,
+   "step": 1,
+   "choices": null,
+   "choices_source": null,
+   "scope": "profile",
+   "help": "Maximum raid attacks attempted per capital visit.",
+   "title": "Raid attacks per visit",
+   "depends_on": "CAPITAL_RAIDS_ENABLED"
+  },
+  {
+   "key": "SCHED_ACTIVE_HOURS_ENABLED",
+   "label": "Only play between the hours below (CoC is closed outside them)",
+   "kind": "bool",
+   "default": false,
+   "min": null,
+   "max": null,
+   "step": null,
+   "choices": null,
+   "choices_source": null,
+   "scope": "profile",
+   "help": "Outside START..END hours closes Clash of Clans and idles until the start hour.",
+   "title": "Only play during set hours",
+   "depends_on": null
+  },
+  {
+   "key": "SCHED_START_HOUR",
+   "label": "Start hour (0-23)",
+   "kind": "int",
+   "default": 8,
+   "min": 0,
+   "max": 23,
+   "step": 1,
+   "choices": null,
+   "choices_source": null,
+   "scope": "profile",
+   "help": "Local hour at which play starts.",
+   "title": "Start hour (0-23)",
+   "depends_on": "SCHED_ACTIVE_HOURS_ENABLED"
+  },
+  {
+   "key": "SCHED_END_HOUR",
+   "label": "End hour (0-23, may be past midnight)",
+   "kind": "int",
+   "default": 23,
+   "min": 0,
+   "max": 23,
+   "step": 1,
+   "choices": null,
+   "choices_source": null,
+   "scope": "profile",
+   "help": "Local hour at which play stops (exclusive); may be earlier than start to wrap midnight.",
+   "title": "End hour (0-23)",
+   "depends_on": "SCHED_ACTIVE_HOURS_ENABLED"
+  },
+  {
+   "key": "SCHED_BREAKS_ENABLED",
+   "label": "Take random breaks (closes CoC, like putting the phone away)",
+   "kind": "bool",
+   "default": false,
+   "min": null,
+   "max": null,
+   "step": null,
+   "choices": null,
+   "choices_source": null,
+   "scope": "profile",
+   "help": "After a random play period closes CoC for a random break length, then relaunches.",
+   "title": "Take random breaks",
+   "depends_on": null
+  },
+  {
+   "key": "SCHED_BREAK_EVERY_MIN",
+   "label": "Break every ... minutes, from",
+   "kind": "int",
+   "default": 40,
+   "min": 10,
+   "max": 600,
+   "step": 5,
+   "choices": null,
+   "choices_source": null,
+   "scope": "profile",
+   "help": "Lower bound (minutes) of random play time between breaks.",
+   "title": "Play at least (minutes)",
+   "depends_on": "SCHED_BREAKS_ENABLED"
+  },
+  {
+   "key": "SCHED_BREAK_EVERY_MAX",
+   "label": "... to",
+   "kind": "int",
+   "default": 90,
+   "min": 10,
+   "max": 600,
+   "step": 5,
+   "choices": null,
+   "choices_source": null,
+   "scope": "profile",
+   "help": "Upper bound (minutes) of random play time between breaks.",
+   "title": "Play at most (minutes)",
+   "depends_on": "SCHED_BREAKS_ENABLED"
+  },
+  {
+   "key": "SCHED_BREAK_LENGTH_MIN",
+   "label": "Break length in minutes, from",
+   "kind": "int",
+   "default": 5,
+   "min": 1,
+   "max": 240,
+   "step": 1,
+   "choices": null,
+   "choices_source": null,
+   "scope": "profile",
+   "help": "Lower bound (minutes) of a break.",
+   "title": "Shortest break (minutes)",
+   "depends_on": "SCHED_BREAKS_ENABLED"
+  },
+  {
+   "key": "SCHED_BREAK_LENGTH_MAX",
+   "label": "... to",
+   "kind": "int",
+   "default": 15,
+   "min": 1,
+   "max": 240,
+   "step": 1,
+   "choices": null,
+   "choices_source": null,
+   "scope": "profile",
+   "help": "Upper bound (minutes) of a break.",
+   "title": "Longest break (minutes)",
+   "depends_on": "SCHED_BREAKS_ENABLED"
+  },
+  {
+   "key": "DEVICE_CONFLICT_WAIT_MINUTES",
+   "label": "Wait before reconnecting (minutes)",
+   "kind": "int",
+   "default": 2,
+   "min": 0,
+   "max": 240,
+   "step": 1,
+   "choices": null,
+   "choices_source": null,
+   "scope": "profile",
+   "help": "When the game says \"Another device is connecting to this Village\" (you opened it on your phone), the bot waits this many minutes and then reconnects by itself. 0 reconnects at once.",
+   "title": "Wait before reconnecting (minutes)",
+   "depends_on": null
+  },
+  {
+   "key": "SMART_SELF_HEAL",
+   "label": "Repair button pictures by itself",
+   "kind": "bool",
+   "default": false,
+   "min": null,
+   "max": null,
+   "step": null,
+   "choices": null,
+   "choices_source": null,
+   "scope": "profile",
+   "help": "When a game update redraws a button and the bot stops finding it, read the button text from the screen, save a new picture and carry on. The old picture is kept in logs/selfheal_backup.",
+   "title": "Repair button pictures by itself",
+   "depends_on": null
+  },
+  {
+   "key": "SMART_CANARY",
+   "label": "Check the screens after a game update",
+   "kind": "bool",
+   "default": false,
+   "min": null,
+   "max": null,
+   "step": null,
+   "choices": null,
+   "choices_source": null,
+   "scope": "profile",
+   "help": "When the game version changes, walk Battle menu > army screen > saved armies once without attacking, and report which pictures still match (logs/canary_report_<version>.txt).",
+   "title": "Check the screens after a game update",
+   "depends_on": null
+  },
+  {
+   "key": "SMART_RESCUE",
+   "label": "Try to get home before restarting",
+   "kind": "bool",
+   "default": false,
+   "min": null,
+   "max": null,
+   "step": null,
+   "choices": null,
+   "choices_source": null,
+   "scope": "profile",
+   "help": "On a screen the bot does not know, try up to 5 safe moves before restarting the game: tap Return Home / Continue / Reload / Close / Cancel when the screen shows one, tap a red X, or press Back. Never taps Okay, Confirm, Use or anything with a price.",
+   "title": "Try to get home before restarting",
+   "depends_on": null
+  },
+  {
+   "key": "SMART_BASE_READER",
+   "label": "Entry side for dragon attacks",
+   "kind": "choice",
+   "default": "off",
+   "min": null,
+   "max": null,
+   "step": null,
+   "choices": [
+    [
+     "off",
+     "Nearest edge"
+    ],
+    [
+     "redline",
+     "Shortest real path"
+    ]
+   ],
+   "choices_source": null,
+   "scope": "profile",
+   "help": "Nearest edge: start from the outer edge whose middle is nearest the Town Hall. Shortest real path: measure from where troops can actually be dropped (the red line) and take the edge with the shortest flight to the Town Hall. Dragon and Electro Dragon strategies only.",
+   "title": "Entry side for dragon attacks",
+   "depends_on": null
+  },
+  {
+   "key": "DONATE_REQUESTED",
+   "label": "Give what the request asks for",
+   "kind": "bool",
+   "default": true,
+   "min": null,
+   "max": null,
+   "step": null,
+   "choices": null,
+   "choices_source": null,
+   "scope": "profile",
+   "help": "When a request names the troops and spells it wants (the \"Requested:\" row in the chat), the bot gives exactly those: the game shows them in colour in the donation window. A request that names nothing gets what is listed in \"What to donate\". Turn this off to give the \"What to donate\" list to every request.",
+   "title": "Give what the request asks for",
+   "depends_on": {
+    "any": [
+     "DONATE_ENABLED",
+     "DONATE_ONLY"
+    ]
+   }
+  },
+  {
+   "key": "DONATE_ONLY",
+   "label": "Donation-only mode",
+   "kind": "bool",
+   "default": false,
+   "min": null,
+   "max": null,
+   "step": null,
+   "choices": null,
+   "choices_source": null,
+   "scope": "profile",
+   "help": "No attacks at all: the bot keeps the clan chat open and donates the moment a request appears. Gives what a request asks for, otherwise what is listed in \"What to donate\"; requests it cannot fill are left alone. Play hours, breaks and stop conditions still apply.",
+   "title": "Donation-only mode",
+   "depends_on": null
+  },
+  {
+   "key": "CAPITAL_CONTRIBUTE",
+   "label": "Give Capital Gold to the Capital Treasury",
+   "kind": "bool",
+   "default": false,
+   "min": null,
+   "max": null,
+   "step": null,
+   "choices": null,
+   "choices_source": null,
+   "scope": "profile",
+   "help": "Every 4 hours, puts all your Capital Gold into the Capital Treasury (this raises your Reputation). Only when your clan has finished every Capital upgrade; otherwise nothing is given. It cannot be taken back.",
+   "title": "Give Capital Gold to the Capital Treasury",
+   "depends_on": null
+  },
+  {
+   "key": "FORGE_COLLECT",
+   "label": "Collect Capital Gold from the Forge",
+   "kind": "bool",
+   "default": false,
+   "min": null,
+   "max": null,
+   "step": null,
+   "choices": null,
+   "choices_source": null,
+   "scope": "profile",
+   "help": "Every 4 hours, opens the Forge next to the airship and collects the free daily Capital Gold and every finished craft.",
+   "title": "Collect Capital Gold from the Forge",
+   "depends_on": null
+  },
+  {
+   "key": "FORGE_CRAFT",
+   "label": "Make Capital Gold from full storages",
+   "kind": "bool",
+   "default": false,
+   "min": null,
+   "max": null,
+   "step": null,
+   "choices": null,
+   "choices_source": null,
+   "scope": "profile",
+   "help": "Spends your resources: when gold, elixir or dark elixir is 90% full and your upgrades and walls do not use it, the Forge turns some of it into Capital Gold. The Gold Pass slot needs no builder; every other craft keeps one builder busy for more than 2 days. \"Keep builders free\" on the Village page is respected.",
+   "title": "Make Capital Gold from full storages",
+   "depends_on": null
+  },
+  {
+   "key": "DONATE_INTERVAL_MINUTES",
+   "label": "Look for requests every (minutes)",
+   "kind": "int",
+   "default": 5,
+   "min": 1,
+   "max": 60,
+   "step": 1,
+   "choices": null,
+   "choices_source": null,
+   "scope": "profile",
+   "help": "How often the bot opens the clan chat between attacks. 1 answers requests fastest; each look takes a few seconds.",
+   "title": "Look for requests every (minutes)",
+   "depends_on": "DONATE_ENABLED"
+  },
+  {
+   "key": "DONATE_ONLY_POLL_SECONDS",
+   "label": "Look at the chat every (seconds)",
+   "kind": "int",
+   "default": 2,
+   "min": 1,
+   "max": 60,
+   "step": 1,
+   "choices": null,
+   "choices_source": null,
+   "scope": "profile",
+   "help": "How often the open chat is checked for a new request. 1 is the fastest.",
+   "title": "Look at the chat every (seconds)",
+   "depends_on": "DONATE_ONLY"
+  },
+  {
+   "key": "SMART_ECON_NEXT",
+   "label": "Pick bases by loot per hour",
+   "kind": "bool",
+   "default": false,
+   "min": null,
+   "max": null,
+   "step": null,
+   "choices": null,
+   "choices_source": null,
+   "scope": "profile",
+   "help": "A Next costs seconds, an attack costs minutes. The bot remembers what bases offer here, times its own attacks and Nexts, learns the league bonus, and works out the break-even: the loot below which searching on earns more per hour than attacking. Bases under it get Next. Watches 20 bases before it starts skipping. Works on top of the minimum loot on the Attack page.",
+   "title": "Pick bases by loot per hour",
+   "depends_on": null
+  },
+  {
+   "key": "SMART_ECON_DARK_WEIGHT",
+   "label": "One dark elixir counts as this much gold",
+   "kind": "int",
+   "default": 60,
+   "min": 0,
+   "max": 500,
+   "step": 5,
+   "choices": null,
+   "choices_source": null,
+   "scope": "profile",
+   "help": "How much dark elixir matters when a base is valued. 60 is roughly the ratio of the storage sizes.",
+   "title": "One dark elixir counts as this much gold",
+   "depends_on": "SMART_ECON_NEXT"
+  },
+  {
+   "key": "SMART_ECON_MAX_SKIPS",
+   "label": "Most bases to skip in a row",
+   "kind": "int",
+   "default": 15,
+   "min": 2,
+   "max": 60,
+   "step": 1,
+   "choices": null,
+   "choices_source": null,
+   "scope": "profile",
+   "help": "Upper limit on searching: after this many Nexts the next base is attacked whatever it offers.",
+   "title": "Most bases to skip in a row",
+   "depends_on": "SMART_ECON_NEXT"
+  },
+  {
+   "key": "SMART_ECON_IDLE_WHEN_FULL",
+   "label": "Rest when every storage is full",
+   "kind": "bool",
+   "default": false,
+   "min": null,
+   "max": null,
+   "step": null,
+   "choices": null,
+   "choices_source": null,
+   "scope": "profile",
+   "help": "With gold, elixir and dark elixir all full, more attacks earn nothing. Close the game and wait instead. Turn on \"Upgrade walls\" on the Village page if you would rather spend the overflow.",
+   "title": "Rest when every storage is full",
+   "depends_on": null
+  },
+  {
+   "key": "SMART_ECON_IDLE_MINUTES",
+   "label": "Rest for (minutes)",
+   "kind": "int",
+   "default": 30,
+   "min": 5,
+   "max": 600,
+   "step": 5,
+   "choices": null,
+   "choices_source": null,
+   "scope": "profile",
+   "help": "Then the game is opened and the storages are looked at again.",
+   "title": "Rest for (minutes)",
+   "depends_on": "SMART_ECON_IDLE_WHEN_FULL"
+  },
+  {
+   "key": "SMART_LEDGER",
+   "label": "Check every attack's numbers",
+   "kind": "bool",
+   "default": false,
+   "min": null,
+   "max": null,
+   "step": null,
+   "choices": null,
+   "choices_source": null,
+   "scope": "profile",
+   "help": "After each attack: does loot won equal loot offered plus the league bonus, and did the village counters move by that much? A failed check is logged, the result screen is saved to logs/ledger/, and loot lost to full storages is counted (logs/ledger.jsonl).",
+   "title": "Check every attack's numbers",
+   "depends_on": null
+  },
+  {
+   "key": "SMART_SPEND_AWARE",
+   "label": "Do not farm what is already full",
+   "kind": "bool",
+   "default": false,
+   "min": null,
+   "max": null,
+   "step": null,
+   "choices": null,
+   "choices_source": null,
+   "scope": "profile",
+   "help": "When a storage is full its loot is wasted. A full resource stops counting: bases must then offer enough of the other resource, or dark elixir when gold and elixir are both full.",
+   "title": "Do not farm what is already full",
+   "depends_on": null
+  },
+  {
+   "key": "SMART_FULL_MIN_OTHER",
+   "label": "Wanted from the resource that still fits",
+   "kind": "int",
+   "default": 400000,
+   "min": 0,
+   "max": 5000000,
+   "step": 50000,
+   "choices": null,
+   "choices_source": null,
+   "scope": "profile",
+   "help": "With gold OR elixir full, a base needs at least this much of the other one (or enough dark elixir).",
+   "title": "Wanted from the resource that still fits",
+   "depends_on": "SMART_SPEND_AWARE"
+  },
+  {
+   "key": "SMART_FULL_MIN_DARK",
+   "label": "Wanted dark elixir when both are full",
+   "kind": "int",
+   "default": 4000,
+   "min": 0,
+   "max": 50000,
+   "step": 500,
+   "choices": null,
+   "choices_source": null,
+   "scope": "profile",
+   "help": "With gold AND elixir full, a base needs at least this much dark elixir.",
+   "title": "Wanted dark elixir when both are full",
+   "depends_on": "SMART_SPEND_AWARE"
+  },
+  {
+   "key": "SMART_LEARN_LOG",
+   "label": "Keep an attack log",
+   "kind": "bool",
+   "default": false,
+   "min": null,
+   "max": null,
+   "step": null,
+   "choices": null,
+   "choices_source": null,
+   "scope": "profile",
+   "help": "Write every attack (strategy, enemy Town Hall, loot offered, stars, loot won) to logs/attacks.jsonl. Used by the summary and by the switch below.",
+   "title": "Keep an attack log",
+   "depends_on": null
+  },
+  {
+   "key": "SMART_LEARN_SKIP",
+   "label": "Skip bases this army keeps failing on",
+   "kind": "bool",
+   "default": false,
+   "min": null,
+   "max": null,
+   "step": null,
+   "choices": null,
+   "choices_source": null,
+   "scope": "profile",
+   "help": "Before attacking, look at the enemy Town Hall level and press Next when the chosen strategy has averaged too few stars against it.",
+   "title": "Skip bases this army keeps failing on",
+   "depends_on": null
+  },
+  {
+   "key": "SMART_LEARN_MIN_SAMPLES",
+   "label": "Attacks needed before judging",
+   "kind": "int",
+   "default": 5,
+   "min": 2,
+   "max": 100,
+   "step": 1,
+   "choices": null,
+   "choices_source": null,
+   "scope": "profile",
+   "help": "A Town Hall level is only skipped once this many attacks against it were logged.",
+   "title": "Attacks needed before judging",
+   "depends_on": "SMART_LEARN_SKIP"
+  },
+  {
+   "key": "SMART_LEARN_MIN_STARS",
+   "label": "Average stars wanted",
+   "kind": "int",
+   "default": 1,
+   "min": 1,
+   "max": 3,
+   "step": 1,
+   "choices": null,
+   "choices_source": null,
+   "scope": "profile",
+   "help": "Skip a Town Hall level when the average is below this.",
+   "title": "Average stars wanted",
+   "depends_on": "SMART_LEARN_SKIP"
+  },
+  {
+   "key": "SMART_NEVER_IDLE",
+   "label": "Never leave a builder or the lab idle",
+   "kind": "bool",
+   "default": false,
+   "min": null,
+   "max": null,
+   "step": null,
+   "choices": null,
+   "choices_source": null,
+   "scope": "profile",
+   "help": "Look for something to upgrade every 5 minutes instead of every 30. Only acts on the upgrade switches you turned on on the Village page.",
+   "title": "Never leave a builder or the lab idle",
+   "depends_on": null
+  },
+  {
+   "key": "SMART_UPGRADE_ORDER",
+   "label": "Which upgrade first",
+   "kind": "choice",
+   "default": "list",
+   "min": null,
+   "max": null,
+   "step": null,
+   "choices": [
+    [
+     "list",
+     "List order"
+    ],
+    [
+     "cheapest",
+     "Cheapest"
+    ],
+    [
+     "priciest",
+     "Priciest"
+    ],
+    [
+     "heroes",
+     "Heroes first"
+    ],
+    [
+     "townhall",
+     "Town Hall first"
+    ]
+   ],
+   "choices_source": null,
+   "scope": "profile",
+   "help": "Which affordable upgrade is started first: the game's own list order, the cheapest, the most expensive, or heroes or the Town Hall before everything else.",
+   "title": "Which upgrade first",
+   "depends_on": null
+  },
+  {
+   "key": "SMART_WAR_AWARE_HEROES",
+   "label": "No hero upgrades during a war",
+   "kind": "bool",
+   "default": false,
+   "min": null,
+   "max": null,
+   "step": null,
+   "choices": null,
+   "choices_source": null,
+   "scope": "profile",
+   "help": "While the war button shows a countdown, upgrades of the King, Queen, Warden, Champion, Prince and Duke are left alone so the heroes can fight.",
+   "title": "No hero upgrades during a war",
+   "depends_on": null
+  },
+  {
+   "key": "SMART_TELEGRAM_ENABLED",
+   "label": "Telegram remote",
+   "kind": "bool",
+   "default": false,
+   "min": null,
+   "max": null,
+   "step": null,
+   "choices": null,
+   "choices_source": null,
+   "scope": "profile",
+   "help": "Control the bot from Telegram: /status, /screenshot, /start, /pause, /resume, /stop, /backoff 20, /summary, /builders. Sends status and screenshots to Telegram.",
+   "title": "Telegram remote",
+   "depends_on": null
+  },
+  {
+   "key": "SMART_TELEGRAM_TOKEN",
+   "label": "Bot token from @BotFather",
+   "kind": "text",
+   "default": "",
+   "min": null,
+   "max": null,
+   "step": null,
+   "choices": null,
+   "choices_source": null,
+   "scope": "profile",
+   "help": "Create a bot with @BotFather in Telegram and paste its token here.",
+   "title": "Bot token from @BotFather",
+   "depends_on": "SMART_TELEGRAM_ENABLED"
+  },
+  {
+   "key": "SMART_TELEGRAM_CHAT_ID",
+   "label": "Your chat id",
+   "kind": "text",
+   "default": "",
+   "min": null,
+   "max": null,
+   "step": null,
+   "choices": null,
+   "choices_source": null,
+   "scope": "profile",
+   "help": "Only this chat is obeyed. Leave empty, send your bot any message, and it replies with the id to paste here.",
+   "title": "Your chat id",
+   "depends_on": "SMART_TELEGRAM_ENABLED"
+  },
+  {
+   "key": "SMART_TELEGRAM_NOTIFY_ATTACKS",
+   "label": "Message after every attack",
+   "kind": "bool",
+   "default": false,
+   "min": null,
+   "max": null,
+   "step": null,
+   "choices": null,
+   "choices_source": null,
+   "scope": "profile",
+   "help": "Stars and loot of each attack.",
+   "title": "Message after every attack",
+   "depends_on": "SMART_TELEGRAM_ENABLED"
+  },
+  {
+   "key": "SMART_TELEGRAM_DAILY_SUMMARY",
+   "label": "Daily summary",
+   "kind": "bool",
+   "default": false,
+   "min": null,
+   "max": null,
+   "step": null,
+   "choices": null,
+   "choices_source": null,
+   "scope": "profile",
+   "help": "One summary message per day at the hour below.",
+   "title": "Daily summary",
+   "depends_on": "SMART_TELEGRAM_ENABLED"
+  },
+  {
+   "key": "SMART_TELEGRAM_SUMMARY_HOUR",
+   "label": "Summary hour (0-23)",
+   "kind": "int",
+   "default": 22,
+   "min": 0,
+   "max": 23,
+   "step": 1,
+   "choices": null,
+   "choices_source": null,
+   "scope": "profile",
+   "help": "Local hour of the daily summary.",
+   "title": "Summary hour (0-23)",
+   "depends_on": "SMART_TELEGRAM_DAILY_SUMMARY"
+  },
+  {
+   "key": "SMART_DISCORD_WEBHOOK",
+   "label": "Discord webhook address (https://discord.com/api/webhooks/...)",
+   "kind": "text",
+   "default": "",
+   "min": null,
+   "max": null,
+   "step": null,
+   "choices": null,
+   "choices_source": null,
+   "scope": "profile",
+   "help": "Channel settings > Integrations > Webhooks > New webhook > Copy URL. Used for the messages below; commands stay in Telegram.",
+   "title": "Discord webhook address (https://discord.com/api/webhooks/...)",
+   "depends_on": null
+  },
+  {
+   "key": "SMART_DISCORD_NOTIFY_ATTACKS",
+   "label": "Discord message after every attack",
+   "kind": "bool",
+   "default": false,
+   "min": null,
+   "max": null,
+   "step": null,
+   "choices": null,
+   "choices_source": null,
+   "scope": "profile",
+   "help": "Stars and loot of each attack, posted to the webhook above.",
+   "title": "Discord message after every attack",
+   "depends_on": null
+  },
+  {
+   "key": "SMART_GOAL",
+   "label": "e.g. at least 5k dark, stop after 3 hours, only play at night",
+   "kind": "text",
+   "default": "",
+   "min": null,
+   "max": null,
+   "step": null,
+   "choices": null,
+   "choices_source": null,
+   "scope": "profile",
+   "help": "Describe what you want, then press \"Turn goal into settings\". Keyword rules turn it into setting changes that you confirm. Understands stopping points, wanted loot, play hours and the on/off switches; parts it does not understand are listed back.",
+   "title": "e.g. at least 5k dark, stop after 3 hours, only play at night",
+   "depends_on": null
+  },
+  {
+   "key": "SMART_REPLAY",
+   "label": "Record a session replay",
+   "kind": "bool",
+   "default": false,
+   "min": null,
+   "max": null,
+   "step": null,
+   "choices": null,
+   "choices_source": null,
+   "scope": "profile",
+   "help": "Save a timeline of every attack and recovery with a thumbnail, the result and what the bot was doing (logs/replay/<session>/index.html).",
+   "title": "Record a session replay",
+   "depends_on": null
+  },
+  {
+   "key": "SMART_FARM_INSTANCES",
+   "label": "Extra emulators, e.g. second=5565, third=5575",
+   "kind": "text",
+   "default": "",
+   "min": null,
+   "max": null,
+   "step": null,
+   "choices": null,
+   "choices_source": null,
+   "scope": "profile",
+   "help": "One extra bot per emulator instance: name=ADB port, separated by commas. Each gets its own settings and logs in runtime/instances/<name>. START and STOP work for these bots too, and closing the app closes them.",
+   "title": "Extra emulators, e.g. second=5565, third=5575",
+   "depends_on": null
+  },
+  {
+   "key": "SMART_FARM_HEADLESS",
+   "label": "Run the extra bots without a window",
+   "kind": "bool",
+   "default": false,
+   "min": null,
+   "max": null,
+   "step": null,
+   "choices": null,
+   "choices_source": null,
+   "scope": "profile",
+   "help": "Each extra bot then shows as a web page instead (ports 8766, 8767, ...).",
+   "title": "Run the extra bots without a window",
+   "depends_on": null
+  },
+  {
+   "key": "SMART_WEB_ENABLED",
+   "label": "Web dashboard",
+   "kind": "bool",
+   "default": false,
+   "min": null,
+   "max": null,
+   "step": null,
+   "choices": null,
+   "choices_source": null,
+   "scope": "profile",
+   "help": "Show status, the emulator screen, the log and Start / Pause / Stop as a web page on this computer.",
+   "title": "Web dashboard",
+   "depends_on": null
+  },
+  {
+   "key": "SMART_WEB_PORT",
+   "label": "Port",
+   "kind": "int",
+   "default": 8765,
+   "min": 1024,
+   "max": 65535,
+   "step": 1,
+   "choices": null,
+   "choices_source": null,
+   "scope": "profile",
+   "help": "The page is at http://127.0.0.1:<port>/",
+   "title": "Port",
+   "depends_on": "SMART_WEB_ENABLED"
+  },
+  {
+   "key": "SMART_WEB_LAN",
+   "label": "Reachable from my network",
+   "kind": "bool",
+   "default": false,
+   "min": null,
+   "max": null,
+   "step": null,
+   "choices": null,
+   "choices_source": null,
+   "scope": "profile",
+   "help": "Also answer other devices on your network (your phone on Wi-Fi). Needs the password below.",
+   "title": "Reachable from my network",
+   "depends_on": "SMART_WEB_ENABLED"
+  },
+  {
+   "key": "SMART_WEB_PASSWORD",
+   "label": "Password for the page",
+   "kind": "text",
+   "default": "",
+   "min": null,
+   "max": null,
+   "step": null,
+   "choices": null,
+   "choices_source": null,
+   "scope": "profile",
+   "help": "Added to the address as ?t=<password>. Required before the page is opened to the network.",
+   "title": "Password for the page",
+   "depends_on": "SMART_WEB_ENABLED"
+  },
+  {
+   "key": "END_CONDITIONS_ENABLED",
+   "label": "Stop the bot when one of these targets is reached",
+   "kind": "bool",
+   "default": false,
+   "min": null,
+   "max": null,
+   "step": null,
+   "choices": null,
+   "choices_source": null,
+   "scope": "profile",
+   "help": "Stops the bot (END_CONDITION) as soon as any non-zero target below is reached.",
+   "title": "Stop automatically",
+   "depends_on": null
+  },
+  {
+   "key": "END_AFTER_ATTACKS",
+   "label": "After this many attacks",
+   "kind": "int",
+   "default": 0,
+   "min": 0,
+   "max": 10000,
+   "step": 10,
+   "choices": null,
+   "choices_source": null,
+   "scope": "profile",
+   "help": "Stop after this many attacks this session (0 = off; BB-only battles count).",
+   "title": "After this many attacks",
+   "depends_on": "END_CONDITIONS_ENABLED"
+  },
+  {
+   "key": "END_AFTER_HOURS",
+   "label": "After this many hours",
+   "kind": "int",
+   "default": 0,
+   "min": 0,
+   "max": 168,
+   "step": 1,
+   "choices": null,
+   "choices_source": null,
+   "scope": "profile",
+   "help": "Stop after this many hours (0 = off).",
+   "title": "After this many hours",
+   "depends_on": "END_CONDITIONS_ENABLED"
+  },
+  {
+   "key": "END_AFTER_GOLD",
+   "label": "After gaining this much gold",
+   "kind": "int",
+   "default": 0,
+   "min": 0,
+   "max": 2000000000,
+   "step": 1000000,
+   "choices": null,
+   "choices_source": null,
+   "scope": "profile",
+   "help": "Stop once gold gained this session reaches this (0 = off).",
+   "title": "After gaining this much gold",
+   "depends_on": "END_CONDITIONS_ENABLED"
+  },
+  {
+   "key": "END_AFTER_ELIXIR",
+   "label": "After gaining this much elixir",
+   "kind": "int",
+   "default": 0,
+   "min": 0,
+   "max": 2000000000,
+   "step": 1000000,
+   "choices": null,
+   "choices_source": null,
+   "scope": "profile",
+   "help": "Stop once elixir gained this session reaches this (0 = off).",
+   "title": "After gaining this much elixir",
+   "depends_on": "END_CONDITIONS_ENABLED"
+  },
+  {
+   "key": "END_AFTER_DARK",
+   "label": "After gaining this much dark elixir",
+   "kind": "int",
+   "default": 0,
+   "min": 0,
+   "max": 100000000,
+   "step": 10000,
+   "choices": null,
+   "choices_source": null,
+   "scope": "profile",
+   "help": "Stop once dark elixir gained this session reaches this (0 = off).",
+   "title": "After gaining this much dark elixir",
+   "depends_on": "END_CONDITIONS_ENABLED"
+  },
+  {
+   "key": "HELPER_HUT_ENABLED",
+   "label": "Assign the Builder Apprentice and Lab Assistant to the longest upgrade (every 2-4 h)",
+   "kind": "bool",
+   "default": false,
+   "min": null,
+   "max": null,
+   "step": null,
+   "choices": null,
+   "choices_source": null,
+   "scope": "profile",
+   "help": "Every random 2-4 h opens the Helper Hut and assigns the enabled helpers to the longest running upgrade.",
+   "title": "Use the Helper Hut",
+   "depends_on": null
+  },
+  {
+   "key": "HELPER_APPRENTICE",
+   "label": "Builder Apprentice",
+   "kind": "bool",
+   "default": true,
+   "min": null,
+   "max": null,
+   "step": null,
+   "choices": null,
+   "choices_source": null,
+   "scope": "profile",
+   "help": "Assign the Builder Apprentice.",
+   "title": "Builder Apprentice",
+   "depends_on": "HELPER_HUT_ENABLED"
+  },
+  {
+   "key": "HELPER_LAB_ASSISTANT",
+   "label": "Lab Assistant",
+   "kind": "bool",
+   "default": true,
+   "min": null,
+   "max": null,
+   "step": null,
+   "choices": null,
+   "choices_source": null,
+   "scope": "profile",
+   "help": "Assign the Lab Assistant.",
+   "title": "Lab Assistant",
+   "depends_on": "HELPER_HUT_ENABLED"
+  },
+  {
+   "key": "SUPER_TROOP_ENABLED",
+   "label": "Keep Super Troops boosted (checked every 6 hours)",
+   "kind": "bool",
+   "default": false,
+   "min": null,
+   "max": null,
+   "step": null,
+   "choices": null,
+   "choices_source": null,
+   "scope": "profile",
+   "help": "Every 6 h opens the Super Troop barrel and boosts the listed troops that are not active.",
+   "title": "Keep Super Troops boosted",
+   "depends_on": null
+  },
+  {
+   "key": "SUPER_TROOPS",
+   "label": "Troops to boost (max 2), e.g. sneaky_goblin, super_wall_breaker",
+   "kind": "text",
+   "default": "",
+   "min": null,
+   "max": null,
+   "step": null,
+   "choices": null,
+   "choices_source": null,
+   "scope": "profile",
+   "help": "Comma list of super troop names (lower-cased, spaces -> underscores), at most 2 used.",
+   "title": "Super Troops to boost (max 2)",
+   "depends_on": "SUPER_TROOP_ENABLED"
+  },
+  {
+   "key": "SUPER_TROOP_USE_POTION",
+   "label": "Use a Super Potion instead of dark elixir when available",
+   "kind": "bool",
+   "default": false,
+   "min": null,
+   "max": null,
+   "step": null,
+   "choices": null,
+   "choices_source": null,
+   "scope": "profile",
+   "help": "Boost with a Super Potion when one is available instead of paying dark elixir.",
+   "title": "Use Super Potions first",
+   "depends_on": "SUPER_TROOP_ENABLED"
+  },
+  {
+   "key": "XP_FARMING",
+   "label": "Attack every base regardless of loot (experience farming; combine with End Battle Early)",
+   "kind": "bool",
+   "default": false,
+   "min": null,
+   "max": null,
+   "step": null,
+   "choices": null,
+   "choices_source": null,
+   "scope": "profile",
+   "help": "Attacks the first base found, bypassing the Min Gold/Elixir/Dark filter.",
+   "title": "XP farming: attack every base",
+   "depends_on": null
+  },
+  {
+   "key": "END_BATTLE_ENABLED",
+   "label": "End battles early once all troops are deployed",
+   "kind": "bool",
+   "default": false,
+   "min": null,
+   "max": null,
+   "step": null,
+   "choices": null,
+   "choices_source": null,
+   "scope": "profile",
+   "help": "After deployment, checks every 2 s and taps End Battle/Surrender when a non-zero condition below is met.",
+   "title": "End battles early",
+   "depends_on": null
+  },
+  {
+   "key": "END_BATTLE_STARS",
+   "label": "When this many stars are reached",
+   "kind": "int",
+   "default": 0,
+   "min": 0,
+   "max": 3,
+   "step": 1,
+   "choices": null,
+   "choices_source": null,
+   "scope": "profile",
+   "help": "End the battle once this many stars are earned (0 = off).",
+   "title": "End at this many stars",
+   "depends_on": "END_BATTLE_ENABLED"
+  },
+  {
+   "key": "END_BATTLE_DAMAGE",
+   "label": "When damage reaches this percent",
+   "kind": "int",
+   "default": 0,
+   "min": 0,
+   "max": 100,
+   "step": 5,
+   "choices": null,
+   "choices_source": null,
+   "scope": "profile",
+   "help": "End the battle once destruction reaches this percent (0 = off).",
+   "title": "End at this damage %",
+   "depends_on": "END_BATTLE_ENABLED"
+  },
+  {
+   "key": "END_BATTLE_NO_CHANGE_SECONDS",
+   "label": "When damage and loot stop changing for this many seconds",
+   "kind": "int",
+   "default": 0,
+   "min": 0,
+   "max": 180,
+   "step": 5,
+   "choices": null,
+   "choices_source": null,
+   "scope": "profile",
+   "help": "End the battle when damage and loot have not changed for this many seconds (0 = off).",
+   "title": "End when nothing changes for (s)",
+   "depends_on": "END_BATTLE_ENABLED"
+  },
+  {
+   "key": "MULTI_VILLAGE_ENABLED",
+   "label": "Enable Multi Village",
+   "kind": "bool",
+   "default": false,
+   "min": null,
+   "max": null,
+   "step": null,
+   "choices": null,
+   "choices_source": null,
+   "scope": "global",
+   "help": "Rotates between calibrated CoC accounts (profiles); at Start calibrates profiles if needed, then loads each profile config on switch.",
+   "title": "Switch between accounts",
+   "depends_on": null
+  },
+  {
+   "key": "START_PROFILE",
+   "label": "Start Profile",
+   "kind": "choice",
+   "default": "",
+   "min": null,
+   "max": null,
+   "step": null,
+   "choices": null,
+   "choices_source": "ProfileManager(None).list_profiles() filtered by active_profiles.json enabled flag (MainWindow.refresh_start_profile_dropdown)",
+   "scope": "global",
+   "help": "Enabled profile the bot switches to first at Start.",
+   "title": "Start with account",
+   "depends_on": "MULTI_VILLAGE_ENABLED"
+  },
+  {
+   "key": "VILLAGE_COUNT",
+   "label": "Village Count",
+   "kind": "int",
+   "default": 5,
+   "min": 1,
+   "max": 100,
+   "step": 1,
+   "choices": null,
+   "choices_source": null,
+   "scope": "global",
+   "help": "Number of accounts to calibrate; at Start, re-calibrates when larger than the calibrated profile count.",
+   "title": "Number of accounts",
+   "depends_on": "MULTI_VILLAGE_ENABLED"
+  },
+  {
+   "key": "VILLAGE_SWITCH_MINUTES",
+   "label": "Switch Every (min)",
+   "kind": "int",
+   "default": 10,
+   "min": 1,
+   "max": 1440,
+   "step": 1,
+   "choices": null,
+   "choices_source": null,
+   "scope": "global",
+   "help": "Minutes on a village before switching to the next enabled profile (minimum play time with Switch when Builders Busy).",
+   "title": "Switch every (minutes)",
+   "depends_on": {
+    "all": [
+     "MULTI_VILLAGE_ENABLED",
+     {
+      "key": "SWITCH_ON_LOOT_FULL",
+      "is": false
+     }
+    ]
+   }
+  },
+  {
+   "key": "SWITCH_ON_LOOT_FULL",
+   "label": "Switch on Loot Full",
+   "kind": "bool",
+   "default": false,
+   "min": null,
+   "max": null,
+   "step": null,
+   "choices": null,
+   "choices_source": null,
+   "scope": "global",
+   "help": "Switch village only when all storages are full. When every account is full, the bot rests for 30 minutes and then looks again.",
+   "title": "Switch when storages are full",
+   "depends_on": "MULTI_VILLAGE_ENABLED"
+  },
+  {
+   "key": "SWITCH_ON_BUILDERS_BUSY",
+   "label": "Switch when Builders Busy",
+   "kind": "bool",
+   "default": false,
+   "min": null,
+   "max": null,
+   "step": null,
+   "choices": null,
+   "choices_source": null,
+   "scope": "global",
+   "help": "Switch village once every builder is working and Switch Every minutes have passed.",
+   "title": "Switch when all builders are busy",
+   "depends_on": {
+    "all": [
+     "MULTI_VILLAGE_ENABLED",
+     {
+      "key": "SWITCH_ON_LOOT_FULL",
+      "is": false
+     }
+    ]
+   }
+  },
+  {
+   "key": "PROFILE_MATCH_THRESHOLD",
+   "label": "Match Threshold",
+   "kind": "float",
+   "default": 0.92,
+   "min": 0.5,
+   "max": 1.0,
+   "step": 0.01,
+   "choices": null,
+   "choices_source": null,
+   "scope": "profile",
+   "help": "Template-match score needed to find this account's card on the Supercell ID profile screen when switching.",
+   "title": "Match Threshold",
+   "depends_on": null
+  },
+  {
+   "key": "EMULATOR_SELECTION",
+   "label": "Emulator",
+   "kind": "choice",
+   "default": "bluestacks",
+   "min": null,
+   "max": null,
+   "step": null,
+   "choices": [
+    [
+     "bluestacks",
+     "BlueStacks"
+    ],
+    [
+     "ldplayer",
+     "LDPlayer"
+    ],
+    [
+     "memu",
+     "MEmu"
+    ],
+    [
+     "nox",
+     "Nox"
+    ],
+    [
+     "mumu",
+     "MuMu Player"
+    ],
+    [
+     "other",
+     "Other"
+    ]
+   ],
+   "choices_source": null,
+   "scope": "global",
+   "help": "Emulator preset: drives launch/restart/process detection and the default ADB port.",
+   "title": "Emulator",
+   "depends_on": null
+  },
+  {
+   "key": "EMULATOR_IP",
+   "label": "Emulator IP",
+   "kind": "text",
+   "default": "127.0.0.1",
+   "min": null,
+   "max": null,
+   "step": null,
+   "choices": null,
+   "choices_source": null,
+   "scope": "global",
+   "help": "Host part of the ADB target (host:port).",
+   "title": "Emulator IP",
+   "depends_on": null
+  },
+  {
+   "key": "EMULATOR_PORT",
+   "label": "ADB Port",
+   "kind": "text",
+   "default": "5556",
+   "min": null,
+   "max": null,
+   "step": null,
+   "choices": null,
+   "choices_source": null,
+   "scope": "global",
+   "help": "Port part of the ADB target; digits only.",
+   "title": "ADB Port",
+   "depends_on": null
+  }
+ ],
+ "defaults": {
+  "AIR_TROOP_WIDTH": 300,
+  "AIR_TROOP_WIDTH_ENABLED": false,
+  "ATTACK_MIN_DARK": 0,
+  "ATTACK_MIN_ELIXIR": 0,
+  "ATTACK_MIN_GOLD": 0,
+  "AUTO_UPGRADE_MIN_COST": 0,
+  "AUTO_UPGRADE_ONLY": "",
+  "BB_CART_EVERY": 0,
+  "BB_DEPLOY": "line",
+  "BB_ELIXIR_CAP": 0,
+  "BB_FREE_CLOCK_BOOST": false,
+  "BB_GOLD_CAP": 0,
+  "BB_HOME_MINUTES": 15,
+  "BB_KEEP_BUILDERS": 0,
+  "BB_QUICK_SURRENDER": false,
+  "BB_ROTATE": false,
+  "BB_TROOP_ABILITY_SECONDS": 0,
+  "BB_UPGRADE_WALLS": false,
+  "BB_VISIT_MINUTES": 15,
+  "BB_WALL_MIN_LOOT": 1000000,
+  "CAPITAL_CONTRIBUTE": false,
+  "CAPITAL_FROST_SLOT": 0,
+  "CAPITAL_GRAVEYARD_SLOT": 0,
+  "CG_FIRST": "points",
+  "CG_LOOK_MINUTES": 10,
+  "CG_MIN_POINTS": 0,
+  "CG_NOTHING": "swap",
+  "CG_ONLY": false,
+  "CG_PICK": "",
+  "CG_STOP_AT": 0,
+  "CG_TROOP_CHALLENGES": false,
+  "CG_WAITING": "close",
+  "CLAN_CAPITAL": false,
+  "CLAN_GAMES": false,
+  "DEVICE_CONFLICT_WAIT_MINUTES": 2,
+  "DONATE_INTERVAL_MINUTES": 5,
+  "DONATE_ONLY": false,
+  "DONATE_ONLY_POLL_SECONDS": 2,
+  "DONATE_REQUESTED": true,
+  "EMULATOR_IP": "127.0.0.1",
+  "EMULATOR_PORT": "5556",
+  "EMULATOR_SELECTION": "bluestacks",
+  "FORGE_COLLECT": false,
+  "FORGE_CRAFT": false,
+  "HERO_ABILITY_AGAIN": true,
+  "HERO_TAP_DELAY_ENABLED": false,
+  "HERO_TAP_DELAY_SECONDS": 1,
+  "MULTI_VILLAGE_ENABLED": false,
+  "PLACE_NEW_BUILDINGS": false,
+  "PROFILE_MATCH_THRESHOLD": 0.92,
+  "RAID_MEDALS_BUY": false,
+  "RAID_MEDALS_KEEP": 0,
+  "RAID_MEDALS_PICK": "Starry Ore, Glowy Ore, Shiny Ore",
+  "RANKED_ARMY_SLOT": "same",
+  "RANKED_ATTACK_STRATEGY": "same",
+  "REQUEST_DONATIONS": false,
+  "SELECTED_ARMY_SLOT": 1,
+  "SELECTED_ATTACK_STRATEGY": "edragon",
+  "SMART_BASE_READER": "off",
+  "SMART_CANARY": false,
+  "SMART_DISCORD_NOTIFY_ATTACKS": false,
+  "SMART_DISCORD_WEBHOOK": "",
+  "SMART_ECON_DARK_WEIGHT": 60,
+  "SMART_ECON_IDLE_MINUTES": 30,
+  "SMART_ECON_IDLE_WHEN_FULL": false,
+  "SMART_ECON_MAX_SKIPS": 15,
+  "SMART_ECON_NEXT": false,
+  "SMART_FARM_HEADLESS": false,
+  "SMART_FARM_INSTANCES": "",
+  "SMART_FULL_MIN_DARK": 4000,
+  "SMART_FULL_MIN_OTHER": 400000,
+  "SMART_GOAL": "",
+  "SMART_LEARN_LOG": false,
+  "SMART_LEARN_MIN_SAMPLES": 5,
+  "SMART_LEARN_MIN_STARS": 1,
+  "SMART_LEARN_SKIP": false,
+  "SMART_LEDGER": false,
+  "SMART_NEVER_IDLE": false,
+  "SMART_REPLAY": false,
+  "SMART_RESCUE": false,
+  "SMART_SELF_HEAL": false,
+  "SMART_SPEND_AWARE": false,
+  "SMART_TELEGRAM_CHAT_ID": "",
+  "SMART_TELEGRAM_DAILY_SUMMARY": false,
+  "SMART_TELEGRAM_ENABLED": false,
+  "SMART_TELEGRAM_NOTIFY_ATTACKS": false,
+  "SMART_TELEGRAM_SUMMARY_HOUR": 22,
+  "SMART_TELEGRAM_TOKEN": "",
+  "SMART_UPGRADE_ORDER": "list",
+  "SMART_WAR_AWARE_HEROES": false,
+  "SMART_WEB_ENABLED": false,
+  "SMART_WEB_LAN": false,
+  "SMART_WEB_PASSWORD": "",
+  "SMART_WEB_PORT": 8765,
+  "START_PROFILE": "",
+  "SWITCH_ON_LOOT_FULL": false,
+  "TEMPLATES_DIR": "templates",
+  "TH_LEVEL_TRIAL_ENABLED": false,
+  "TREASURY_COLLECT": false,
+  "TREASURY_MIN_FILL": 90,
+  "UPGRADE_PICK_BUILDINGS": "",
+  "UPGRADE_PICK_EQUIPMENT": "",
+  "UPGRADE_PICK_LAB": "",
+  "UPGRADE_PICK_PETS": "",
+  "UPGRADE_WALLS": false,
+  "VILLAGE_COUNT": 5,
+  "VILLAGE_SWITCH_MINUTES": 10,
+  "WALL_LEVELS": "",
+  "WALL_MIN_ELIXIR": 3000000,
+  "WALL_MIN_FILL": 90,
+  "WALL_MIN_GOLD": 3000000,
+  "WAVES_COUNT": 2,
+  "WAVES_ENABLED": false,
+  "WAVES_KEEP": 0,
+  "WAVES_ORDER": "main",
+  "WAVES_PAUSE": 4
+ },
+ "pages": [
+  {
+   "id": "attack",
+   "title": "Attack",
+   "hint": "Choose how the bot attacks and which bases are worth it.",
+   "cards": [
+    {
+     "title": "50% Loot Maxxing",
+     "hint": "Fast 1-star loot attacks: 50% gives the star, the star gives the loot bonus, and the battle ends after ~15 s. Replay army: 11 Electro Dragons; Queen, King, Warden, Minion Prince (+ pets); 11 Earthquake, 2 Freeze, 1 Totem. Other armies work too.",
+     "icon": "star",
+     "keys": [
+      "LOOTMAX_ENABLED",
+      "LOOTMAX_ARMY_SLOT",
+      "LOOTMAX_TARGET_DAMAGE",
+      "LOOTMAX_USE_ABILITIES",
+      "LOOTMAX_HUMANIZE",
+      "WAVES_ENABLED",
+      "WAVES_COUNT",
+      "WAVES_PAUSE",
+      "WAVES_ORDER",
+      "WAVES_KEEP"
+     ]
+    },
+    {
+     "title": "Strategy",
+     "hint": "Pick the attack plan that matches your army.",
+     "icon": "attack",
+     "keys": [
+      "HOME_ATTACK_ONLY",
+      "SELECTED_ATTACK_STRATEGY",
+      "CSV_ATTACK_SCRIPT",
+      "CSV_USE_REDLINE",
+      "SELECTED_ARMY_SLOT"
+     ]
+    },
+    {
+     "title": "Which bases to attack",
+     "hint": "Bases with less loot than this are skipped (Next).",
+     "icon": "gold",
+     "keys": [
+      "ATTACK_MIN_GOLD",
+      "ATTACK_MIN_ELIXIR",
+      "ATTACK_MIN_DARK",
+      "XP_FARMING"
+     ]
+    },
+    {
+     "title": "End battles early",
+     "hint": "Leave a battle once it has done enough, to save time.",
+     "icon": "clock",
+     "keys": [
+      "END_BATTLE_ENABLED",
+      "END_BATTLE_STARS",
+      "END_BATTLE_DAMAGE",
+      "END_BATTLE_NO_CHANGE_SECONDS"
+     ]
+    },
+    {
+     "title": "Diagnostics",
+     "hint": "Optional experiments for troubleshooting.",
+     "icon": "settings",
+     "keys": [
+      "TH_LEVEL_TRIAL_ENABLED"
+     ]
+    },
+    {
+     "title": "Fine tuning",
+     "hint": "Advanced: only change these if attacks need adjusting.",
+     "icon": "settings",
+     "keys": [
+      "HERO_ABILITY_AGAIN",
+      "HERO_TAP_DELAY_ENABLED",
+      "HERO_TAP_DELAY_SECONDS",
+      "AIR_TROOP_WIDTH_ENABLED",
+      "AIR_TROOP_WIDTH"
+     ]
+    },
+    {
+     "title": "Ranked tournaments",
+     "hint": "Uses tournament attacks (no loot). Sign-up stays off unless you turn it on.",
+     "icon": "star",
+     "keys": [
+      "RANKED_ATTACKS_ENABLED",
+      "RANKED_MAX_PER_DAY",
+      "RANKED_ATTACK_STRATEGY",
+      "RANKED_CSV_SCRIPT",
+      "RANKED_ARMY_SLOT",
+      "RANKED_AUTO_SIGNUP"
+     ]
+    },
+    {
+     "title": "Clan War and CWL",
+     "hint": "Uses your real war attacks on the recommended target. Off unless you turn it on.",
+     "icon": "clan",
+     "keys": [
+      "WAR_ATTACKS_ENABLED",
+      "WAR_MAX_ATTACKS",
+      "WAR_ATTACK_STRATEGY",
+      "WAR_CSV_SCRIPT"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "village",
+   "title": "Village",
+   "hint": "Chores the bot does in your home village between attacks.",
+   "cards": [
+    {
+     "title": "Resources",
+     "hint": "",
+     "icon": "gold",
+     "keys": [
+      "COLLECT_RESOURCES",
+      "COLLECT_LOOT_CART",
+      "CLAIM_EVENT_REWARDS",
+      "REMOVE_OBSTACLES",
+      "TREASURY_COLLECT",
+      "TREASURY_MIN_FILL"
+     ]
+    },
+    {
+     "title": "Raid Medals",
+     "hint": "Spends your medals at the Trader: off until you turn it on.",
+     "icon": "clan",
+     "keys": [
+      "RAID_MEDALS_BUY",
+      "RAID_MEDALS_PICK",
+      "RAID_MEDALS_KEEP"
+     ]
+    },
+    {
+     "title": "Upgrades",
+     "hint": "These spend your resources: each one is off until you turn it on.",
+     "icon": "builder",
+     "keys": [
+      "AUTO_UPGRADE_BUILDINGS",
+      "PLACE_NEW_BUILDINGS",
+      "UPGRADE_PICK_BUILDINGS",
+      "AUTO_UPGRADE_KEEP_BUILDERS",
+      "AUTO_UPGRADE_ONLY",
+      "AUTO_UPGRADE_MIN_COST",
+      "AUTO_UPGRADE_LAB",
+      "UPGRADE_PICK_LAB",
+      "AUTO_UPGRADE_PETS",
+      "UPGRADE_PICK_PETS",
+      "AUTO_UPGRADE_EQUIPMENT",
+      "UPGRADE_PICK_EQUIPMENT",
+      "UPGRADE_WALLS",
+      "WALL_MIN_FILL",
+      "WALL_LEVELS"
+     ]
+    },
+    {
+     "title": "Helper Hut",
+     "hint": "",
+     "icon": "accounts",
+     "keys": [
+      "HELPER_HUT_ENABLED",
+      "HELPER_APPRENTICE",
+      "HELPER_LAB_ASSISTANT"
+     ]
+    },
+    {
+     "title": "Super Troops",
+     "hint": "",
+     "icon": "star",
+     "keys": [
+      "SUPER_TROOP_ENABLED",
+      "SUPER_TROOPS",
+      "SUPER_TROOP_USE_POTION"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "builder",
+   "title": "Builder Base",
+   "hint": "Builder Base battles and upgrades.",
+   "cards": [
+    {
+     "title": "Battles",
+     "hint": "",
+     "icon": "attack",
+     "keys": [
+      "BB_ATTACKS_ENABLED",
+      "BB_ATTACKS_PER_VISIT",
+      "BB_INTERVAL_MINUTES",
+      "BB_ONLY",
+      "BB_DEPLOY",
+      "BB_TROOP_ABILITY_SECONDS",
+      "BB_QUICK_SURRENDER",
+      "BB_FREE_CLOCK_BOOST",
+      "BB_CART_EVERY"
+     ]
+    },
+    {
+     "title": "Village rotation",
+     "hint": "Finish the current battle before changing villages.",
+     "icon": "clock",
+     "keys": [
+      "BB_ROTATE",
+      "BB_HOME_MINUTES",
+      "BB_VISIT_MINUTES",
+      "BB_GOLD_CAP",
+      "BB_ELIXIR_CAP"
+     ]
+    },
+    {
+     "title": "Upgrades",
+     "hint": "Spend Builder Base resources on visits.",
+     "icon": "builder",
+     "keys": [
+      "BB_AUTO_UPGRADE",
+      "BB_KEEP_BUILDERS",
+      "BB_UPGRADE_WALLS",
+      "BB_WALL_MIN_LOOT",
+      "BB_AUTO_LAB"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "clan",
+   "title": "Clan & Events",
+   "hint": "Donations, Clan Games and the Clan Capital.",
+   "cards": [
+    {
+     "title": "Donations",
+     "hint": "",
+     "icon": "clan",
+     "keys": [
+      "REQUEST_DONATIONS",
+      "DONATE_ENABLED",
+      "DONATE_INTERVAL_MINUTES",
+      "DONATE_REQUESTED",
+      "DONATE_TROOPS",
+      "DONATE_ONLY",
+      "DONATE_ONLY_POLL_SECONDS"
+     ]
+    },
+    {
+     "title": "Clan Games",
+     "hint": "",
+     "icon": "star",
+     "keys": [
+      "CLAN_GAMES",
+      "CG_PICK",
+      "CG_FIRST",
+      "CG_TROOP_CHALLENGES",
+      "CG_MIN_POINTS",
+      "CG_NOTHING",
+      "CG_LOOK_MINUTES",
+      "CG_STOP_AT",
+      "CG_ONLY",
+      "CG_WAITING"
+     ]
+    },
+    {
+     "title": "Clan Capital",
+     "hint": "",
+     "icon": "village",
+     "keys": [
+      "CAPITAL_RAIDS_ENABLED",
+      "CAPITAL_MAX_RAIDS",
+      "CAPITAL_FROST_SLOT",
+      "CAPITAL_GRAVEYARD_SLOT",
+      "CAPITAL_CONTRIBUTE",
+      "FORGE_COLLECT",
+      "FORGE_CRAFT"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "schedule",
+   "title": "Schedule",
+   "hint": "When the bot plays, rests and stops.",
+   "cards": [
+    {
+     "title": "Play hours",
+     "hint": "Outside these hours the game is closed.",
+     "icon": "clock",
+     "keys": [
+      "SCHED_ACTIVE_HOURS_ENABLED",
+      "SCHED_START_HOUR",
+      "SCHED_END_HOUR"
+     ]
+    },
+    {
+     "title": "Breaks",
+     "hint": "Random breaks, like putting the phone down.",
+     "icon": "pause",
+     "keys": [
+      "SCHED_BREAKS_ENABLED",
+      "SCHED_BREAK_EVERY_MIN",
+      "SCHED_BREAK_EVERY_MAX",
+      "SCHED_BREAK_LENGTH_MIN",
+      "SCHED_BREAK_LENGTH_MAX"
+     ]
+    },
+    {
+     "title": "Another device",
+     "hint": "When you open the game on your phone, the bot steps aside, then comes back.",
+     "icon": "link",
+     "keys": [
+      "DEVICE_CONFLICT_WAIT_MINUTES"
+     ]
+    },
+    {
+     "title": "Stop automatically",
+     "hint": "0 means \"no limit\".",
+     "icon": "stop",
+     "keys": [
+      "END_CONDITIONS_ENABLED",
+      "END_AFTER_ATTACKS",
+      "END_AFTER_HOURS",
+      "END_AFTER_GOLD",
+      "END_AFTER_ELIXIR",
+      "END_AFTER_DARK"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "smart",
+   "title": "Smart",
+   "hint": "Extra brains, no AI needed. Everything here is optional and off until you switch it on.",
+   "cards": [
+    {
+     "title": "Game updates",
+     "hint": "Keep working when Supercell redraws a screen.",
+     "icon": "settings",
+     "keys": [
+      "SMART_SELF_HEAL",
+      "SMART_CANARY",
+      "SMART_RESCUE"
+     ]
+    },
+    {
+     "title": "Economy",
+     "hint": "Loot per hour instead of loot per base, and a check that the numbers add up.",
+     "icon": "gold",
+     "keys": [
+      "SMART_ECON_NEXT",
+      "SMART_ECON_DARK_WEIGHT",
+      "SMART_ECON_MAX_SKIPS",
+      "SMART_ECON_IDLE_WHEN_FULL",
+      "SMART_ECON_IDLE_MINUTES",
+      "SMART_LEDGER"
+     ]
+    },
+    {
+     "title": "Smarter attacks",
+     "hint": "Choose bases by what you can actually use and what your army beats.",
+     "icon": "attack",
+     "keys": [
+      "SMART_SPEND_AWARE",
+      "SMART_FULL_MIN_OTHER",
+      "SMART_FULL_MIN_DARK",
+      "SMART_LEARN_LOG",
+      "SMART_LEARN_SKIP",
+      "SMART_LEARN_MIN_SAMPLES",
+      "SMART_LEARN_MIN_STARS",
+      "SMART_BASE_READER"
+     ]
+    },
+    {
+     "title": "Upgrade planner",
+     "hint": "Works with the upgrade switches on the Village page.",
+     "icon": "village",
+     "keys": [
+      "SMART_NEVER_IDLE",
+      "SMART_UPGRADE_ORDER",
+      "SMART_WAR_AWARE_HEROES"
+     ]
+    },
+    {
+     "title": "Goals in plain words",
+     "hint": "Tell the bot what you want; confirm the settings it proposes.",
+     "icon": "star",
+     "keys": [
+      "SMART_GOAL"
+     ]
+    },
+    {
+     "title": "Phone remote",
+     "hint": "Start, stop and check the bot from Telegram; attack messages to Discord.",
+     "icon": "link",
+     "keys": [
+      "SMART_TELEGRAM_ENABLED",
+      "SMART_TELEGRAM_TOKEN",
+      "SMART_TELEGRAM_CHAT_ID",
+      "SMART_TELEGRAM_NOTIFY_ATTACKS",
+      "SMART_TELEGRAM_DAILY_SUMMARY",
+      "SMART_TELEGRAM_SUMMARY_HOUR",
+      "SMART_DISCORD_WEBHOOK",
+      "SMART_DISCORD_NOTIFY_ATTACKS"
+     ]
+    },
+    {
+     "title": "Session replay",
+     "hint": "A timeline of what the bot did and why.",
+     "icon": "logs",
+     "keys": [
+      "SMART_REPLAY"
+     ]
+    },
+    {
+     "title": "Web dashboard",
+     "hint": "The bot as a web page; also used by headless mode.",
+     "icon": "link",
+     "keys": [
+      "SMART_WEB_ENABLED",
+      "SMART_WEB_PORT",
+      "SMART_WEB_LAN",
+      "SMART_WEB_PASSWORD"
+     ]
+    },
+    {
+     "title": "Farm",
+     "hint": "Run several emulators at once, one bot each.",
+     "icon": "accounts",
+     "keys": [
+      "SMART_FARM_INSTANCES",
+      "SMART_FARM_HEADLESS"
+     ]
+    }
+   ]
+  }
+ ],
+ "account_keys": [
+  "MULTI_VILLAGE_ENABLED",
+  "START_PROFILE",
+  "VILLAGE_COUNT",
+  "VILLAGE_SWITCH_MINUTES",
+  "SWITCH_ON_LOOT_FULL",
+  "SWITCH_ON_BUILDERS_BUSY"
+ ],
+ "quick_keys": [
+  "LOOTMAX_ENABLED",
+  "COLLECT_RESOURCES",
+  "CLAIM_EVENT_REWARDS",
+  "BB_ATTACKS_ENABLED",
+  "DONATE_ENABLED",
+  "END_BATTLE_ENABLED",
+  "XP_FARMING",
+  "SCHED_BREAKS_ENABLED",
+  "END_CONDITIONS_ENABLED"
+ ],
+ "global_keys": [
+  "MULTI_VILLAGE_ENABLED",
+  "VILLAGE_SWITCH_MINUTES",
+  "SWITCH_ON_LOOT_FULL",
+  "VILLAGE_COUNT",
+  "START_PROFILE",
+  "EMULATOR_SELECTION",
+  "EMULATOR_IP",
+  "EMULATOR_PORT",
+  "SWITCH_ON_BUILDERS_BUSY"
+ ],
+ "learned_keys": [
+  "PROFILE_MATCH_THRESHOLD",
+  "CG_DISABLED_CHALLENGES"
+ ],
+ "strategy_help": {
+  "edragon": "• Any # Electro Dragons\n• Any # Balloons\n• Up to 5 Rage +  4 Freeze\n• Funnel with up to 4 heroes\n• Any siege machine (preferably Stone Slammer)\n• CC: Any troop with 1 Rage + 1 Freeze",
+  "dragon": "• Any # Dragons\n• Any # Balloons\n• Up to 5 Rage +  4 Freeze\n• Funnel with up to 4 heroes\n• Any siege machine (preferably Stone Slammer)\n• CC: Any troop with 1 Rage + 1 Freeze",
+  "valkyrie": "• Any # Valkyries\n• 11x Earthquake\n• Funnel with up to 4 heroes\n• Any siege machine (preferably Wall Wrecker or Log Launcher)\n• CC: Super Valkyrie & Super Yeti with Totem Spells(Will drop on th)",
+  "sminion": "• Any #Super Minions\n• 11x Earthquake\n• Funnel with up to 4 heroes\n• Any siege machine (preferably Wall Wrecker or Log Launcher)\n• CC: Super Valkyrie & Super Yeti with Totem Spells(Will drop on th)",
+  "sbarb": "• Super Barbarians (any count)\n• Wall Breakers optional\n• 2+ Rage\n• Heroes and any siege\n• Script: CSV\\Attack\\ACBot-Super Barb.csv",
+  "barch": "• Barbarians, Archers and/or Goblins (normal or super)\n• No spells needed\n• Spreads all around the base to farm outside collectors\n• Script: CSV\\Attack\\ACBot-BArch Goblin.csv",
+  "thrower": "• Throwers with the army in the script NOTE lines\n• Script: CSV\\Attack\\PHMOD-Thrower Smash.csv",
+  "csv": "• Runs a MyBot/PHMOD-format attack script from CSV\\Attack\n• Train the army listed in the script (TRAIN lines / NOTE header)\n• Troops missing from your bar are skipped\n• Add your own scripts by dropping .csv files into CSV\\Attack"
+ }
+}

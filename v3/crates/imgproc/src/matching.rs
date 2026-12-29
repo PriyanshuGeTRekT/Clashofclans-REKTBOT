@@ -94,7 +94,10 @@ impl Field {
     }
 
     fn spectrum(&self) -> &Spectrum {
-        self.spectrum.get_or_init(|| {
+        // Not get_or_init: this work runs on the shared threads, and one of them could pick up another search that waits
+        // for this very spectrum. Working it out twice now and then is harmless, waiting for oneself is not.
+        if self.spectrum.get().is_none() {
+            let _ = self.spectrum.set({
             let (w, h) = (fast_len(self.img.w), fast_len(self.img.h));
             let d = (0..self.img.c).map(|ch| {
                 let one = self.img.channel(ch);
@@ -103,7 +106,9 @@ impl Field {
                 forward(&rows, w, h)
             }).collect();
             Spectrum { w, h, d }
-        })
+            });
+        }
+        self.spectrum.get().expect("just set")
     }
 
     /// Score of the template at every place, -1 to 1 (TM_CCOEFF_NORMED). Empty when it does not fit.

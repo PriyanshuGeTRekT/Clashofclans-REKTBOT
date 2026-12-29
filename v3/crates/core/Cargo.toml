@@ -1,0 +1,13 @@
+[package]
+name = "core3"
+description = "Emulator control, settings, vision and the shared parts of Clash Rekt Bot"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+imgproc = { path = "../imgproc" }
+serde_json = { version = "1", features = ["preserve_order"] }
+chrono = { version = "0.4", default-features = false, features = ["clock"] }
+rayon = "1"
+fastrand = "2"
+md5 = "0.7"
