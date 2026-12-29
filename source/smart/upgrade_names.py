@@ -60,6 +60,12 @@ EQUIPMENT = (
     ('Dragon Duke', ('Fire Heart', 'Flame Blower', 'Stun Blaster', 'Electro Fangs', 'Rocket Backpack',
                      'Revenge Deck')),
 )
+TRADER_GOODS = (                         # what the Trader sells for Raid Medals (trader.py), as written there
+    ('Ores', ('Starry Ore', 'Glowy Ore', 'Shiny Ore')),
+    ('Magic items', ('Research Potion', 'Pet Potion', 'Hero Potion', 'Power Potion', 'Resource Potion', 'Wall Ring')),
+    ('Resources', ('Gold', 'Elixir', 'Dark Elixir')),
+    ('Builder Base', ('Builder Gold', 'Builder Elixir', 'Builder Star Jar', 'Clock Tower Potion')),
+)
 # setting -> (Build menu tab, the names in groups)
 LISTS = {
     'UPGRADE_PICK_BUILDINGS': ('builders', BUILDINGS),
@@ -67,6 +73,7 @@ LISTS = {
     'UPGRADE_PICK_PETS': ('pets', PETS),
     'UPGRADE_PICK_EQUIPMENT': ('equipment', EQUIPMENT),
     'CG_PICK': ('clan_games', challenges.NAMES),             # Clan Games challenges, the same kind of list
+    'RAID_MEDALS_PICK': ('trader', TRADER_GOODS),            # what to buy with Raid Medals, the same kind of list
 }
 SETTING = {tab: key for key, (tab, _groups) in LISTS.items()}
 WALL_LEVELS = tuple(range(1, 21))

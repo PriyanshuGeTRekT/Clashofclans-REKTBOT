@@ -19,7 +19,9 @@ GROUPS = {'Heroes': N_('Heroes'), 'Defenses': N_('Defenses'), 'Army': N_('Army')
           'Traps': N_('Traps'), 'Troops': N_('Troops'), 'Spells': N_('Spells'),
           'Siege machines': N_('Siege machines'), 'Squads': N_('Squads'), 'Pets': N_('Pets'),
           'Loot and battles': N_('Loot and battles'), 'Destroy buildings': N_('Destroy buildings'),
-          'Hero hunting': N_('Hero hunting'), 'Super Troops': N_('Super Troops')}
+          'Hero hunting': N_('Hero hunting'), 'Super Troops': N_('Super Troops'),
+          'Ores': N_('Ores'), 'Magic items': N_('Magic items'), 'Builder Base': N_('Builder Base')}
+FIXED = ('CG_PICK', 'RAID_MEDALS_PICK')     # the bot only knows the names in these lists
 _open_window = None                    # the PickDialog that is open now
 KEYS = tuple(upgrade_names.LISTS) + ('WALL_LEVELS',)
 # names whose picture has another name in templates/tabs
@@ -41,6 +43,8 @@ def picture(key, name):
         files = [f'templates/walls/lvl{name}.png']
     elif key == 'CG_PICK':
         files = [f'templates/clangames/{challenges.FAMILY.get(name)}.png']
+    elif key == 'RAID_MEDALS_PICK':
+        files = [f'assets/trader/{name.lower().replace(" ", "")}.png']
     else:
         words = re.sub(r'[^a-z ]', '', name.lower()).split()
         files = [f'assets/upgrades/{"".join(words)}.png']
@@ -88,7 +92,8 @@ class PickDialog(QDialog):
         lay = QVBoxLayout(self)
         lay.setContentsMargins(20, 16, 20, 16)
         lay.setSpacing(10)
-        hint = QLabel(tr('Nothing ticked means everything.'))
+        hint = QLabel(tr('Nothing ticked means nothing is bought.') if key == 'RAID_MEDALS_PICK' else
+                      tr('Nothing ticked means everything.'))
         hint.setObjectName('Help')
         hint.setWordWrap(True)
         top = QHBoxLayout()
@@ -146,7 +151,7 @@ class PickDialog(QDialog):
         self.other = QLineEdit()
         self.other.setPlaceholderText(tr('Other names, comma separated (new ones the list does not have yet)'))
         self.other.setAccessibleName(self.other.placeholderText())
-        self.other.setVisible(not self.walls and key != 'CG_PICK')       # the bot only knows the ones in the list
+        self.other.setVisible(not self.walls and key not in FIXED)
         self.other.textChanged.connect(self._count)
         lay.addWidget(self.other)
         foot = QHBoxLayout()
@@ -201,7 +206,7 @@ class PickDialog(QDialog):
         self.other.clear()
 
     def _count(self, *_a):
-        self.count.setText(describe(self.value()))
+        self.count.setText(describe(self.value(), self.key))
 
     def _arrange(self, *_a):
         """The tiles that match the search, in as many columns as fit."""
@@ -249,9 +254,9 @@ class PickDialog(QDialog):
         return ', '.join(out)
 
 
-def describe(value):
+def describe(value, key=''):
     n = len(upgrade_names.chosen(value))
-    return tr('{0} chosen').format(n) if n else tr('Everything')
+    return tr('{0} chosen').format(n) if n else tr('Nothing') if key == 'RAID_MEDALS_PICK' else tr('Everything')
 
 
 class PickField(QPushButton):
@@ -271,7 +276,7 @@ class PickField(QPushButton):
 
     def setValue(self, v):
         self._value = '' if v is None else str(v)
-        self.setText(describe(self._value))
+        self.setText(describe(self._value, self.key))
         self.setAccessibleName(f'{self.title}: {self.text()}')
 
     def _open(self):

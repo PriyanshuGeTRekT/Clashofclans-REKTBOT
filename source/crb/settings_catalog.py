@@ -376,6 +376,13 @@ SETTINGS = [
     _s('TREASURY_MIN_FILL', 'Treasury at least this full (%)', 'int', 90, P, 'Pro: Village',
        'Lower collects earlier, for example after a few star bonuses.',
        depends_on='TREASURY_COLLECT', min=5, max=100, step=5),
+    _s('RAID_MEDALS_BUY', 'Buy with Raid Medals', 'bool', False, P, 'Pro: Village',
+       'Every 6 hours, visits the Trader and buys what you ticked until it is sold out for the week. '
+       'Never spends gems.'),
+    _s('RAID_MEDALS_PICK', 'What to buy', 'text', 'Starry Ore, Glowy Ore, Shiny Ore', P, 'Pro: Village',
+       'Only what you tick is bought, in the order of the shop: ores first.', depends_on='RAID_MEDALS_BUY'),
+    _s('RAID_MEDALS_KEEP', 'Keep at least this many medals', 'int', 0, P, 'Pro: Village',
+       'Nothing is bought that would leave you with fewer.', depends_on='RAID_MEDALS_BUY', min=0, max=5000, step=50),
     _s('PLACE_NEW_BUILDINGS', 'Place new buildings first', 'bool', False, P, 'Pro: Auto Upgrades (first affordable upgrade in the game Build menu list)',
        'Buildings you can have but have not placed yet go before every upgrade, on the spot the game suggests. '
        'Spends resources and needs a free builder. Also on the Builder Base when its upgrades are on.',
