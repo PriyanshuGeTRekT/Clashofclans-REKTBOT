@@ -115,3 +115,6 @@ CG_FIRST = 'points'
 CG_NOTHING = 'swap'
 CG_LOOK_MINUTES = 10
 CG_STOP_AT = 0
+
+# Optional level diagnostics; official targeting and statistics remain unchanged.
+TH_LEVEL_TRIAL_ENABLED = False

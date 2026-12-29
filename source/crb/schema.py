@@ -130,6 +130,7 @@ PAGES = [
          ['ATTACK_MIN_GOLD', 'ATTACK_MIN_ELIXIR', 'ATTACK_MIN_DARK', 'XP_FARMING']),
         ('End battles early', 'Leave a battle once it has done enough, to save time.', 'clock',
          ['END_BATTLE_ENABLED', 'END_BATTLE_STARS', 'END_BATTLE_DAMAGE', 'END_BATTLE_NO_CHANGE_SECONDS']),
+        ('Diagnostics', 'Optional experiments for troubleshooting.', 'settings', ['TH_LEVEL_TRIAL_ENABLED']),
         ('Fine tuning', 'Advanced: only change these if attacks need adjusting.', 'settings',
          ['HERO_ABILITY_AGAIN', 'HERO_TAP_DELAY_ENABLED', 'HERO_TAP_DELAY_SECONDS', 'AIR_TROOP_WIDTH_ENABLED', 'AIR_TROOP_WIDTH']),
         ('Ranked tournaments', 'Uses tournament attacks (no loot). Sign-up stays off unless you turn it on.', 'star',
