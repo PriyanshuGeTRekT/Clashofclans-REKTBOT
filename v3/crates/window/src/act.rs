@@ -230,10 +230,15 @@ impl View {
                     return self.act("check", "");
                 }
             }
-            "fix" => self.ask("fix", json!({ "what": arg }), |v, r| match r {
-                Ok(_) => v.act("check", ""),
-                Err(e) => v.fail(e),
-            }),
+            "fix" => {
+                self.h.borrow_mut().checks = Some(json!([{ "name": "Looking…" }]));
+                self.ask("fix", json!({ "what": arg }), |v, r| {
+                    if let Err(e) = r {
+                        v.fail(e);
+                    }
+                    v.act("check", "");
+                });
+            }
             "answer" => self.ask("answer", json!({ "yes": !arg.is_empty() }), |v, r| if let Err(e) = r { v.fail(e) }),
             "update" => self.plain("update"),
             "later" => self.h.borrow_mut().later = true,

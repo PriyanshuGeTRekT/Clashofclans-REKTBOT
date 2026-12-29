@@ -19,7 +19,7 @@ The program is written new in Rust, and so is its window: no Python, no browser 
 - **Only attacks** changes between accounts when that is switched on.
 
 ### Improved
-- One program, no Python and no setup at the first start. The Windows installer has 33 MB instead of 61 MB.
+- One program, no Python and no setup at the first start. The Windows installer has 38 MB instead of 61 MB.
 - About 10 MB of memory with the window open and 6 MB with it closed, instead of about 620 MB. Open and at rest it uses no processor time at all. A screen is read about 6 times faster with less than half the processor work (one PC, 15 screenshots, against 2.1.37).
 - With full storages the bot first does the upgrades that are switched on, and only then rests.
 - Settings can be changed while the bot runs.

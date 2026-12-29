@@ -42,7 +42,7 @@ Farming loot, emptying collectors, keeping builders and the lab busy and answeri
 
 Version 3 is written from scratch in Rust, window included. It does what version 2 did, and your settings and accounts come along.
 
-- **One small program.** No Python and no setup at the first start. The Windows installer is 33 MB instead of 61 MB.
+- **One small program.** No Python and no setup at the first start. The Windows installer is 38 MB instead of 61 MB.
 - **Light.** About 10 MB of memory with the window open and 6 MB with it closed, instead of about 620 MB. At rest it uses no processor time. It reads a screen about 6 times faster with less than half the CPU work (measured on one PC with 15 screenshots, version 2.1.37 against 3.0). With the window closed it keeps working near the clock.
 - **A native window.** The program draws it itself on Windows, macOS and Linux, without a browser inside. Five pages: Home, Jobs, Accounts, Activity and Settings. You see what most people need; the **Advanced** switch shows every option.
 - **A check that explains itself.** **Check everything** tests the emulator, the game, the screen size and the language, and says what to do.

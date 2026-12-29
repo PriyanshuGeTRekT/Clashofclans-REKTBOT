@@ -26,3 +26,11 @@ fn languages() {
         pages(&Look { lang, phase: "running", accounts: true, ..Default::default() }, lang);
     }
 }
+
+/// The pictures of the README.
+#[test]
+fn guide() {
+    let l = Look { phase: "running", accounts: true, size: (1860, 1200), guide: true, ..Default::default() };
+    pages(&l, "guide");
+    pages(&Look { theme: "light", ..l }, "guide-light");
+}

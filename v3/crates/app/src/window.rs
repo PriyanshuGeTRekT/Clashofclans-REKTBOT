@@ -6,7 +6,7 @@ use serde_json::{json, Map, Value};
 use std::cell::RefCell;
 use std::rc::Rc;
 use std::sync::atomic::Ordering::SeqCst;
-use std::sync::mpsc::{channel, Sender};
+use std::sync::mpsc::{channel, Receiver, Sender};
 use std::sync::{Arc, Mutex};
 use window::slint::winit_030::winit::event::WindowEvent;
 use window::slint::winit_030::{EventResult, WinitWindowAccessor};
@@ -28,6 +28,8 @@ pub type Door = Box<dyn Fn(Ask) + Send + Sync>;
 struct Open {
     view: Rc<View>,
     listener: u64,
+    /// ends when everything the window asked for in order is done
+    done: Receiver<()>,
 }
 
 struct Gui {
@@ -65,12 +67,16 @@ fn answer(app: &Arc<App>, q: Question) {
 }
 
 impl Behind {
-    fn new(app: &Arc<App>, listener: u64) -> Behind {
+    fn new(app: &Arc<App>, listener: u64) -> (Behind, Receiver<()>) {
         let (tx, rx) = channel::<Question>();
+        let (end, done) = channel::<()>();
         let a = app.clone();
         // ends with the window: then nothing can be asked any more
-        let _ = std::thread::Builder::new().name("questions".into()).spawn(move || rx.iter().for_each(|q| answer(&a, q)));
-        Behind { app: app.clone(), listener, ordered: Mutex::new(tx) }
+        let _ = std::thread::Builder::new().name("questions".into()).spawn(move || {
+            rx.iter().for_each(|q| answer(&a, q));
+            drop(end);
+        });
+        (Behind { app: app.clone(), listener, ordered: Mutex::new(tx) }, done)
     }
 }
 
@@ -80,7 +86,7 @@ impl Program for Behind {
             body["id"] = self.listener.into();
         }
         let q = Question { id, what: what.into(), body };
-        if matches!(what, "visible" | "values" | "set" | "unown" | "prefs" | "order" | "words" | "list" | "goal" | "daily" | "community") {
+        if matches!(what, "visible" | "values" | "set" | "unown" | "prefs" | "order" | "words" | "list" | "daily" | "community" | "start" | "stop" | "pause" | "resume") {
             let _ = self.ordered.lock().unwrap().send(q);
         } else {
             // these can take seconds
@@ -110,12 +116,14 @@ fn door(ask: Ask) {
 }
 
 fn open_window(app: &Arc<App>) -> Result<Open, String> {
-    let hello = api::ask(app, "hello", &json!({}), api::From::Window)?;
+    // before the first look at everything: nothing that happens in between is lost
     let listener = app.listen(|m| {
         let m = m.to_string();
         let _ = slint::invoke_from_event_loop(move || with_view(|v| v.event(&m)));
     });
-    let made = View::new(Rc::new(Behind::new(app, listener)), hello).and_then(|view| {
+    let (behind, done) = Behind::new(app, listener);
+    let hello = api::ask(app, "hello", &json!({}), api::From::Window);
+    let made = hello.and_then(|hello| View::new(Rc::new(behind), hello).map_err(|e| e.to_string())).and_then(|view| {
         let w = view.ui.window();
         w.set_size(LogicalSize::new(app.prefs.num("width").clamp(480.0, 4000.0) as f32, app.prefs.num("height").clamp(480.0, 3000.0) as f32));
         w.on_close_requested(|| {
@@ -135,21 +143,22 @@ fn open_window(app: &Arc<App>) -> Result<Open, String> {
             }
             EventResult::Propagate
         });
-        view.ui.show()?;
+        view.ui.show().map_err(|e| e.to_string())?;
         Ok(view)
     });
     match made {
         Ok(view) => {
             view.begin();
-            Ok(Open { view, listener })
+            Ok(Open { view, listener, done })
         }
         Err(e) => {
             app.forget(listener);
-            Err(e.to_string())
+            Err(e)
         }
     }
 }
 
+/// What was typed or clicked last is saved when this returns.
 fn close_window(app: &App, open: Option<Open>) {
     let Some(o) = open else { return };
     o.view.closing();
@@ -160,6 +169,8 @@ fn close_window(app: &App, open: Option<Open>) {
     }
     let _ = o.view.ui.hide();
     app.forget(o.listener);
+    drop(o.view);
+    let _ = o.done.recv_timeout(std::time::Duration::from_secs(2));
 }
 
 fn say_in(app: &App, s: &str) -> slint::SharedString {

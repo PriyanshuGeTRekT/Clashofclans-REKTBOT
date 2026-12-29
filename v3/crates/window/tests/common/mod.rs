@@ -110,11 +110,13 @@ pub struct Look<'a> {
     pub welcome: bool,
     pub accounts: bool,
     pub size: (u32, u32),
+    /// pictures for the README: sharp, with the drawn village instead of the game
+    pub guide: bool,
 }
 
 impl Default for Look<'_> {
     fn default() -> Self {
-        Look { lang: "en", theme: "dark", scale: 1.0, phase: "stopped", advanced: false, welcome: false, accounts: false, size: (1180, 800) }
+        Look { lang: "en", theme: "dark", scale: 1.0, phase: "stopped", advanced: false, welcome: false, accounts: false, size: (1180, 800), guide: false }
     }
 }
 
@@ -133,7 +135,7 @@ fn hello(l: &Look) -> Value {
     let languages: Vec<Value> = std::iter::once(json!(["en", "English"])).chain([("ar", "العربية"), ("de", "Deutsch"), ("fa", "فارسی"), ("hi", "हिन्दी"), ("ja", "日本語"), ("ko", "한국어"), ("ru", "Русский"), ("th", "ไทย"), ("tw", "繁體中文"), ("vi", "Tiếng Việt"), ("zh", "简体中文")].map(|(a, b)| json!([a, b]))).collect();
     json!({
         "state": {
-            "version": "3.0.0", "phase": l.phase, "doing": { "text": "Attacking a base", "args": [] }, "until": now + 900.0, "account": if l.accounts { json!("Main") } else { Value::Null }, "frame": on as i32,
+            "version": "3.0.0", "phase": l.phase, "doing": { "text": "Attacking a base", "args": [] }, "until": now + 900.0, "account": if l.accounts { json!("Main") } else { Value::Null }, "frame": (on && !l.guide) as i32,
             "next": { "collect": now + 260.0, "buildings": now + 1100.0, "builderbase": now + 2900.0, "donate": now + 20.0 }, "builders": [], "clangames": null, "stats": stats, "battles": battles,
             "problem": if l.phase == "problem" { json!({ "text": "The emulator does not answer", "args": [], "help": "Open it, wait until Android has started and press Start again." }) } else { Value::Null },
             "question": null, "accounts": accounts, "scripts": ["PHMOD-DragLoon"], "update": if l.advanced { json!({ "version": "3.0.1" }) } else { json!({ "checked": true }) }, "community": true, "languages": languages, "web": "http://192.168.1.20:8787/",
@@ -141,7 +143,7 @@ fn hello(l: &Look) -> Value {
         },
         "catalogue": read("crates/core/data/settings.json"), "jobs": read("ui/jobs.json"), "words": words(l.lang), "now": now, "updates": { "daily": true, "undo": "2.1.37" }, "welcome": l.welcome,
         "log": (0..60).map(|i| format!("12:{:02}:{:02} {}", i / 6, i * 10 % 60, lines[i % 5])).collect::<Vec<_>>(),
-        "values": { "COLLECT_RESOURCES": true, "AUTO_UPGRADE_BUILDINGS": true, "DONATE_ENABLED": true, "BB_ATTACKS_ENABLED": true, "ATTACK_MIN_GOLD": 400000, "ATTACK_MIN_ELIXIR": 400000, "SCHED_BREAKS_ENABLED": true, "SELECTED_ATTACK_STRATEGY": "edragon" }, "own": [],
+        "values": { "MULTI_VILLAGE_ENABLED": l.accounts, "COLLECT_RESOURCES": true, "AUTO_UPGRADE_BUILDINGS": true, "DONATE_ENABLED": true, "BB_ATTACKS_ENABLED": true, "ATTACK_MIN_GOLD": 400000, "ATTACK_MIN_ELIXIR": 400000, "SCHED_BREAKS_ENABLED": true, "SELECTED_ATTACK_STRATEGY": "edragon" }, "own": [],
     })
 }
 
@@ -154,6 +156,7 @@ pub fn open(l: &Look) -> Test {
         w
     });
     let w = W.with(|w| w.clone());
+    w.window().dispatch_event(WindowEvent::ScaleFactorChanged { scale_factor: if l.guide { 1.5 } else { 1.0 } });
     w.set_size(PhysicalSize::new(l.size.0, l.size.1));
     let h = hello(l);
     let p = Rc::new(Fake { asked: Default::default(), log: Default::default(), values: RefCell::new(h["values"].as_object().unwrap().clone()) });
