@@ -20,7 +20,7 @@ The program is written new in Rust, and so is its window: no Python, no browser 
 
 ### Improved
 - One program, no Python and no setup at the first start. The Windows installer has 38 MB instead of 61 MB.
-- About 10 MB of memory with the window open and 6 MB with it closed, instead of about 620 MB. Open and at rest it uses no processor time at all. A screen is read about 6 times faster with less than half the processor work (one PC, 15 screenshots, against 2.1.37).
+- About 10 MB of memory with the window open and 6 MB with it closed, about 150 MB while it plays, where version 2 took about 620 MB. Open and at rest it uses no processor time at all. A screen is read about 6 times faster with less than half the processor work (one PC, 15 screenshots, against 2.1.37).
 - With full storages the bot first does the upgrades that are switched on, and only then rests.
 - Settings can be changed while the bot runs.
 - Community statistics stay on by default, and the first steps say so. The switch is in Settings under About, with Advanced on. Who turned them off in version 2 stays off.
@@ -30,6 +30,8 @@ The program is written new in Rust, and so is its window: no Python, no browser 
 - Walls: the bot checks that the builder menu is open, looks again before every tap, reads the price before it confirms, and goes through the list for gold and for elixir. A menu that did not open no longer counts as "no more walls".
 - A ranked battle whose window did not open was followed by taps meant for a farm attack. The bot closes it now and farms for 15 minutes.
 - A war attack after a ranked battle used the army of the ranked battle.
+- The loot of a base was read while the clouds were still fading. Digits were missing then, and good bases were skipped as poor ones. The bot now waits until the numbers stand still.
+- A King or Queen who was fighting could be taken for a troop card. The bot tapped it at five places, about ten seconds for nothing.
 - An attack script kept tapping when the battle was over already.
 - A hero that no picture knows yet stayed in the bar in 50% Loot Maxxing.
 

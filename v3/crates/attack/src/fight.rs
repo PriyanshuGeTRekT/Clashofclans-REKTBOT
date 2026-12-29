@@ -1,5 +1,5 @@
 //! One battle: what is known about the base and the bar, and the steps every strategy is made of.
-use crate::bar::{self, Bar, Card, Hero, Kind, Look};
+use crate::bar::{self, Bar, Card, Hero, Kind, Look, NEAR_HERO};
 use crate::geometry::{self as geo, Side, BASE_MIDDLE, SIDES};
 use crate::redline::{self, RedLine};
 use core3::{points, say, Bot, Frame, Pt, Res};
@@ -50,6 +50,8 @@ pub struct Fight<'a> {
     glanced: f64,
     over: bool,
     last_scan: f64,
+    /// page and place of heroes seen on the map: a card that flashes red while its hero is hit looks like nothing known
+    fighting: Vec<(usize, i32)>,
     /// per hero: last tap and number of taps
     heroes: HashMap<i32, (f64, u32)>,
 }
@@ -69,7 +71,7 @@ impl<'a> Fight<'a> {
         Fight {
             b, front: Front { townhall, side, centre: geo::nearest(townhall, side, 160.0) }, found, shot: Some((first.clone(), b.now())), first,
             began: None, small: None, spells: Default::default(), dead: Default::default(), fails: Default::default(), red: None,
-            page: 0, furthest: 0, bar_end: None, last_scan: 0.0, heroes: Default::default(),
+            page: 0, furthest: 0, bar_end: None, last_scan: 0.0, fighting: vec![], heroes: Default::default(),
             glanced: b.now(), over: false,
         }
     }
@@ -105,7 +107,15 @@ impl<'a> Fight<'a> {
 
     pub fn read(&mut self) -> Res<Bar> {
         let f = self.see()?;
-        Ok(Bar::read(&self.b.vision, &f, &mut self.small))
+        let mut bar = Bar::read(&self.b.vision, &f, &mut self.small);
+        let page = self.page;
+        for (x, _) in Look::new(&f).heroes_out() {
+            if !self.fighting.iter().any(|h| h.0 == page && (h.1 - x).abs() < NEAR_HERO) {
+                self.fighting.push((page, x));
+            }
+        }
+        bar.cards.retain(|c| c.known() || c.kind != Kind::Troop || !self.fighting.iter().any(|h| h.0 == page && (h.1 - c.x).abs() < NEAR_HERO));
+        Ok(bar)
     }
 
     pub fn is_small(&self) -> bool {
@@ -261,6 +271,8 @@ impl<'a> Fight<'a> {
         say!("[BATTLE] Claiming In-Battle rewards");
         self.b.wait(2.0)?;
         self.bar_end = None;
+        // the reward can move every card
+        self.fighting.clear();
         self.tap(at)?;
         self.b.wait(3.0)?;
         Ok(true)

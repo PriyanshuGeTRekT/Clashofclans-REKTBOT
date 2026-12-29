@@ -231,7 +231,8 @@ impl View {
                 }
             }
             "fix" => {
-                self.h.borrow_mut().checks = Some(json!([{ "name": "Looking…" }]));
+                let word = if matches!(arg, "emulator" | "game") { "Starting" } else { "Looking…" };
+                self.h.borrow_mut().checks = Some(json!([{ "name": word }]));
                 self.ask("fix", json!({ "what": arg }), |v, r| {
                     if let Err(e) = r {
                         v.fail(e);

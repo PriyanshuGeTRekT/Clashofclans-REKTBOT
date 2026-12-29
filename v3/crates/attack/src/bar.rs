@@ -13,6 +13,9 @@ const SMALL: f64 = 0.8;
 /// plain likeness of a siege machine to its picture: the right one gets 0.8 and more, the others up to 0.65
 const SIEGE_SURE: f32 = 0.72;
 
+/// closer than this to the card of a hero on the map there is no other card
+pub const NEAR_HERO: i32 = 65;
+
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Hash)]
 pub enum Kind {
     Troop,
@@ -289,17 +292,20 @@ impl<'a> Look<'a> {
         self.hero(at.0).is_none() && self.share(Self::body(at), |p| p[1] > 80) > 0.2
     }
 
-    /// Heroes on the map with their ability ready.
-    pub fn ready_heroes(&self) -> Vec<i32> {
+    /// Heroes on the map, by the place of their card.
+    pub fn heroes_out(&self) -> Vec<(i32, Hero)> {
         let (mut out, mut x) = (vec![], 54);
         while x <= self.hsv.w as i32 - 54 {
             let state = self.raised(x);
-            if state == Some(Hero::Ready) {
-                out.push(x);
-            }
+            out.extend(state.map(|s| (x, s)));
             x += if state.is_some() { 110 } else { 12 };
         }
         out
+    }
+
+    /// Heroes on the map with their ability ready.
+    pub fn ready_heroes(&self) -> Vec<i32> {
+        self.heroes_out().into_iter().filter(|h| h.1 == Hero::Ready).map(|h| h.0).collect()
     }
 
     /// Is the siege machine of the card at `x` out? Its card is taller then, or grey once it is destroyed.
@@ -480,6 +486,8 @@ impl Bar {
         let first_spell = xs(Kind::Spell).min();
         let siege = xs(Kind::Siege).max();
         let mut out: Vec<Card> = vec![];
+        // the small picture of his ability has a white edge that reads like a number
+        let fighting = look.heroes_out();
         let art = look.labels(y, self.small, true).into_iter().filter(|r| !plain.contains(r)).map(|r| (r, false));
         for ((left, right), sure) in plain.iter().map(|r| (*r, true)).chain(art) {
             let mid = (left + right) as f64 / 2.0;
@@ -488,7 +496,7 @@ impl Bar {
                 continue;
             }
             let x = end.map_or((mid - 28.0) as i32, |e| right - e);
-            if !(47..=1587).contains(&x) || look.is_grey((x, y))
+            if !(47..=1587).contains(&x) || look.is_grey((x, y)) || fighting.iter().any(|h| (h.0 - x).abs() < NEAR_HERO)
                 || known.iter().any(|c| c.kind != Kind::Siege && (c.x - x).abs() < 58) || out.iter().any(|c| (c.x - x).abs() < 58) {
                 continue;
             }

@@ -43,7 +43,7 @@ Farming loot, emptying collectors, keeping builders and the lab busy and answeri
 Version 3 is written from scratch in Rust, window included. It does what version 2 did, and your settings and accounts come along.
 
 - **One small program.** No Python and no setup at the first start. The Windows installer is 38 MB instead of 61 MB.
-- **Light.** About 10 MB of memory with the window open and 6 MB with it closed, instead of about 620 MB. At rest it uses no processor time. It reads a screen about 6 times faster with less than half the CPU work (measured on one PC with 15 screenshots, version 2.1.37 against 3.0). With the window closed it keeps working near the clock.
+- **Light.** About 10 MB of memory with the window open and 6 MB with it closed, about 150 MB while it plays, where version 2 took about 620 MB. At rest it uses no processor time, and during a battle about 3 % of one processor core. It reads a screen about 6 times faster with less than half the CPU work (measured on one PC with 15 screenshots, version 2.1.37 against 3.0). With the window closed it keeps working near the clock.
 - **A native window.** The program draws it itself on Windows, macOS and Linux, without a browser inside. Five pages: Home, Jobs, Accounts, Activity and Settings. You see what most people need; the **Advanced** switch shows every option.
 - **A check that explains itself.** **Check everything** tests the emulator, the game, the screen size and the language, and says what to do.
 - **Wall upgrades rebuilt.** The bot checks that the menu is really open, looks again before every tap, and reads the price before it confirms.
@@ -129,7 +129,7 @@ The pictures show made-up numbers and account names.
 
 ## Tested setup
 
-These are the setups version 2 was tested on. **Version 3 was tested on saved screens and in simulated games so far, not in the live game.**
+These are the setups version 2 was tested on. **Version 3 was tested on saved screens, in simulated games and in two whole rounds of the live game, on the first setup below.**
 
 Matching the first one is the surest way to get the same results.
 

@@ -34,6 +34,8 @@ const LITTLE_GOLD_REST: f64 = 180.0;
 const NO_ARMIES_REST: f64 = 3600.0;
 const HOME_WAIT: f64 = 45.0;
 const SEARCH_LOOKS: u32 = 11;
+/// new looks at the loot of one base until its numbers stand still
+const LOOT_LOOKS: u32 = 8;
 
 pub struct Farm<'a> {
     b: &'a Bot,
@@ -568,7 +570,7 @@ impl<'a> Farm<'a> {
                 continue;
             }
             looks = 0;
-            let offered = b.vision.enemy_loot(&f);
+            let offered = self.whole_loot(b.vision.enemy_loot(&f))?;
             let [gold, elixir, dark] = offered;
             say!("[SEARCH] G:{gold} E:{elixir} D:{dark}");
             if offered == [0; 3] {
@@ -605,6 +607,26 @@ impl<'a> Farm<'a> {
             b.tap(p::BATTLE_NEXT_BUTTON)?;
             looks = 1;
         }
+    }
+
+    /// The clouds fade while the numbers are there already, and digits behind them are not seen. The loot counts once
+    /// it reads the same twice, or three times when a number is missing.
+    fn whole_loot(&self, first: [i64; 3]) -> Res<[i64; 3]> {
+        let (mut loot, mut same) = (first, 1);
+        for _ in 0..LOOT_LOOKS {
+            if same >= if loot.contains(&0) { 3 } else { 2 } {
+                break;
+            }
+            self.b.wait(0.25)?;
+            let f = self.b.grab()?;
+            if !self.b.vision.is_battle(&f) {
+                break;
+            }
+            let now = self.b.vision.enemy_loot(&f);
+            same = if now == loot { same + 1 } else { 1 };
+            loot = now;
+        }
+        Ok(loot)
     }
 
     /// Clouds that do not end: go home and try again twice before the game is restarted.

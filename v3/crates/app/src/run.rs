@@ -535,7 +535,7 @@ pub fn check(app: &Arc<App>) -> Value {
     list.into()
 }
 
-fn short_bot(app: &Arc<App>) -> Result<Bot, String> {
+fn short_bot(app: &Arc<App>, seconds: f64) -> Result<Bot, String> {
     if app.active() {
         return Err("Stop the bot first.".into());
     }
@@ -544,16 +544,27 @@ fn short_bot(app: &Arc<App>) -> Result<Bot, String> {
     let ctl = Arc::new(core3::Control::default());
     ctl.start();
     let adb = Arc::new(Adb::new(ctl.clone(), &choice.host, &choice.port.to_string()));
-    devices::wait_ready(&ctl, &adb, choice.kind, 6.0).map_err(|e| e.to_string())?;
+    devices::wait_ready(&ctl, &adb, choice.kind, seconds).map_err(|e| e.to_string())?;
     Ok(Bot::new(Arc::new(Phone(adb)), ctl, app.vision(), c))
 }
 
 pub fn fix_screen(app: &Arc<App>) -> Result<(), String> {
-    short_bot(app)?.fix_screen_size().map(|_| ()).map_err(|e| e.to_string())
+    short_bot(app, 6.0)?.fix_screen_size().map(|_| ()).map_err(|e| e.to_string())
 }
 
+/// Start the emulator and wait until Android answers: a check right after the start would call it broken.
+pub fn open_emulator(app: &Arc<App>) -> Result<(), String> {
+    if app.active() {
+        return Err("Stop the bot first.".into());
+    }
+    emulators::start(None, &emulators::Choice::of(&config::load(None))).map_err(|e| e.to_string())?;
+    short_bot(app, 120.0).map(|_| ())
+}
+
+/// Open the game and wait until the village shows. Without a village it is left to the check to say what is there.
 pub fn open_game(app: &Arc<App>) -> Result<(), String> {
-    let b = short_bot(app)?;
+    let b = short_bot(app, 6.0)?;
     b.start_game();
-    b.wait(4.0).map_err(|e| e.to_string())
+    b.wait(4.0).map_err(|e| e.to_string())?;
+    b.wait_until(40.0, 1.5, |b, f| Ok(b.vision.is_home(f).then_some(()))).map(|_| ()).map_err(|e| e.to_string())
 }

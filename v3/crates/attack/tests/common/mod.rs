@@ -216,7 +216,7 @@ pub fn draw_card(s: &mut Img, c: &Card, x: i32) {
             at += d.w as i32 + 3;
         }
     }
-    if c.state != State::Bar && kind == "hero" {
+    if c.state != State::Bar && kind != "siege" {
         // raised: the frame reaches higher, with a health bar inside
         fill(s, (x - 56, 714, x + 56, 750), [60, 120, 200]);
         let side = if c.state == State::Out { [120, 12, 41] } else { [40, 40, 40] };

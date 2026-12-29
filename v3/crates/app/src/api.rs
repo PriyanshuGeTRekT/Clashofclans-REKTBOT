@@ -1,7 +1,7 @@
 //! What the page can ask for. The same for the window and for a browser, except what only makes sense at the computer.
 use crate::{accounts, app::App, autostart, lists, run, words};
-use core3::{config, log, paths, Control};
-use host::{devices, emulators};
+use core3::{config, log, paths};
+use host::devices;
 use serde_json::{json, Map, Value};
 use std::sync::Arc;
 
@@ -190,10 +190,8 @@ fn took_effect(app: &Arc<App>, account: Option<&str>) {
 }
 
 fn fix(app: &Arc<App>, what: &str) -> Answer {
-    let c = config::load(None);
-    let choice = emulators::Choice::of(&c);
     match what {
-        "emulator" => emulators::start(None::<&Control>, &choice).map_err(|e| e.to_string())?,
+        "emulator" => run::open_emulator(app)?,
         "screen" => run::fix_screen(app)?,
         "game" => run::open_game(app)?,
         _ => return Err("There is nothing to do for this.".into()),

@@ -45,6 +45,17 @@ fn heroes_and_machines_on_the_map() {
 }
 
 #[test]
+fn a_fighting_hero_is_no_troop() {
+    // found live: the white edge of the ability's little picture was read as 11, and the King was tapped as a troop
+    let mut cards = vec![card("troop_dragon", 0), card("siege_wrecker", 0), card("new_troop", 11), card("hero_warden", 0)];
+    let nameless = |cards: &[Card]| read(cards.to_vec()).0.cards.iter().filter(|c| !c.known()).count();
+    assert_eq!(nameless(&cards), 1);
+    cards[2].state = State::Used;
+    cards[3].state = State::Used;
+    assert_eq!(nameless(&cards), 0);
+}
+
+#[test]
 fn an_empty_field_has_no_cards() {
     let (bar, f) = read(vec![]);
     assert_eq!(bar.cards, []);
