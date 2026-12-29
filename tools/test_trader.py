@@ -38,13 +38,13 @@ def color(key):
     return cv2.imread(str(folder / f'{key}.png'))
 
 
-def number(value, ink=(255, 255, 255), back=(150, 180, 205)):
+def number(value, ink=(255, 255, 255), back=(150, 180, 205), height=22):
     """The digits the bot knows, as the shop draws them."""
     glyphs = []
     for d in str(value):
         sample = next(s for s in VISION.DIGIT_UI[d] if s.shape[0] >= 35)
-        g = cv2.resize(sample, (max(8, round(sample.shape[1] * 22 / sample.shape[0])), 22), interpolation=cv2.INTER_AREA)
-        glyphs += [g, np.zeros((22, 3), np.uint8)]
+        width = max(8, round(sample.shape[1] * height / sample.shape[0]))
+        glyphs += [cv2.resize(sample, (width, height), interpolation=cv2.INTER_AREA), np.zeros((height, 3), np.uint8)]
     mask = cv2.hconcat(glyphs)
     out = np.empty(mask.shape + (3,), np.uint8)
     out[:] = back
@@ -65,7 +65,7 @@ class Shop:
     def __init__(self, medals=1473, asks=True, tab='raid', grey=(), stock=(), question_price=0, refuses=()):
         self.medals, self.asks, self.tab, self.grey = medals, asks, tab, set(grey)
         self.items = [[n, dict(stock).get(n, left), price] for n, left, price in SHOP]
-        self.open, self.scroll, self.question = True, 0, None
+        self.open, self.scroll, self.question, self.coin = True, 0, None, 'trader_medal'
         self.question_price, self.refuses, self.bought, self.taps = question_price, set(refuses), [], []
 
     def card(self, i):
@@ -104,14 +104,17 @@ class Shop:
         digits = number(self.medals, back=(50, 55, 60))
         paste(s, digits, 270 - digits.shape[1] // 2, 808)
         if self.question is not None:
-            s[200:700, 460:1140] = (220, 230, 230)
-            s[560:650, 680:920] = (60, 190, 110)
-            digits = number(self.question_price or self.items[self.question][2], back=(60, 190, 110))
-            paste(s, digits, 800 - digits.shape[1], 594)
-            medal = color('trader_medal')
-            around = np.zeros(medal.shape[:2], bool)
-            around[8:46, 8:44] = True
-            s[578:630, 820:872][around] = medal[around]
+            s = (s * 0.55).astype(np.uint8)                     # the shop behind it is dimmed
+            s[215:680, 412:1184] = (220, 230, 230)
+            s[215:330, 412:1184] = (80, 82, 95)
+            paste(s, color('trader_question'), 682, 250)
+            s[506:637, 648:947] = (45, 205, 130)
+            s[514:570, 663:932] = (137, 230, 184)               # the light stripe
+            digits = number(self.question_price or self.items[self.question][2], back=(45, 205, 130), height=44)
+            digits[digits.max(axis=2) < 240] = (45, 205, 130)
+            paste(s, digits, 816 - digits.shape[1], 545)
+            medal = cv2.resize(color(self.coin), None, fx=1.6, fy=1.6, interpolation=cv2.INTER_CUBIC)
+            paste(s, medal[14:72, 14:70], 834, 540)
         return s
 
     def buy(self, i):
@@ -124,9 +127,11 @@ class Shop:
     def tap(self, x, y):
         self.taps.append((x, y))
         if self.question is not None:
-            if 680 < x < 920 and 560 < y < 650:
+            if 648 < x < 947 and 506 < y < 637:
                 self.buy(self.question)
-            self.question = None
+                self.question = None
+            elif abs(x - 1126) < 35 and abs(y - 272) < 35:
+                self.question = None
         elif abs(x - 1385) < 30 and abs(y - 95) < 30:
             self.open = False
         elif self.open and x < 440 and 270 < y < 340:
@@ -198,6 +203,14 @@ class TraderTest(unittest.TestCase):
         bought, said = self.visit(shop, 'Starry Ore, Glowy Ore')
         self.assertEqual(bought, [])
         self.assertIn('stopping', said)
+
+    def test_a_button_without_the_medal_is_not_pressed(self):
+        shop = Shop()
+        shop.coin = 'trader_barrel_1'
+        bought, said = self.visit(shop, 'Starry Ore')
+        self.assertEqual(bought, [])
+        self.assertIn('stopping', said)
+        self.assertFalse([t for t in shop.taps if 648 < t[0] < 947 and 506 < t[1] < 637])
 
     def test_stops_when_a_purchase_changes_nothing(self):
         bought, said = self.visit(Shop(refuses=('Starry Ore',)), 'Starry Ore, Glowy Ore')

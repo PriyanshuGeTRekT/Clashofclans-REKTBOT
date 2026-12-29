@@ -4,6 +4,7 @@
 # village. A tap opens "Weekly Deals" (or "Event Deals") with tabs on the left; the Raid Medals tab lists cards in
 # three columns: name, how many are left ("2/2"), picture, price. Bottom left: your medals. A card that is used up
 # carries a "Sold Out!" board, one you cannot use now (full storages) is grey, a price you cannot pay is red.
+# A tap on a card asks "Buy Deal?" with one green button: the price and a medal.
 #
 # Medals are only spent on what is ticked, only while enough of them stay, and only on a button that shows the
 # medal and the price of the card. After each purchase the medals must be lower by exactly that price; if
@@ -36,6 +37,10 @@ MEDAL_AT = (164, 256, 236, 324)
 CARD_HEIGHT = 330
 SCROLL = (766, 700, 766, 420)        # between two columns, so that it never ends as a tap on a card
 SAFE_TAP = (1544, 578)
+QUESTION_REGION = (560, 225, 1040, 325)      # "Buy Deal?", the window after a tap on a card
+QUESTION_CLOSE = (1126, 272)
+BUTTON_REGION = (560, 470, 1040, 670)
+BUTTON_MEDAL = (1.6, 1.55, 1.65, 1.5, 1.7)   # the medal on its button is that much larger than on a card
 MAX_BUYS = 24
 CHECK_SECONDS = 6 * 3600
 RETRY_SECONDS = 1800
@@ -182,10 +187,24 @@ def cards(vision, screen, names):
     return sorted(out, key=lambda c: (c['top'] // 40, c['left']))         # the order of the shop
 
 
+def asks(vision, screen):
+    return bool(vision.match_template(screen, 'trader_question', 0.85, region=QUESTION_REGION))
+
+
+def _leave_question(vision):
+    if asks(vision, vision.grab()):
+        tap(*QUESTION_CLOSE)
+        time.sleep(0.8)
+
+
 def medal_button(vision, screen, price):
-    """The green button of the question after a tap on a card: it must show the medal and this very price."""
+    """The green button of "Buy Deal?": it must show the medal and this very price."""
+    if not asks(vision, screen):
+        return None
+    bx1, by1, bx2, by2 = BUTTON_REGION
+    screen = screen[by1:by2, bx1:bx2]
     hsv = cv2.cvtColor(screen, cv2.COLOR_BGR2HSV)
-    green = cv2.inRange(hsv, np.array([35, 110, 110]), np.array([85, 255, 255]))
+    green = cv2.inRange(hsv, np.array([35, 70, 110]), np.array([85, 255, 255]))     # with its light stripe
     green = cv2.morphologyEx(green, cv2.MORPH_CLOSE, np.ones((25, 25), np.uint8))
     n, _labels, stats, _c = cv2.connectedComponentsWithStats(green)
     medal = _gray(vision, 'trader_medal')
@@ -193,22 +212,20 @@ def medal_button(vision, screen, price):
         return None
     medal = medal[10:44, 10:42]                                 # without the corners, which show the card
     for x, y, w, h, area in stats[1:n]:
-        if not (110 <= w <= 420 and 44 <= h <= 150 and area > 0.6 * w * h and 450 < x + w / 2 < 1330):
+        if not (220 <= w <= 400 and 90 <= h <= 170 and area > 0.6 * w * h):
             continue
         roi = screen[y:y + h, x:x + w]
         gray, best = cv2.cvtColor(roi, cv2.COLOR_BGR2GRAY), (0.0, 0, 0)
-        for s in (1.0, 0.9, 0.8, 1.1, 1.2, 1.3):
-            t = cv2.resize(medal, None, fx=s, fy=s, interpolation=cv2.INTER_AREA)
+        for s in BUTTON_MEDAL:
+            t = cv2.resize(medal, None, fx=s, fy=s, interpolation=cv2.INTER_CUBIC)
             if t.shape[0] > h or t.shape[1] > w:
                 continue
             _mn, score, _ml, loc = cv2.minMaxLoc(cv2.matchTemplate(gray, t, cv2.TM_CCOEFF_NORMED))
             best = max(best, (score, loc[0], t.shape[1]))
-        score, mx, mw = best
-        if score < 0.75:
-            continue
-        sides = (roi[:, :max(1, mx - 4)], roi[:, mx + mw + 4:])
-        if any(s.shape[1] > 20 and _number(vision, s) == price for s in sides):
-            return int(x + w / 2), int(y + h / 2)
+        score, mx, _mw = best
+        left = roi[:, :max(1, mx - 6)]
+        if score >= 0.8 and left.shape[1] > 20 and _number(vision, left) == price:
+            return int(bx1 + x + w / 2), int(by1 + y + h / 2)
     return None
 
 
@@ -276,16 +293,14 @@ def _buy(vision, card, before):
 
     if _wait(vision, answered) is None:
         _log(f'{name}: no button with {price} medals on it, stopping, saved {_save(vision.grab(), "question")}')
-        tap(*SAFE_TAP)                                         # beside the question: closes it
-        time.sleep(0.8)
+        _leave_question(vision)
         return None
     if button[0]:
         tap(*button[0])
     after = _wait(vision, lambda s: is_open(vision, s) and balance(vision, s) == before - price)
     if after is None:
         _log(f'{name}: the medals did not go down by {price}, stopping, saved {_save(vision.grab(), "bought")}')
-        tap(*SAFE_TAP)
-        time.sleep(0.8)
+        _leave_question(vision)
         return None
     _log(f'Bought {name} for {price} medals, {before - price} left')
     return before - price

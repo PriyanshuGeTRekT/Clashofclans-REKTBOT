@@ -9,7 +9,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ## Unreleased
 
 ### Added
-- **Buy with Raid Medals** (Village, off by default). Every 6 hours the bot visits the Trader and buys what you ticked, the three ores at first, until it is sold out for the week. You can set how many medals stay. It only presses a button that shows the medal and the price of the card, never spends gems, and stops when the medals did not go down by that price ([#28](https://github.com/PriyanshuGeTRekT/Clashofclans-REKTBOT/issues/28)). Every offer and price is read correctly on real pictures of the shop; buying itself has not been tried in a live game yet.
+- **Buy with Raid Medals** (Village, off by default). Every 6 hours the bot visits the Trader and buys what you ticked, the three ores at first, until it is sold out for the week. You can set how many medals stay. It only presses a button that shows the medal and the price of the card, never spends gems, and stops when the medals did not go down by that price ([#28](https://github.com/PriyanshuGeTRekT/Clashofclans-REKTBOT/issues/28)). Offers, prices and the "Buy Deal?" window are recognised on real pictures of the shop; a purchase has not been made in a live game yet.
 - Optional experimental Town Hall level diagnostics, off by default. It compares an already detected Town Hall against the existing bundled TH1-TH19 artwork and logs a candidate, score and separation margin. Targeting, attack filters, learning and dashboard counters are unchanged. Synthetic/reference tests are not proof of live-game accuracy.
 
 ### Security
