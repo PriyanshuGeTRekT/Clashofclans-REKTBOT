@@ -100,6 +100,9 @@ impl<'a> Farm<'a> {
             }
         } else {
             zoom::out(b)?;
+            if let Some(Next::Leave(end)) = self.elsewhere(None)? {
+                return Ok(Some(end));
+            }
         }
         self.attack()?;
         Ok(None)
@@ -220,6 +223,12 @@ impl<'a> Farm<'a> {
         }
         if attack::war::due(b) {
             b.doing("Looking at the Clan War", &[]);
+            // a ranked battle may have left its own army chosen
+            if attack::ranked::army_slot(b).is_some() && self.army != Some(Army::Farm) {
+                self.open_battle_menu()?;
+                self.choose_army(Army::Farm)?;
+                self.close_menu()?;
+            }
             if attack::war::run(b)? {
                 return Ok(Next::Again);
             }
@@ -360,9 +369,13 @@ impl<'a> Farm<'a> {
         }
         if ranked == Some(attack::ranked::Action::Match) {
             b.doing("Playing a ranked battle", &[]);
-            if attack::ranked::run_match(b)? {
-                return Ok(());
+            if !attack::ranked::run_match(b)? {
+                // its window may still open: the buttons for farming would press something in there
+                attack::ranked::not_now(b);
+                self.army = None;
+                self.close_menu()?;
             }
+            return Ok(());
         } else if ranked.is_some() {
             b.wait(1.0)?;
         }
@@ -375,14 +388,7 @@ impl<'a> Farm<'a> {
         b.wait(0.5)?;
         if clan::games::before_attack(b)? == clan::games::ArmyState::SelectArmyAgain {
             self.army = None;
-            for _ in 0..3 {
-                b.tap(p::HOME_ARMY_TAB_CLOSE)?;
-                b.wait(0.8)?;
-                if b.is_home()? {
-                    break;
-                }
-            }
-            return Ok(());
+            return self.close_menu();
         }
         if b.cfg().on("REQUEST_DONATIONS") && !clan::games::uses_request(b) {
             if let Some(at) = b.vision.request_button(&b.grab()?, false) {
@@ -467,6 +473,17 @@ impl<'a> Farm<'a> {
             b.wait(0.4)?;
             b.tap(p::HOME_ATTACK_BUTTON)?;
             b.wait(0.4)?;
+        }
+        Ok(())
+    }
+
+    fn close_menu(&self) -> Res<()> {
+        for _ in 0..3 {
+            self.b.tap(p::HOME_ARMY_TAB_CLOSE)?;
+            self.b.wait(0.8)?;
+            if self.b.is_home()? {
+                break;
+            }
         }
         Ok(())
     }

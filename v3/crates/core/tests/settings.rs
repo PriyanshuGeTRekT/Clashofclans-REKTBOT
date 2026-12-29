@@ -26,4 +26,21 @@ fn main_settings_reach_every_account_without_its_own() {
     // numbers written as text, as older versions did
     change("ATTACK_MIN_GOLD", json!("3000"), None).unwrap();
     assert_eq!(load(None).int("ATTACK_MIN_GOLD"), 3000);
+    // the web page belongs to the program, whichever account is shown
+    change("SMART_WEB_PASSWORD", json!("secret"), Some("b")).unwrap();
+    assert_eq!(load(None).text("SMART_WEB_PASSWORD"), "secret");
+    // a file another program holds is not replaced by the defaults
+    #[cfg(windows)]
+    {
+        use std::os::windows::fs::OpenOptionsExt;
+        let file = core3::paths::data("profiles/config.json");
+        let before = std::fs::read(&file).unwrap();
+        std::fs::write(&file, [&before[..], b" "].concat()).unwrap(); // changed from outside, so it has to be read again
+        let held = std::fs::OpenOptions::new().read(true).share_mode(0).open(&file).unwrap();
+        assert_eq!(load(None).int("ATTACK_MIN_GOLD"), 3000);
+        assert!(change("ATTACK_MIN_GOLD", json!(1), None).is_err());
+        drop(held);
+        assert_eq!(load(None).int("ATTACK_MIN_GOLD"), 3000);
+        assert_eq!(std::fs::read(&file).unwrap().len(), before.len() + 1);
+    }
 }

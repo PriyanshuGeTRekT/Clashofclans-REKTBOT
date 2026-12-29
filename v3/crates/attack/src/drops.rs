@@ -200,8 +200,12 @@ impl Fight<'_> {
         let away = |by: f64| geo::whole((BASE_MIDDLE.0 as f64 + (first.0 - BASE_MIDDLE.0) as f64 * by, BASE_MIDDLE.1 as f64 + (first.1 - BASE_MIDDLE.1) as f64 * by));
         let places = [first, away(1.06), away(1.12)].into_iter().chain(SIDES.map(midpoint)).filter(|p| geo::is_free(*p)).take(tries);
         let (mut x, mut tried, mut chosen) = (card.x, 0, false);
+        let page = self.page;
         for p in places {
             if tried > 0 && self.cast_due(Some(1))? {
+                if !self.go(page)? {
+                    return Ok(None); // casting shows the start of the bar
+                }
                 chosen = false; // the spells don't wait for a machine that is refused, but they take the choice away
             }
             if !self.ready()? {

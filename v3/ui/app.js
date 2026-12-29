@@ -5,7 +5,7 @@ const $ = (s, el = document) => el.querySelector(s), $$ = (s, el = document) => 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const root = document.documentElement;
 
-let UPD = {};
+let UPD = {}, ME = 0;         // ME: the number of this page, for a browser
 let S = null;                 // what the bot is doing, sent by the program
 let C = { settings: [] };     // the list of all settings
 let J = null;                 // jobs.json
@@ -31,8 +31,9 @@ window.crb = {
     if (!S) return;
     if (kind === 'state') { const was = S.phase; Object.assign(S, d); if (d.accounts || was !== S.phase) nav(); live(d); }
     else if (kind === 'log') { LOG.push(d); if (LOG.length > 3000) LOG.splice(0, 500); if (U.page === 'activity' && U.tab === 'log') addLog(d); }
+    else if (kind === 'you') { ME = d; tell(); }
     else if (kind === 'frame') { S.frame = d; frame(); }
-    else if (kind === 'values') { if ((d.account || null) === U.account) { V = d.values; OWN = d.own; if (U.page === 'jobs' || U.page === 'home') show(); } }
+    else if (kind === 'values') { if ((d.account || null) === U.account) { take(d); if (U.page === 'jobs' || U.page === 'home') show(); } }
     else if (kind === 'look') { S.prefs = d; look(); }
   },
 };
@@ -66,10 +67,11 @@ function met(dep, on) {
   return dep.key === on ? true : val(dep.key) === dep.is;
 }
 const help = k => k in J.help ? J.help[k] : setting(k).help || '';
+const take = r => { V = { ...r.values, ...steps }; OWN = r.own; };
 async function save(values) {
   const before = { ...V };
   Object.assign(V, values);
-  try { const r = await ask('set', { values, account: U.account }); if (r) { V = r.values; OWN = r.own; } toast(S.phase === 'stopped' ? t('Saved') : t('Saved. Counts from the next round')); }
+  try { const r = await ask('set', { values, account: U.account }); if (r) take(r); toast(S.phase === 'stopped' ? t('Saved') : t('Saved. Counts from the next round')); }
   catch (e) { V = before; fail(e); }
   show();
 }
@@ -223,7 +225,7 @@ function notices() {
 // only what changed is drawn again
 function live(d) {
   if (U.page === 'home') {
-    if (d.phase || d.problem || d.update || 'question' in d || 'community' in d || !$('#gains') || d.frame) return show();
+    if (d.phase || d.problem || d.update || 'question' in d || 'community' in d || !$('#gains')) return show();
     if (d.doing || d.account !== undefined) { $('#headline').textContent = head(); $('#subline').textContent = sub(); }
     if (d.stats) $('#gains').innerHTML = gains();
     if (d.battles) $('#battles').innerHTML = battles(6);
@@ -240,7 +242,7 @@ function tick() {
   ticking = setInterval(() => { const c = $('#clock'); if (c) c.textContent = clock(elapsed()); if (++k % 30 === 0 && $('#next')) { $('#next').innerHTML = next(); $('#battles').innerHTML = battles(6); } }, 1000);
 }
 document.addEventListener('visibilitychange', () => { if (S) { tell(); if (!document.hidden) show(); tick(); } });
-const tell = () => ask('visible', { on: !document.hidden, live: U.page === 'home' }).catch(() => {});
+const tell = () => ask('visible', { id: ME, on: !document.hidden, live: U.page === 'home' }).catch(() => {});
 
 // ------------------------------------------------------------------ accounts
 pages.accounts = () => `<div class="head"><div><h1>${T('Accounts')}</h1><p class="soft">${T('Play several villages one after another.')}</p></div></div>
@@ -308,7 +310,11 @@ function show() {
   if (key) { const e = document.getElementById(key); if (e) { e.focus({ preventScroll: true }); if (typeof at === 'number') try { e.setSelectionRange(at, at); } catch { } } }
   const log = $('#log'); if (log) log.scrollTop = log.scrollHeight;
 }
-function go(page) { U.page = page; if (page !== 'jobs') U.job = null; nav(); show(); $('#page').scrollTop = 0; tell(); tick(); }
+function go(page) {
+  flush(); U.page = page;
+  if (page !== 'jobs') { U.job = null; if (U.account) scope(null).then(show); } // the other pages are about the main settings
+  nav(); show(); $('#page').scrollTop = 0; tell(); tick();
+}
 function look() {
   const p = S.prefs, theme = p.theme && p.theme !== 'auto' ? p.theme : matchMedia('(prefers-color-scheme:dark)').matches ? 'dark' : 'light';
   root.dataset.theme = theme; root.style.setProperty('--scale', p.scale || 1); fit();
@@ -351,6 +357,12 @@ async function pick(k) {
 
 // ------------------------------------------------------------------ what the buttons do
 const run = path => ask(path).catch(fail);
+// a browser gives the clipboard only to pages with https and to this computer; the old way works everywhere
+async function copy(s) {
+  try { return await navigator.clipboard.writeText(s); } catch { }
+  const a = document.createElement('textarea'); a.value = s; document.body.append(a); a.select();
+  const ok = document.execCommand('copy'); a.remove(); if (!ok) throw Error('The browser did not allow it. Mark the lines and press Ctrl+C.');
+}
 const DO = {
   go: v => go(v), start: () => { S.phase = 'starting'; nav(); show(); ask('start').catch(e => { S.phase = 'stopped'; nav(); show(); fail(e); }); }, stop: () => run('stop'), pause: () => run('pause'), resume: () => run('resume'), recovery: () => run('recovery'),
   close: () => closing?.(), advanced: () => setPref('advanced', true), tab: v => { U.tab = v; show(); },
@@ -359,12 +371,12 @@ const DO = {
   plan: v => save(v === 'lootmax' ? { LOOTMAX_ENABLED: true } : { LOOTMAX_ENABLED: false, SELECTED_ATTACK_STRATEGY: v }),
   pick: (v, e) => pick(e.dataset.k).catch(fail),
   less: (v, e) => stepBy(e.dataset.k, -1), more: (v, e) => stepBy(e.dataset.k, 1),
-  unown: async (v, e) => { try { const r = await ask('unown', { key: e.dataset.k, account: U.account }); V = r.values; OWN = r.own; show(); } catch (x) { fail(x); } },
+  unown: async (v, e) => { try { const r = await ask('unown', { key: e.dataset.k, account: U.account }); take(r); show(); } catch (x) { fail(x); } },
   ownset: async v => { await scope(v); go('jobs'); },
   play: (v, e) => { S.accounts[v].enabled = e.checked; order(); }, up: v => swap(+v, +v - 1), down: v => swap(+v, +v + 1),
   rename: v => dialog(`<header><h2>${T('Rename')}</h2><input class="field" id="rn" autofocus value="${esc(v)}" aria-label="${T('Name')}"></header><footer><span class="grow"></span><button class="btn" data-do="close">${T('Cancel')}</button><button class="btn main" id="yes">${T('Save')}</button></footer>`, d => { $('#yes', d).onclick = () => { const to = $('#rn', d).value.trim(); closing(); ask('rename', { from: v, to }).then(r => { S.accounts = r; show(); }).catch(fail); }; }),
   forget: () => sure('Forget all accounts?', 'Their own settings are deleted too. The bot learns the accounts again at the next start. Nothing changes in the game.', 'Forget all', () => ask('forget').then(r => { S.accounts = r; U.account = null; show(); }).catch(fail)),
-  copylog: () => { const s = LOG.filter(seen).join('\n'); (navigator.clipboard ? navigator.clipboard.writeText(s) : ask('copy', { text: s })).then(() => toast(t('Copied')), () => ask('copy', { text: s }).then(() => toast(t('Copied')))); },
+  copylog: () => copy(LOG.filter(seen).join('\n')).then(() => toast(t('Copied')), fail),
   open: v => ask('open', { what: v }).then(r => r?.url && window.open(r.url, '_blank', 'noopener')).catch(fail),
   check: async () => { U.checks = [{ name: 'Looking…', ok: null }]; show(); try { U.checks = await ask('check'); } catch (e) { U.checks = null; fail(e); } show(); },
   find: async () => { toast(t('Looking…')); try { U.found = await ask('find'); } catch (e) { fail(e); } show(); },
@@ -382,11 +394,12 @@ const DO = {
 const share = async v => { try { await ask('community', { on: v }); S.community = v; S.prefs.community_seen = true; await ask('prefs', { community_seen: true }); } catch (e) { fail(e); } show(); };
 const order = () => ask('order', { accounts: S.accounts.map(a => [a.name, a.enabled]) }).then(() => show()).catch(fail);
 const swap = (a, b) => { const l = S.accounts; [l[a], l[b]] = [l[b], l[a]]; order(); };
-async function scope(name) { try { const r = await ask('values', { account: name || null }); U.account = name || null; V = r.values; OWN = r.own; } catch (e) { fail(e); } }
+async function scope(name) { flush(); if (!name) U.account = null; try { const r = await ask('values', { account: name || null }); U.account = name || null; take(r); } catch (e) { fail(e); } }
 const clamp = (s, v) => Math.min(s.max ?? 1e12, Math.max(s.min ?? 0, s.kind === 'float' ? v : Math.round(v)));
 // a click changes the number at once, the setting is saved when the clicking stops
-let stepTimer;
-function stepBy(k, dir) { const s = setting(k), v = clamp(s, (Math.round(val(k) / (s.step || 1)) + dir) * (s.step || 1)); V[k] = v; const i = $(`input[data-k="${k}"]`); if (i) i.value = n(v); clearTimeout(stepTimer); stepTimer = setTimeout(() => save({ [k]: v }), 600); }
+let stepTimer, steps = {};
+function flush() { clearTimeout(stepTimer); const s = steps; steps = {}; if (Object.keys(s).length) save(s); }
+function stepBy(k, dir) { const s = setting(k), v = clamp(s, (Math.round(val(k) / (s.step || 1)) + dir) * (s.step || 1)); V[k] = steps[k] = v; const i = $(`input[data-k="${k}"]`); if (i) i.value = n(v); clearTimeout(stepTimer); stepTimer = setTimeout(flush, 600); }
 // "800k", "1.2m", "1 200 000" and "1,200,000" are all fine
 function number(text) {
   const m = /^([\d.,\s'’\u00a0\u202f]+)\s*([kmb]?)/i.exec(text.trim()); if (!m) return null;
@@ -430,6 +443,7 @@ async function begin() {
   UPD = r.updates || {}; S = r.state; S.skew = r.now - Date.now() / 1000; C = r.catalogue; J = r.jobs; V = r.values; OWN = r.own || []; LOG = r.log || []; WORDS = r.words || {};
   if (!S.prefs.welcomed && inWindow || r.welcome) U.page = 'welcome';
   look(); tell(); tick();
-  if (!inWindow && !window.demo) { const es = new EventSource('events'); es.onmessage = m => { const [k, d] = JSON.parse(m.data); crb.event(k, d); }; let lost = false; es.onerror = () => { lost = true; }; es.onopen = () => { if (lost) location.reload(); }; }
+  // refused for good (readyState 2): the page asks for the password again
+  if (!inWindow && !window.demo) { const es = new EventSource('events'); es.onmessage = m => { const [k, d] = JSON.parse(m.data); crb.event(k, d); }; let lost = false; es.onerror = () => { lost = true; if (es.readyState === 2) setTimeout(() => location.reload(), 4000); }; es.onopen = () => { if (lost) location.reload(); }; }
 }
 begin().catch(e => { $('#page').innerHTML = `<div class="in"><p class="note bad">${esc(e.message)}</p></div>`; });

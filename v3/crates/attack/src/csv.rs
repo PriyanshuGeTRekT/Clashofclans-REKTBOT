@@ -107,6 +107,9 @@ impl Run<'_, '_> {
         let script = self.script;
         for (i, l) in script.lines.iter().enumerate() {
             self.at = i;
+            if self.f.over()? {
+                return Ok(());
+            }
             match l {
                 Line::Make(_) => {}
                 Line::Drop(d) => self.drop(d)?,
@@ -448,6 +451,9 @@ impl Run<'_, '_> {
         while self.f.b.now() < end {
             if cast && seconds >= 1.0 {
                 self.cast_planned(0.0)?;
+            }
+            if self.f.over()? {
+                return Ok(());
             }
             self.f.b.wait((end - self.f.b.now()).clamp(0.0, 0.5))?;
         }

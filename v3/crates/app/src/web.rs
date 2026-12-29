@@ -46,6 +46,7 @@ pub fn apply(app: &Arc<App>, c: &Config, always: bool, now: &mut Option<Server>)
     if wanted && now.as_ref().is_some_and(|s| (s.port, s.lan, &s.password) == (port, lan, &password)) {
         return;
     }
+    let moved = now.is_some();
     if let Some(s) = now.take() {
         s.stop();
         say!("[WEB] The page is switched off");
@@ -57,7 +58,16 @@ pub fn apply(app: &Arc<App>, c: &Config, always: bool, now: &mut Option<Server>)
     if c.on("SMART_WEB_LAN") && password.is_empty() {
         say!("[WEB] The page stays on this computer until it has a password");
     }
-    match open(app, port, lan, &password) {
+    let mut opened = open(app, port, lan, &password);
+    // the page before may need a moment to let go of the port
+    for _ in 0..if moved { 20 } else { 0 } {
+        if opened.is_ok() {
+            break;
+        }
+        std::thread::sleep(Duration::from_millis(100));
+        opened = open(app, port, lan, &password);
+    }
+    match opened {
         Ok(s) => {
             let address = lan.then(own_address).flatten().map_or("127.0.0.1".into(), |a| a.to_string());
             say!("[WEB] The page is at http://{address}:{port}/");

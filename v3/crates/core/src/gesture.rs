@@ -1,7 +1,8 @@
 //! Two-finger gestures: `input` can't do them, so a small helper (u2.jar of uiautomator2) runs on the emulator.
-use crate::{device, paths, process, say};
+use crate::{device, paths, process, say, Control};
 use serde_json::{json, Value};
 use std::io::{Read, Write};
+use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 const PORT: u16 = 9008;
@@ -11,7 +12,13 @@ const JAR: &str = "/data/local/tmp/u2.jar";
 pub struct Helper {
     /// the shell the helper runs in; it ends when this is closed
     run: Option<std::net::TcpStream>,
+    /// a stop ends the waiting here as well
+    ctl: Option<Arc<Control>>,
+    /// it did not start a moment ago: not every zoom waits half a minute for it
+    failed: Option<Instant>,
 }
+
+const REST: Duration = Duration::from_secs(120);
 
 fn http(serial: &str, method: &str, path: &str, body: Option<&Value>, limit: f64) -> std::io::Result<Vec<u8>> {
     let mut s = device::service(serial, &format!("tcp:{PORT}"), limit)?;
@@ -64,6 +71,14 @@ fn view(id: &str) -> Value {
 }
 
 impl Helper {
+    pub fn new(ctl: Arc<Control>) -> Helper {
+        Helper { ctl: Some(ctl), ..Default::default() }
+    }
+
+    fn stopped(&self) -> bool {
+        self.ctl.as_ref().is_some_and(|c| !c.is_running())
+    }
+
     fn alive(serial: &str) -> bool {
         http(serial, "GET", "/ping", None, 3.0).is_ok_and(|d| d == b"pong")
     }
@@ -73,6 +88,9 @@ impl Helper {
             return true;
         }
         self.run = None;
+        if self.stopped() || self.failed.is_some_and(|t| t.elapsed() < REST) {
+            return false;
+        }
         let local = paths::app("Tools/uiautomator2_data/assets/u2.jar");
         let Ok(jar) = std::fs::read(&local) else {
             say!("[ZOOM] {} is missing, the bot can't zoom", local.display());
@@ -97,11 +115,16 @@ impl Helper {
         let end = Instant::now() + Duration::from_secs(30);
         while Instant::now() < end {
             if Self::alive(serial) {
+                self.failed = None;
                 return true;
+            }
+            if self.stopped() {
+                return false;
             }
             std::thread::sleep(Duration::from_millis(300));
         }
-        say!("[ZOOM] The gesture helper did not start on the emulator");
+        say!("[ZOOM] The gesture helper did not start on the emulator, next try in 2 minutes");
+        self.failed = Some(Instant::now());
         false
     }
 
@@ -137,6 +160,9 @@ impl Helper {
             if self.call(serial, method, params.clone()).is_some_and(|v| v != Value::Bool(false)) {
                 return true;
             }
+            if self.stopped() || self.failed.is_some_and(|t| t.elapsed() < REST) {
+                return false;
+            }
             std::thread::sleep(Duration::from_millis(delay as u64));
             delay *= 1.4;
         }
@@ -144,6 +170,9 @@ impl Helper {
     }
 
     pub fn pinch(&mut self, serial: &str, from: [(i32, i32); 2], to: [(i32, i32); 2], steps: i32) -> bool {
+        if !self.start(serial) {
+            return false;
+        }
         let mut game = None;
         for (id, wait) in [("com.supercell.clashofclans:id/stage", 5000), ("android:id/content", 1000)] {
             if self.call(serial, "waitForExists", json!([view(id), wait])) == Some(Value::Bool(true)) {

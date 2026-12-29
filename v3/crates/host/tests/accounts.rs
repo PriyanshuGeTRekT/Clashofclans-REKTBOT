@@ -104,7 +104,7 @@ fn changes_to_the_right_account() {
     let names = accounts::enabled();
     for (n, name) in names.iter().enumerate() {
         fake.scene.lock().unwrap().step = 0;
-        assert_eq!(accounts::switch(&b, name), Ok(true), "{name}");
+        assert_eq!(accounts::switch(&b, name, &mut || ()), Ok(true), "{name}");
         assert_eq!(fake.scene.lock().unwrap().step, 100 + n, "{name}");
     }
 }
@@ -117,13 +117,13 @@ fn an_account_that_is_not_there_is_never_guessed() {
     let last = accounts::enabled().pop().unwrap();
     let fake = game(6, true);
     let b = bot(fake.clone(), &[]);
-    assert_eq!(accounts::switch(&b, &last), Ok(false));
+    assert_eq!(accounts::switch(&b, &last, &mut || ()), Ok(false));
     assert!(fake.scene.lock().unwrap().step < 100, "no card was tapped");
-    assert_eq!(accounts::switch(&b, "nobody"), Ok(false));
+    assert_eq!(accounts::switch(&b, "nobody", &mut || ()), Ok(false));
     // a village that does not load
     let fake = game(7, false);
     let b = bot(fake.clone(), &[]);
-    assert_eq!(accounts::switch(&b, &accounts::enabled()[0]), Ok(false));
+    assert_eq!(accounts::switch(&b, &accounts::enabled()[0], &mut || ()), Ok(false));
 }
 
 #[test]
@@ -162,7 +162,7 @@ fn reads_the_list_from_a_recording_where_screenshots_miss_it() {
     let b = Bot::new(dev.clone(), model.ctl.clone(), vision(), (*model.cfg()).clone());
     assert_eq!(accounts::calibrate(&b, 5, &mut nobody), Ok(5));
     assert!(*dev.1.lock().unwrap() >= 2);
-    assert_eq!(accounts::switch(&b, &accounts::enabled()[4]), Ok(true));
+    assert_eq!(accounts::switch(&b, &accounts::enabled()[4], &mut || ()), Ok(true));
 }
 
 fn config_only() -> bool {

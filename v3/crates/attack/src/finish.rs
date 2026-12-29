@@ -25,19 +25,22 @@ pub fn stars(v: &core3::Vision, f: &Frame) -> usize {
 }
 
 /// End the battle. The Okay belongs to the question that this tap opened.
-pub fn end(f: &mut Fight, why: &str) -> Res<()> {
+/// False when that question was not recognised.
+pub fn end(f: &mut Fight, why: &str) -> Res<bool> {
     say!("[END BATTLE] Ending battle: {why}");
     f.tap((115, 668))?;
     f.b.wait(1.5)?;
     let shot = f.see()?;
-    match f.b.vision.find(&shot, "battle_end_okay", 0.8, CONFIRM) {
+    let okay = f.b.vision.find(&shot, "battle_end_okay", 0.8, CONFIRM);
+    match okay {
         Some(at) => f.tap(at)?,
         None => {
             say!("[END BATTLE] Confirm button not recognised");
             f.b.save_picture(&shot, "end_battle_dialog");
         }
     }
-    f.b.wait(1.0)
+    f.b.wait(1.0)?;
+    Ok(okay.is_some())
 }
 
 /// Watches a farm battle for a wanted end.
@@ -46,17 +49,28 @@ pub struct Watch {
     changed: f64,
     damage: Option<i64>,
     loot: [i64; 3],
+    /// so often the game did not ask whether to end it
+    refused: u32,
 }
 
 impl Watch {
     pub fn new(now: f64) -> Watch {
-        Watch { last: 0.0, changed: now, damage: None, loot: [0; 3] }
+        Watch { last: 0.0, changed: now, damage: None, loot: [0; 3], refused: 0 }
+    }
+
+    fn ended(&mut self, done: bool) {
+        if !done {
+            self.refused += 1;
+            if self.refused == 3 {
+                say!("[END BATTLE] The battle can't be ended early, playing it to its end");
+            }
+        }
     }
 
     /// True when it ended the battle.
     pub fn check(&mut self, f: &mut Fight, c: &Config) -> Res<bool> {
         let now = f.b.now();
-        if !c.on("END_BATTLE_ENABLED") || now - self.last < 2.0 {
+        if !c.on("END_BATTLE_ENABLED") || now - self.last < 2.0 || self.refused >= 3 {
             return Ok(false);
         }
         self.last = now;
@@ -68,11 +82,11 @@ impl Watch {
         let (want_stars, want_damage, idle) = (c.int("END_BATTLE_STARS"), c.int("END_BATTLE_DAMAGE"), c.num("END_BATTLE_NO_CHANGE_SECONDS"));
         let shown = damage.map_or("?".into(), |d| d.to_string());
         if want_stars > 0 && stars as i64 >= want_stars {
-            end(f, &format!("{stars} star(s) reached"))?;
+            self.ended(end(f, &format!("{stars} star(s) reached"))?);
             return Ok(true);
         }
         if want_damage > 0 && damage.is_some_and(|d| d >= want_damage) {
-            end(f, &format!("{shown}% damage reached"))?;
+            self.ended(end(f, &format!("{shown}% damage reached"))?);
             return Ok(true);
         }
         if idle > 0.0 {
@@ -85,7 +99,7 @@ impl Watch {
                 self.loot = loot;
             }
             if now - self.changed >= idle {
-                end(f, &format!("no damage or loot change for {idle:.0} s ({shown}%, {stars} star(s))"))?;
+                self.ended(end(f, &format!("no damage or loot change for {idle:.0} s ({shown}%, {stars} star(s))"))?);
                 return Ok(true);
             }
         }

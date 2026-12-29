@@ -13,11 +13,13 @@ const SCROLL_HALF: (i32, i32, i32, i32, i32) = (1152, 640, 1140, 340, 600);
 
 /// Every saved account in its order, and whether the bot plays it.
 pub fn all() -> Vec<(String, bool)> {
+    // once is enough: the window asks for this list again and again
+    static SAID: std::sync::Mutex<std::collections::BTreeSet<String>> = std::sync::Mutex::new(std::collections::BTreeSet::new());
     let text = std::fs::read_to_string(paths::data("profiles/active_profiles.json")).unwrap_or_default();
     let v: Value = serde_json::from_str(text.trim_start_matches('\u{feff}')).unwrap_or_default();
     v["profiles"].as_object().into_iter().flatten().filter(|(n, _)| {
         let there = paths::data("profiles").join(n).is_dir();
-        if !there {
+        if !there && SAID.lock().unwrap_or_else(|e| e.into_inner()).insert(n.to_string()) {
             say!("[PROFILES] The folder of {n} is missing");
         }
         there
@@ -42,12 +44,13 @@ pub fn save_list(list: &[(String, bool)]) -> std::io::Result<()> {
 
 /// Forget every account with its settings, after the user agreed to that. The main settings stay.
 pub fn forget_all() -> std::io::Result<()> {
+    save_list(&[])?;
     for dir in std::fs::read_dir(paths::data("profiles"))?.flatten().map(|e| e.path()) {
         if dir.is_dir() && ["config.json", "profile.png"].iter().any(|f| dir.join(f).is_file()) {
             std::fs::remove_dir_all(dir)?;
         }
     }
-    save_list(&[])
+    Ok(())
 }
 
 /// The words of a name as the name of a folder. Empty when nothing of it is left.
@@ -418,7 +421,7 @@ fn opened(b: &Bot) -> Res<Option<Frame>> {
 
 /// Play another account. True when its village is on the screen: then call `b.set_account`. False when the account was
 /// not found or did not load: then a recovery is needed.
-pub fn switch(b: &Bot, name: &str) -> Res<bool> {
+pub fn switch(b: &Bot, name: &str, tapped: &mut dyn FnMut()) -> Res<bool> {
     let Some(picture) = Img::load(&paths::data("profiles").join(name).join("profile.png")).map(|i| gray(&i)) else {
         say!("[PROFILES] {name} has no saved picture: look for the accounts again");
         return Ok(false);
@@ -438,6 +441,7 @@ pub fn switch(b: &Bot, name: &str) -> Res<bool> {
             if let Some(at) = f.best(&picture, f.whole()).filter(|h| h.score >= limit) {
                 say!("[PROFILES] {name} found, tapping");
                 b.tap(at.centre())?;
+                tapped();
                 b.wait(3.0)?;
                 if loaded(b)? {
                     say!("[PROFILES] {name} is loaded");

@@ -155,3 +155,11 @@ fn the_ranked_army() {
     assert_eq!(ranked::army_slot(&g.bot(&[("RANKED_ARMY_SLOT", json!("3"))])), Some(3));
     assert_eq!(ranked::army_slot(&g.bot(&[("RANKED_ARMY_SLOT", json!("3")), ("SELECTED_ARMY_SLOT", json!(8))])), None);
 }
+
+#[test]
+fn after_a_ranked_window_that_did_not_open_farming_goes_on() {
+    let b = ranked_game("3/14").bot(&[("RANKED_ATTACKS_ENABLED", json!(true))]);
+    assert_eq!(ranked::battle_menu(&b).unwrap(), Some(ranked::Action::Match));
+    ranked::not_now(&b);
+    assert_eq!(ranked::battle_menu(&b).unwrap(), None);
+}

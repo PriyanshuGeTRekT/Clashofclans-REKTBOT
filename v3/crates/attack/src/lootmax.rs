@@ -122,7 +122,18 @@ impl Loot<'_, '_> {
         self.hidden()?;
         self.left_over()?;
         self.reward()?;
-        if self.covered { self.f.play_bar("left behind by a reward window").map(|_| ()) } else { Ok(()) }
+        if self.covered || self.waiting()? { self.f.play_bar("left behind").map(|_| ()) } else { Ok(()) }
+    }
+
+    /// Is a hero or the siege machine still in the bar? Then the game refused the place.
+    fn waiting(&mut self) -> Res<bool> {
+        if !self.f.ready()? || self.f.is_small() {
+            return Ok(false);
+        }
+        let (shot, now) = (self.f.see()?, self.f.read()?);
+        let look = Look::new(&shot);
+        let mine = |c: &Card| self.bar.find(&c.name).is_some();
+        Ok(now.of(Kind::Hero).any(|c| mine(c) && look.hero_waits(c.at())) || now.siege().is_some_and(|c| mine(c) && !look.siege_is_out(c.x)))
     }
 
     /// Pick a reward that waits, and follow the cards it moved.
@@ -208,6 +219,8 @@ impl Loot<'_, '_> {
 
     fn heroes(&mut self) -> Res<()> {
         let mut heroes: Vec<Card> = HEROES.iter().filter_map(|h| self.bar.find(h).cloned()).collect();
+        // one the pictures don't know yet has the frame of a hero
+        heroes.extend(self.bar.of(Kind::Hero).filter(|c| !HEROES.contains(&c.name.as_str())).cloned());
         if self.loose && heroes.len() > 2 && fastrand::f64() < 0.3 {
             let i = fastrand::usize(0..heroes.len() - 1);
             heroes.swap(i, i + 1);
@@ -421,10 +434,10 @@ impl Loot<'_, '_> {
             let Some(d) = damage else { continue };
             if d >= wanted && stars >= 1 {
                 self.pause(0.4, 3.0)?;
-                return finish::end(self.f, &format!("{d}% and {stars} star(s): loot taken"));
+                return finish::end(self.f, &format!("{d}% and {stars} star(s): loot taken")).map(|_| ());
             }
             if d >= 40 && self.f.b.now() - changed > patience {
-                return finish::end(self.f, &format!("damage stuck at {d}% for {patience:.0} s"));
+                return finish::end(self.f, &format!("damage stuck at {d}% for {patience:.0} s")).map(|_| ());
             }
         }
         say!("[LOOTMAX] time limit reached, leaving the battle to finish");

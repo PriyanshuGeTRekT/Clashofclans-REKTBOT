@@ -90,7 +90,11 @@ pub fn battle_menu(b: &Bot) -> Res<Option<Action>> {
         return Ok(Some(Action::SignedUp));
     }
     if v.find(&f, "ranked_find_match_btn", 0.8, CARD).is_some() {
-        if !c.on("RANKED_ATTACKS_ENABLED") {
+        if !c.on("RANKED_ATTACKS_ENABLED") || !b.due("ranked_again") {
+            return Ok(None);
+        }
+        if b.cant_zoom() {
+            say!("[RANKED] The bot can't zoom out right now, so no ranked attack is used up");
             return Ok(None);
         }
         let Some((used, all)) = counter(v, &f) else {
@@ -110,6 +114,11 @@ pub fn battle_menu(b: &Bot) -> Res<Option<Action>> {
         b.save_picture(&f, "ranked_state");
     }
     Ok(None)
+}
+
+/// Something did not open: farm for a while before the next try.
+pub fn not_now(b: &Bot) {
+    b.later("ranked_again", 900.0);
 }
 
 /// Play one ranked attack from the open battle menu. False when nothing was spent.

@@ -24,7 +24,7 @@ pub fn ask(app: &Arc<App>, what: &str, body: &Value, from: From) -> Answer {
     let web = from == From::Web;
     let text = |k: &str| body[k].as_str().unwrap_or_default();
     let account = body["account"].as_str().filter(|a| !a.is_empty());
-    if account.is_some_and(|a| !config::accounts().iter().any(|n| n == a)) {
+    if account.is_some_and(|a| !host::accounts::all().iter().any(|n| n.0 == a)) {
         return Err("This account is not in the list any more.".into());
     }
     match what {

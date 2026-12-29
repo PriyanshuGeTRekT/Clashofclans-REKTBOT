@@ -154,7 +154,8 @@ fn port_fits(serial: &str, port: &str) -> bool {
 impl Adb {
     pub fn new(ctl: Arc<Control>, host: &str, port: &str) -> Adb {
         let host = if host.trim().is_empty() { "127.0.0.1" } else { host.trim() };
-        Adb { ctl, target: Mutex::new(Target { host: host.into(), port: port.trim().into(), serial: None }), helper: Default::default(), gone: Default::default() }
+        let helper = Mutex::new(crate::gesture::Helper::new(ctl.clone()));
+        Adb { ctl, target: Mutex::new(Target { host: host.into(), port: port.trim().into(), serial: None }), helper, gone: Default::default() }
     }
 
     pub fn set_port(&self, port: &str) {

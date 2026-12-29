@@ -13,11 +13,20 @@ pub struct Zoom {
     townhall: Option<String>,
     /// how large the village is drawn when the usual zoom can't be reached
     world: f64,
+    /// the last zoom did not work
+    broken: bool,
+}
+
+impl Bot {
+    /// Did the last zoom fail? A battle that starts zoomed in would be wasted.
+    pub fn cant_zoom(&self) -> bool {
+        self.zoom.lock().unwrap().broken
+    }
 }
 
 impl Default for Zoom {
     fn default() -> Self {
-        Zoom { townhall: None, world: 1.0 }
+        Zoom { townhall: None, world: 1.0, broken: false }
     }
 }
 
@@ -100,6 +109,7 @@ pub fn out(b: &Bot) -> Res<bool> {
 fn out_plain(b: &Bot) -> Res<bool> {
     b.ctl.check()?;
     let ok = b.dev.pinch([(800, 450), (1200, 450)], [(800, 450), (800, 450)], 20);
+    b.zoom.lock().unwrap().broken = !ok;
     b.wait(0.35)?;
     Ok(ok)
 }

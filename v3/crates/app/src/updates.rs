@@ -66,6 +66,8 @@ pub fn look_soon(app: &Arc<App>) {
                 if let Err(e) = look(&app, false) {
                     say!("[UPDATE] The newest version could not be looked up: {e}");
                     std::thread::sleep(Duration::from_secs(3600));
+                } else {
+                    std::thread::sleep(Duration::from_secs(600)); // also when the time of this look can't be saved
                 }
             } else {
                 std::thread::sleep(Duration::from_secs_f64(left.clamp(600.0, if tidy { DAY } else { 900.0 })));
@@ -94,12 +96,16 @@ pub fn undo(app: &Arc<App>) -> Result<(), String> {
     let app = app.clone();
     let _ = std::thread::Builder::new().name("undo".into()).spawn(move || {
         host::sys::nap(0.5); // the page gets its answer first
+        let going = app.active();
         say!("[UPDATE] Going back to the version before");
         crate::finish(&app);
         let why = update::undo(&[]);
         say!("[UPDATE] The version before could not be brought back: {why}");
         app.inner().update["error"] = why.into();
         app.changed();
+        if going && !app.quitting.load(SeqCst) {
+            let _ = crate::run::start(&app); // it was playing before
+        }
         BUSY.store(false, SeqCst);
     });
     Ok(())
@@ -131,10 +137,11 @@ pub fn install(app: &Arc<App>) -> Result<(), String> {
             }
             !app.quitting.load(SeqCst)
         });
+        let mut going = false;
         let why = match got {
             Err(e) => e,
             Ok(staged) => {
-                let going = app.active();
+                going = app.active();
                 say!("[UPDATE] Installing version {}", found.version);
                 crate::finish(&app);
                 let args: &[String] = if going { &["--autostart".into()] } else { &[] };
@@ -145,6 +152,9 @@ pub fn install(app: &Arc<App>) -> Result<(), String> {
         show(&app, None);
         app.inner().update["error"] = why.into();
         app.changed();
+        if going && !app.quitting.load(SeqCst) {
+            let _ = crate::run::start(&app); // it was playing before
+        }
         BUSY.store(false, SeqCst);
     });
     Ok(())

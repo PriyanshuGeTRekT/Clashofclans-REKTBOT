@@ -46,6 +46,9 @@ pub struct Fight<'a> {
     /// the last page seen, and one that proved to be the last until a time
     furthest: usize,
     bar_end: Option<(usize, f64)>,
+    /// when it was looked last whether the battle is over, and whether it is
+    glanced: f64,
+    over: bool,
     last_scan: f64,
     /// per hero: last tap and number of taps
     heroes: HashMap<i32, (f64, u32)>,
@@ -54,6 +57,8 @@ pub struct Fight<'a> {
 pub fn reward_open(b: &Bot, f: &Frame) -> bool {
     b.vision.any(f, &["pick_battle_reward", "pick_end_battle_reward"], points::PICK_BATTLE_REWARD_THRESHOLD, points::PICK_BATTLE_REWARD_REGION)
 }
+
+const GLANCE: f64 = 4.0;
 
 impl<'a> Fight<'a> {
     /// `found`: the Town Hall. When it was not recognised the middle of the base stands in for it.
@@ -65,6 +70,7 @@ impl<'a> Fight<'a> {
             b, front: Front { townhall, side, centre: geo::nearest(townhall, side, 160.0) }, found, shot: Some((first.clone(), b.now())), first,
             began: None, small: None, spells: Default::default(), dead: Default::default(), fails: Default::default(), red: None,
             page: 0, furthest: 0, bar_end: None, last_scan: 0.0, heroes: Default::default(),
+            glanced: b.now(), over: false,
         }
     }
 
@@ -126,6 +132,20 @@ impl<'a> Fight<'a> {
         self.red.get_or_insert_with(|| redline::detect(&self.first)).as_ref()
     }
 
+    /// Is the battle over already? Looks every few seconds: a tap after that lands on the end screen or in the village.
+    pub fn over(&mut self) -> Res<bool> {
+        if !self.over && self.b.now() - self.glanced >= GLANCE {
+            let f = self.see()?;
+            self.glanced = self.b.now();
+            let v = &self.b.vision;
+            self.over = v.is_battle_end(&f) || (!v.is_battle(&f) && v.is_home(&f));
+            if self.over {
+                say!("[BATTLE] The battle is over already, nothing more goes in");
+            }
+        }
+        Ok(self.over)
+    }
+
     // ---- fingers ----
 
     pub fn tap(&mut self, at: Pt) -> Res<()> {
@@ -155,6 +175,10 @@ impl<'a> Fight<'a> {
         let mut rest = taps;
         while !rest.is_empty() {
             self.b.wait(0.0)?;
+            if self.over()? {
+                return Ok(());
+            }
+            self.touched();
             let (mut command, mut n, mut time) = (String::new(), 0, 0.0);
             while n < rest.len() && n < 12 && time < 2.0 {
                 let (at, pause) = rest[n];

@@ -1,7 +1,10 @@
 //! The settings: the same files and rules as version 2 (profiles/config.json and profiles/<account>/config.json).
-use crate::paths;
+use crate::{paths, say};
 use serde_json::{Map, Value};
-use std::sync::{Mutex, OnceLock};
+use std::collections::HashMap;
+use std::path::{Path, PathBuf};
+use std::sync::{LazyLock, Mutex, OnceLock};
+use std::time::SystemTime;
 
 /// Settings an account has for itself, listed in its file.
 pub const OWN: &str = "_own";
@@ -21,7 +24,8 @@ fn listed(list: &str, key: &str) -> bool {
 }
 
 pub fn is_global(key: &str) -> bool {
-    listed("global_keys", key)
+    // the web page, the messages and the extra bots belong to the program, not to a village
+    listed("global_keys", key) || ["SMART_WEB_", "SMART_TELEGRAM_", "SMART_DISCORD_", "SMART_FARM_"].iter().any(|p| key.starts_with(p))
 }
 
 pub fn default_of(key: &str) -> Value {
@@ -121,30 +125,52 @@ fn lock() -> std::sync::MutexGuard<'static, ()> {
     L.lock().unwrap_or_else(|e| e.into_inner())
 }
 
-fn path_of(account: Option<&str>) -> std::path::PathBuf {
+fn path_of(account: Option<&str>) -> PathBuf {
     match account {
         Some(a) => paths::data("profiles").join(a).join("config.json"),
         None => paths::data("profiles/config.json"),
     }
 }
 
-fn read(path: &std::path::Path) -> Option<Map<String, Value>> {
-    for _ in 0..4 {
-        match std::fs::read_to_string(path) {
-            Ok(s) => {
-                return match serde_json::from_str(s.trim_start_matches('\u{feff}')) {
-                    Ok(Value::Object(m)) => Some(m),
-                    _ => {
-                        // keep the damaged file: it may hold somebody's settings
-                        let _ = std::fs::copy(path, path.with_extension("json.damaged"));
-                        None
-                    }
-                };
+type Kept = HashMap<PathBuf, (Option<SystemTime>, u64, Map<String, Value>)>;
+
+/// The files as they were read last: the window asks for them after every change of anything.
+fn kept() -> std::sync::MutexGuard<'static, Kept> {
+    static K: LazyLock<Mutex<Kept>> = LazyLock::new(Default::default);
+    K.lock().unwrap_or_else(|e| e.into_inner())
+}
+
+/// None when there is no file, or a damaged one. An error when it is there but another program does not let it be read:
+/// nobody may write a new one over it then.
+fn read(path: &Path) -> std::io::Result<Option<Map<String, Value>>> {
+    let stamp = |p: &Path| std::fs::metadata(p).ok().map(|m| (m.modified().ok(), m.len()));
+    let mut attempt = 0;
+    loop {
+        let now = stamp(path);
+        if let (Some((time, size)), Some(k)) = (now, kept().get(path)) {
+            if time.is_some() && (k.0, k.1) == (time, size) {
+                return Ok(Some(k.2.clone()));
             }
+        }
+        match std::fs::read(path) {
+            Ok(b) => {
+                let text = String::from_utf8_lossy(&b);
+                let Ok(Value::Object(m)) = serde_json::from_str(text.trim_start_matches('\u{feff}')) else {
+                    // keep the damaged file: it may hold somebody's settings
+                    let _ = std::fs::copy(path, path.with_extension("json.damaged"));
+                    return Ok(None);
+                };
+                if let Some((time, size)) = now {
+                    kept().insert(path.into(), (time, size, m.clone()));
+                }
+                return Ok(Some(m));
+            }
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(None),
+            Err(e) if attempt == 9 => return Err(e),
             Err(_) => std::thread::sleep(std::time::Duration::from_millis(30)),
         }
+        attempt += 1;
     }
-    None
 }
 
 fn write(cfg: &Map<String, Value>, account: Option<&str>) -> std::io::Result<()> {
@@ -155,7 +181,9 @@ fn write(cfg: &Map<String, Value>, account: Option<&str>) -> std::io::Result<()>
             m.shift_remove(OWN);
         }
     }
-    paths::write_whole(&path_of(account), serde_json::to_string_pretty(&m)?.as_bytes())
+    let path = path_of(account);
+    kept().remove(&path);
+    paths::write_whole(&path, serde_json::to_string_pretty(&m)?.as_bytes())
 }
 
 fn fill(m: &mut Map<String, Value>, main: Option<&Map<String, Value>>) -> bool {
@@ -169,19 +197,28 @@ fn fill(m: &mut Map<String, Value>, main: Option<&Map<String, Value>>) -> bool {
     m.len() != before
 }
 
-fn load_main() -> Map<String, Value> {
-    let path = path_of(None);
-    let mut m = read(&path).unwrap_or_default();
+fn load_main() -> std::io::Result<Map<String, Value>> {
+    let mut m = read(&path_of(None))?.unwrap_or_default();
     if fill(&mut m, None) {
         let _ = write(&m, None);
     }
-    m
+    Ok(m)
+}
+
+/// The settings that were read last, for a moment in which the file can't be read.
+fn last(path: &Path, why: std::io::Error) -> Map<String, Value> {
+    say!("[CONFIG] {} can't be read right now ({why}), going on with what it said before", path.display());
+    kept().get(path).map(|k| k.2.clone()).unwrap_or_default()
 }
 
 /// The main settings, or those of an account on top of them.
 pub fn load(account: Option<&str>) -> Config {
     let _l = lock();
-    let mut main = load_main();
+    let mut main = load_main().unwrap_or_else(|e| {
+        let mut m = last(&path_of(None), e);
+        fill(&mut m, None);
+        m
+    });
     if let Some(a) = account {
         let start = || {
             let mut m = main.clone();
@@ -189,11 +226,13 @@ pub fn load(account: Option<&str>) -> Config {
             m
         };
         let found = read(&path_of(account));
+        let there = found.is_ok(); // a file that can't be read now is not written again
+        let found = found.unwrap_or_else(|e| Some(last(&path_of(account), e)));
         let new = found.is_none();
         let mut own = found.unwrap_or_else(start);
         let extra = own.keys().any(|k| is_global(k));
         own.retain(|k, _| !is_global(k));
-        if fill(&mut own, Some(&main)) || new || extra {
+        if (fill(&mut own, Some(&main)) || new || extra) && there {
             let _ = write(&own, Some(a));
         }
         main.extend(own.into_iter().filter(|(_, v)| !v.is_null()));
@@ -222,9 +261,9 @@ fn own_list(m: &Map<String, Value>) -> Vec<String> {
 /// Change one setting. A main setting also changes for every account without a value of its own.
 pub fn change(key: &str, value: Value, account: Option<&str>) -> std::io::Result<()> {
     let _l = lock();
-    let mut main = load_main();
+    let mut main = load_main()?;
     if let Some(a) = account.filter(|_| !is_global(key)) {
-        let mut m = read(&path_of(Some(a))).unwrap_or_else(|| main.clone());
+        let mut m = read(&path_of(Some(a)))?.unwrap_or_else(|| main.clone());
         let mut own = own_list(&m);
         own.retain(|k| k != key);
         if main.get(key) != Some(&value) {
@@ -241,7 +280,7 @@ pub fn change(key: &str, value: Value, account: Option<&str>) -> std::io::Result
         return Ok(());
     }
     for a in accounts() {
-        let Some(mut m) = read(&path_of(Some(&a))) else { continue };
+        let Some(mut m) = read(&path_of(Some(&a)))? else { continue };
         let mut own = own_list(&m);
         if own.iter().any(|k| k == key) {
             continue;
@@ -269,7 +308,7 @@ pub fn change(key: &str, value: Value, account: Option<&str>) -> std::io::Result
 pub fn own_settings(account: &str) -> Vec<(String, Value, Value)> {
     let main = load(None);
     let _l = lock();
-    read(&path_of(Some(account))).unwrap_or_default().into_iter()
+    read(&path_of(Some(account))).ok().flatten().unwrap_or_default().into_iter()
         .filter(|(k, v)| !is_global(k) && !listed("learned_keys", k) && k != OWN && !v.is_null() && main.get(k) != *v)
         .map(|(k, v)| (k.clone(), main.get(&k), v)).collect()
 }
@@ -277,8 +316,8 @@ pub fn own_settings(account: &str) -> Vec<(String, Value, Value)> {
 /// Give an account the main settings again; what the bot learned about it stays.
 pub fn reset_account(account: &str) -> std::io::Result<()> {
     let _l = lock();
-    let old = read(&path_of(Some(account))).unwrap_or_default();
-    let mut m = load_main();
+    let old = read(&path_of(Some(account)))?.unwrap_or_default();
+    let mut m = load_main()?;
     m.retain(|k, _| !listed("learned_keys", k));
     m.extend(old.into_iter().filter(|(k, _)| listed("learned_keys", k)));
     write(&m, Some(account))

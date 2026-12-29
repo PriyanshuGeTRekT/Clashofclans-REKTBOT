@@ -6,6 +6,32 @@ Under *Fixed*, an entry usually names the problem that was fixed. The newest ver
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [3.0.0] - not released yet
+
+The program is written new in Rust, with a new window. Settings and accounts of version 2 come along.
+
+### Added
+- **A new window** with five pages: Home, Jobs, Accounts, Activity and Settings. It shows what most people need; the **Advanced** switch shows every option. Light, dark and high contrast, text up to 150 %, 24 languages that change at once.
+- **Check everything** tests the emulator, the game, the screen size and the language, and says what to do about each.
+- The program keeps working from an icon near the clock when the window is closed.
+- **Save power** looks at the screen less often where nothing is urgent.
+- The page for the phone is the same as the window.
+- **Only attacks** changes between accounts when that is switched on.
+
+### Improved
+- One program, no Python and no setup at the first start. The Windows installer has 33 MB instead of 61 MB.
+- About 6 MB of memory at rest instead of about 620 MB, and a screen is read about 6 times faster with less than half the processor work (one PC, 15 screenshots, against 2.1.37).
+- With full storages the bot first does the upgrades that are switched on, and only then rests.
+- Settings can be changed while the bot runs.
+- When the emulator does not let the bot zoom out, no war or ranked attack is used up.
+
+### Fixed
+- Walls: the bot checks that the builder menu is open, looks again before every tap, reads the price before it confirms, and goes through the list for gold and for elixir. A menu that did not open no longer counts as "no more walls".
+- A ranked battle whose window did not open was followed by taps meant for a farm attack. The bot closes it now and farms for 15 minutes.
+- A war attack after a ranked battle used the army of the ranked battle.
+- An attack script kept tapping when the battle was over already.
+- A hero that no picture knows yet stayed in the bar in 50% Loot Maxxing.
+
 ## [2.1.37] - 2026-12-29
 
 ### Added

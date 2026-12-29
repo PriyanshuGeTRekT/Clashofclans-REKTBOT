@@ -64,6 +64,10 @@ pub fn run(b: &Bot) -> Res<bool> {
         return Ok(false);
     }
     b.later("war", LOOK_AGAIN);
+    if b.cant_zoom() {
+        say!("[WAR] The bot can't zoom out right now, so no war attack is used up, next look in 30 min");
+        return Ok(false);
+    }
     let Some(button) = b.find("war_icon_home", 0.8, (0, 500, 220, 660))? else {
         say!("[WAR] No war button on the home village (no war running, or this account is not in it), next look in 30 min");
         return Ok(false);

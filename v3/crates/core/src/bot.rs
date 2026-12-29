@@ -33,7 +33,7 @@ impl Bot {
     pub fn new(dev: Arc<dyn Device>, ctl: Arc<Control>, vision: Arc<Vision>, cfg: Config) -> Bot {
         let now = dev.now();
         Bot {
-            dev, ctl, vision, stats: Mutex::new(Stats::new(now)), cfg: RwLock::new(Arc::new(cfg)), account: Default::default(),
+            dev, ctl, vision, stats: Mutex::new(Stats::new(now)), cfg: RwLock::new(Arc::new(cfg.effective())), account: Default::default(),
             timers: Default::default(), kept: Default::default(), popup_look: Mutex::new(0.0), changed: Default::default(),
             restarts: AtomicU32::new(0), zoom: Default::default(), brain: RwLock::new(Arc::new(NoBrain)),
             doing: Default::default(), rest: Default::default(), watcher: Default::default(),

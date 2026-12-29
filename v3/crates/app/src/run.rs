@@ -27,8 +27,8 @@ pub fn start(app: &Arc<App>) -> Result<(), String> {
         i.problem = None;
         i.battles.clear();
         i.last.clear();
+        app.ctl.start(); // before anybody can press Stop
     }
-    app.ctl.start();
     app.forget_live();
     app.changed();
     app.start_farm();
@@ -241,7 +241,12 @@ fn play(app: &App, b: &Bot, table: &mut Table) -> Res<String> {
     b.fix_screen_size()?;
     guarded(b, reach_village)?;
     say!("[STARTUP] App ready");
-    guarded(b, |b| first_account(app, b, table))?;
+    // left halfway, the accounts would never be changed
+    for _ in 0..3 {
+        if guarded(b, |b| first_account(app, b, table))?.is_some() {
+            break;
+        }
+    }
     say!("[BOT] Main loop started");
     // a village that was under attack while it was closed can't do anything until that is over
     let mut check_attack = true;
@@ -266,7 +271,9 @@ fn play(app: &App, b: &Bot, table: &mut Table) -> Res<String> {
                 check_attack = true;
             }
             Some(End::NextAccount) => {
-                guarded(b, |b| next_account(b, table))?;
+                if guarded(b, |b| next_account(b, table))?.is_none() {
+                    guarded(b, |b| open_account(b, table))?;
+                }
                 check_attack = true;
             }
         }
@@ -315,14 +322,26 @@ fn reach_village(b: &Bot) -> Res<()> {
         b.pause_point()?;
         let f = b.grab()?;
         if b.vision.find(&f, "app_loading", 0.85, None).is_some() {
-            b.wait(3.0)?;
-            continue;
+            if launched == 0.0 {
+                launched = b.now();
+            }
+            // a loading screen that never ends needs a new start, too
+            if b.now() - launched < LAUNCH_GRACE * 2.0 {
+                b.wait(3.0)?;
+                continue;
+            }
         }
         if b.vision.is_home(&f) || b.vision.is_builder_base(&f) {
             return Ok(());
         }
-        if chores::login::check(b, &f)?.is_some() {
-            continue;
+        match chores::login::check(b, &f)? {
+            Some("maintenance_break") => {
+                wait_for_maintenance(b)?;
+                launched = b.now();
+                continue;
+            }
+            Some(_) => continue,
+            None => {}
         }
         let waited = b.now() - launched;
         if waited < LAUNCH_GRACE {
@@ -381,8 +400,10 @@ fn settle(b: &Bot) -> Res<()> {
         if b.vision.is_home(&f) || b.vision.is_builder_base(&f) {
             return Ok(());
         }
-        if chores::login::check(b, &f)?.is_none() {
-            b.wait(1.0)?;
+        match chores::login::check(b, &f)? {
+            Some("maintenance_break") => wait_for_maintenance(b)?,
+            Some(_) => {}
+            None => b.wait(1.0)?,
         }
     }
     Ok(())
@@ -441,8 +462,8 @@ fn open_account(b: &Bot, table: &mut Table) -> Res<()> {
     b.doing("Opening the next account", &[]);
     table.since = b.now();
     for _ in 0..3 {
-        if accounts::switch(b, &name)? {
-            use_account(b, &name);
+        // from the tap on it on, its settings count: whatever comes in between, that village is the one that opens
+        if accounts::switch(b, &name, &mut || use_account(b, &name))? {
             table.since = b.now();
             return Ok(());
         }
