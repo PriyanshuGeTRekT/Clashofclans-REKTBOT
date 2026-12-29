@@ -93,7 +93,7 @@ impl Device for Fake {
 pub fn use_repo() {
     static ONCE: OnceLock<()> = OnceLock::new();
     ONCE.get_or_init(|| {
-        let app = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../runtime");
+        let app = std::env::var_os("CRB_APP_DIR").map(std::path::PathBuf::from).unwrap_or_else(|| std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../runtime"));
         let data = std::env::temp_dir().join(format!("crb-test-{}", std::process::id()));
         std::fs::create_dir_all(data.join("profiles")).unwrap();
         crate::paths::set(&app, &data);

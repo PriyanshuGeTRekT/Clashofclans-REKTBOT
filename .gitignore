@@ -19,3 +19,5 @@ website/community-stats/bot-stats-private/*-state.json
 website/community-stats/bot-stats-private/*.lock
 website/community-stats/bot-stats-private/discord-*.png
 website/community-stats/**/*.zip
+runtime/window.*
+runtime/webview/

@@ -8,16 +8,6 @@ pub fn is_menu_open(f: &Frame) -> bool {
     !c.is_empty() && red as f32 / (c.w * c.h) as f32 >= p::HOME_MENU_OPEN_MIN_RED_FRACTION
 }
 
-/// Open the Build menu on its builders tab.
-pub fn open_menu(b: &Bot) -> Res<()> {
-    if !is_menu_open(&b.grab()?) {
-        b.tap(p::HOME_BUILD_BUTTON)?;
-        b.wait(1.5)?;
-    }
-    b.tap(p::HOME_MENU_BUILDERS_TAB)?;
-    b.wait(1.0)
-}
-
 pub fn close_menu(b: &Bot) -> Res<()> {
     if is_menu_open(&b.grab()?) {
         b.tap(p::HOME_MENU_CLOSE)?;

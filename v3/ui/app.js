@@ -209,18 +209,19 @@ pages.home = () => {
 const gains = () => `${gain('gold', S.stats.gold)}${gain('elixir', S.stats.elixir)}${gain('dark', S.stats.dark)}<div><dt>${icon('swords')}${T('Attacks')}</dt><dd class="num">${n(S.stats.attacks)}</dd><small>${S.stats.attacks ? T('{0} stars on average', (S.stats.stars.reduce((a, x, i) => a + x * i, 0) / Math.max(1, S.stats.stars.reduce((a, x) => a + x, 0))).toLocaleString(lang(), { maximumFractionDigits: 1 })) : '&nbsp;'}</small></div>`;
 const battles = k => S.battles.length ? `<ul class="list">${S.battles.slice(0, k).map(battle).join('')}</ul>` : `<p class="empty">${T('No battles yet. Every attack shows here with its stars and loot.')}</p>`;
 const facts = () => { const s = S.stats, th = Object.entries(s.townhalls || {}).filter(([k]) => +k).sort((a, b) => b[1] - a[1]).slice(0, 4).map(([k, v]) => `${t('Town Hall {0}', k)}: ${v}`).join(', ');
-  return [['Stars per attack', [0, 1, 2, 3].map(i => `${i}★ ${s.stars[i]}`).join('   ')], ['Town Halls attacked', th], ['Walls upgraded', n(s.walls)], ['Troops donated', n(s.troops_donated)], ['Spells donated', n(s.spells_donated)], ['Requests answered', n(s.requests_answered)], ['Builder Base battles', n(s.builder?.attacks)], ['Clan Games', S.clangames || '']].filter(x => x[1] && x[1] !== '0'); };
+  return [['Stars per attack', [0, 1, 2, 3].map(i => `${i}★ ${s.stars[i]}`).join('   ')], ['Town Halls attacked', th], ['Walls upgraded', n(s.walls)], ['Troops donated', n(s.troops_donated)], ['Spells donated', n(s.spells_donated)], ['Requests answered', n(s.requests_answered)], ['Builder Base battles', n(s.builder?.attacks)], ['Clan Games', S.clangames ? [S.clangames.challenge || S.clangames.state, S.clangames.points ? t('{0} points', n(S.clangames.points)) : ''].filter(Boolean).join(', ') : '']].filter(x => x[1] && x[1] !== '0'); };
 function notices() {
   let h = '';
   if (S.phase === 'problem') h += `<div class="note bad">${icon('warn')}<div><b>${T(S.problem.text, ...(S.problem.args || []))}</b>${S.problem.help ? `<p>${T(S.problem.help)}</p>` : ''}</div><button class="btn" data-do="go" data-v="settings">${T('Check the emulator')}</button></div>`;
-  if (S.update?.version && !S.update.hidden) h += `<div class="note good">${icon('gift')}<div><b>${T('Version {0} is ready', S.update.version)}</b>${S.update.progress != null ? `<div class="bar"><i style="width:${S.update.progress}%"></i></div>` : `<p>${T('Your settings and accounts stay as they are.')}</p>`}</div>${S.update.progress == null ? `<button class="btn" data-do="update">${T('Update now')}</button><button class="btn quiet" data-do="later">${T('Later')}</button>` : ''}</div>`;
-  if (S.community && !S.prefs.community_seen) h += `<div class="note">${icon('shield')}<div><b>${T('Community statistics')}</b><p>${T('The bot shares the number of attacks, the loot and whether it is running, with a random ID. No names and no pictures.')}</p></div><button class="btn" data-do="community" data-v="1">${T('Keep it on')}</button><button class="btn quiet" data-do="community" data-v="">${T('Turn it off')}</button></div>`;
+  if (S.question) h += `<div class="note">${icon('phone')}<div><b>${T(S.question.text, ...S.question.args)}</b></div><button class="btn main" data-do="answer" data-v="1">${T('Continue')}</button><button class="btn quiet" data-do="answer" data-v="">${T('Go on without')}</button></div>`;
+  if (S.update?.version && !S.update.hidden) h += `<div class="note good">${icon('gift')}<div><b>${T('Version {0} is ready', S.update.version)}</b>${S.update.progress != null ? `<div class="bar"><i style="width:${S.update.progress}%"></i></div>` : `<p>${S.update.error ? T('The update was not installed. Your version stays as it is.') + ' ' + esc(S.update.error) : T('Your settings and accounts stay as they are.')}</p>`}</div>${S.update.progress == null ? `<button class="btn" data-do="update">${T('Update now')}</button><button class="btn quiet" data-do="later">${T('Later')}</button>` : ''}</div>`;
+  if (!S.prefs.community_seen) h += `<div class="note">${icon('shield')}<div><b>${T('Share community statistics?')}</b><p>${T('The number of attacks, the loot and whether the bot is running, with a random ID. No names and no pictures.')}</p></div><button class="btn" data-do="community" data-v="1">${T('Share')}</button><button class="btn quiet" data-do="community" data-v="">${T('Don\'t share')}</button></div>`;
   return h;
 }
 // only what changed is drawn again
 function live(d) {
   if (U.page === 'home') {
-    if (d.phase || d.problem || d.update || 'community' in d || !$('#gains') || d.frame) return show();
+    if (d.phase || d.problem || d.update || 'question' in d || 'community' in d || !$('#gains') || d.frame) return show();
     if (d.doing || d.account !== undefined) { $('#headline').textContent = head(); $('#subline').textContent = sub(); }
     if (d.stats) $('#gains').innerHTML = gains();
     if (d.battles) $('#battles').innerHTML = battles(6);
@@ -366,6 +367,7 @@ const DO = {
   find: async () => { toast(t('Looking…')); try { U.found = await ask('find'); } catch (e) { fail(e); } show(); },
   use: async v => { const d = JSON.parse(v); U.found = null; await save({ EMULATOR_SELECTION: d.kind || 'other', EMULATOR_IP: d.host, EMULATOR_PORT: String(d.port) }); DO.check(); },
   fix: v => ask('fix', { what: v }).then(() => DO.check()).catch(fail),
+  answer: v => ask('answer', { yes: !!v }).catch(fail),
   update: () => ask('update').catch(fail), later: () => { S.update.hidden = true; show(); },
   lookup: async () => { try { S.update = await ask('lookup'); if (!S.update.version) toast(t('You have the newest version.')); nav(); show(); } catch (e) { fail(e); } },
   community: v => share(!!v), forgetzoom: () => ask('forgetzoom').then(() => toast(t('Done')), fail),

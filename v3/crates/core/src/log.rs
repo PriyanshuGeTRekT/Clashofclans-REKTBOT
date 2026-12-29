@@ -9,6 +9,8 @@ struct Log {
     file: Option<std::fs::File>,
     listeners: Vec<Listener>,
     recent: std::collections::VecDeque<String>,
+    /// lines written since the program started
+    count: u64,
 }
 
 fn log() -> &'static Mutex<Log> {
@@ -29,6 +31,7 @@ pub fn write(text: &str) {
                 let _ = writeln!(f, "{stamped}");
             }
             l.recent.push_back(stamped);
+            l.count += 1;
             if l.recent.len() > 5000 {
                 l.recent.pop_front();
             }
@@ -51,6 +54,17 @@ pub fn listen(f: impl Fn(&str) + Send + Sync + 'static) {
 pub fn recent(n: usize) -> Vec<String> {
     let l = lock();
     l.recent.iter().skip(l.recent.len().saturating_sub(n)).cloned().collect()
+}
+
+pub fn count() -> u64 {
+    lock().count
+}
+
+/// The lines after number `line`, and the number of the last one.
+pub fn since(line: u64) -> (Vec<String>, u64) {
+    let l = lock();
+    let new = (l.count.saturating_sub(line) as usize).min(l.recent.len());
+    (l.recent.iter().skip(l.recent.len() - new).cloned().collect(), l.count)
 }
 
 /// Start the file of this session and remove session logs older than seven days.

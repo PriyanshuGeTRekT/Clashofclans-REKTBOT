@@ -29,12 +29,40 @@ pub fn default_of(key: &str) -> Value {
     if !d.is_null() { d.clone() } else { setting(key).map(|s| s["default"].clone()).unwrap_or(Value::Null) }
 }
 
+/// "Army to use" set to the army that is trained now.
+pub const CURRENT_ARMY: i64 = 8;
+
+/// What "Only attacks" and "Only Clan Games" leave out.
+const ONLY_SKIPS: &[&str] = &[
+    "COLLECT_RESOURCES", "CLAIM_EVENT_REWARDS", "REMOVE_OBSTACLES", "TREASURY_COLLECT", "RAID_MEDALS_BUY", "HELPER_HUT_ENABLED",
+    "SUPER_TROOP_ENABLED", "AUTO_UPGRADE_BUILDINGS", "AUTO_UPGRADE_LAB", "AUTO_UPGRADE_PETS", "AUTO_UPGRADE_EQUIPMENT", "UPGRADE_WALLS",
+    "BB_ATTACKS_ENABLED", "BB_ONLY", "DONATE_ENABLED", "DONATE_ONLY", "WAR_ATTACKS_ENABLED", "RANKED_ATTACKS_ENABLED",
+    "CAPITAL_RAIDS_ENABLED", "CAPITAL_CONTRIBUTE", "FORGE_COLLECT", "FORGE_CRAFT", "SMART_ECON_IDLE_WHEN_FULL", "SMART_SPEND_AWARE",
+    "SWITCH_ON_LOOT_FULL", "SWITCH_ON_BUILDERS_BUSY",
+];
+
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Config(pub Map<String, Value>);
 
 impl Config {
     pub fn get(&self, key: &str) -> Value {
         self.0.get(key).filter(|v| !v.is_null()).cloned().unwrap_or_else(|| default_of(key))
+    }
+
+    /// These settings as the bot uses them: an "only" mode switches off what it leaves out.
+    pub fn effective(mut self) -> Config {
+        let off = |c: &mut Config, keys: &[&str]| keys.iter().for_each(|k| c.set(k, false));
+        if self.on("HOME_ATTACK_ONLY") {
+            off(&mut self, ONLY_SKIPS);
+            off(&mut self, &["CLAN_GAMES", "CG_ONLY", "BB_ROTATE", "REQUEST_DONATIONS"]);
+        } else if self.on("CLAN_GAMES") && self.on("CG_ONLY") {
+            off(&mut self, ONLY_SKIPS);
+        }
+        // Loot Maxxing can have a saved army of its own
+        if self.on("LOOTMAX_ENABLED") && self.int("LOOTMAX_ARMY_SLOT") != CURRENT_ARMY {
+            self.set("SELECTED_ARMY_SLOT", self.int("LOOTMAX_ARMY_SLOT"));
+        }
+        self
     }
 
     pub fn has(&self, key: &str) -> bool {

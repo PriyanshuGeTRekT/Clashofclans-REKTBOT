@@ -8,3 +8,5 @@ core3 = { path = "../core" }
 imgproc = { path = "../imgproc" }
 serde_json = "1"
 fastrand = "2"
+regex-lite = "0.1"
+chrono = { version = "0.4", default-features = false, features = ["clock"] }

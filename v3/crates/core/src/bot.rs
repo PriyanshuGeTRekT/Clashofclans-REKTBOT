@@ -23,6 +23,10 @@ pub struct Bot {
     pub restarts: AtomicU32,
     pub zoom: Mutex<zoom::Zoom>,
     brain: RwLock<Arc<dyn Brain>>,
+    doing: Mutex<(String, Vec<String>)>,
+    rest: Mutex<Option<(f64, String)>>,
+    /// gets every screenshot the bot takes, for the picture in the window
+    pub watcher: RwLock<Option<Box<dyn Fn(&Frame) + Send + Sync>>>,
 }
 
 impl Bot {
@@ -32,6 +36,7 @@ impl Bot {
             dev, ctl, vision, stats: Mutex::new(Stats::new(now)), cfg: RwLock::new(Arc::new(cfg)), account: Default::default(),
             timers: Default::default(), kept: Default::default(), popup_look: Mutex::new(0.0), changed: Default::default(),
             restarts: AtomicU32::new(0), zoom: Default::default(), brain: RwLock::new(Arc::new(NoBrain)),
+            doing: Default::default(), rest: Default::default(), watcher: Default::default(),
         }
     }
 
@@ -49,8 +54,9 @@ impl Bot {
         self.cfg.read().unwrap().clone()
     }
 
+    /// Use these settings from now on, with what the "only" modes leave out switched off.
     pub fn set_cfg(&self, cfg: Config) {
-        *self.cfg.write().unwrap() = Arc::new(cfg);
+        *self.cfg.write().unwrap() = Arc::new(cfg.effective());
         self.tell_changed();
     }
 
@@ -63,6 +69,51 @@ impl Bot {
         let mut c = (*self.cfg()).clone();
         c.set(key, v);
         self.set_cfg(c);
+    }
+
+    /// Say in a few words what the bot is doing now; {0} stands for the first of `args`. Shown in the window.
+    pub fn doing(&self, text: &str, args: &[&str]) {
+        let new = (text.to_string(), args.iter().map(|a| a.to_string()).collect::<Vec<_>>());
+        let mut d = self.doing.lock().unwrap();
+        if *d != new {
+            *d = new;
+            drop(d);
+            self.tell_changed();
+        }
+    }
+
+    pub fn doing_now(&self) -> (String, Vec<String>) {
+        self.doing.lock().unwrap().clone()
+    }
+
+    /// Close the game and leave it closed for a while. Stop and "Run recovery" end it early. The game has to be started
+    /// again afterwards.
+    pub fn rest(&self, seconds: f64, why: &str) -> Res<()> {
+        let end = self.now() + seconds;
+        let clock = chrono::Local::now() + chrono::Duration::milliseconds((seconds * 1000.0) as i64);
+        say!("[SCHEDULE] {why}: closing Clash of Clans until {}", clock.format("%H:%M"));
+        self.close_game();
+        *self.rest.lock().unwrap() = Some((end, why.to_string()));
+        self.tell_changed();
+        let waited = loop {
+            let left = end - self.now();
+            if left <= 0.0 {
+                break Ok(());
+            }
+            if let Err(e) = self.pause_point().and_then(|_| self.wait(left.min(5.0))) {
+                break Err(e);
+            }
+        };
+        *self.rest.lock().unwrap() = None;
+        self.tell_changed();
+        waited?;
+        say!("[SCHEDULE] Resuming");
+        Ok(())
+    }
+
+    /// Until when the bot rests, and why.
+    pub fn resting(&self) -> Option<(f64, String)> {
+        self.rest.lock().unwrap().clone()
     }
 
     fn tell_changed(&self) {
@@ -88,6 +139,12 @@ impl Bot {
 
     pub fn next_time(&self, timer: &str) -> f64 {
         self.timers.lock().unwrap().get(&(timer.into(), self.account())).copied().unwrap_or(0.0)
+    }
+
+    /// The earliest time of all timers of this account whose name begins like this.
+    pub fn next_like(&self, start: &str) -> Option<f64> {
+        let me = self.account();
+        self.timers.lock().unwrap().iter().filter(|((name, who), _)| *who == me && name.starts_with(start)).map(|(_, at)| *at).reduce(f64::min)
     }
 
     pub fn later(&self, timer: &str, seconds: f64) {
@@ -162,7 +219,7 @@ impl Bot {
     /// A new screenshot. Error windows of the game are dealt with here, wherever the bot is.
     pub fn grab(&self) -> Res<Frame> {
         self.ctl.check()?;
-        let f = Frame::new(self.dev.screenshot()?);
+        let f = self.grab_plain()?;
         let now = self.now();
         let look = {
             let mut t = self.popup_look.lock().unwrap();
@@ -181,7 +238,11 @@ impl Bot {
     /// A screenshot without the look for error windows.
     pub fn grab_plain(&self) -> Res<Frame> {
         self.ctl.check()?;
-        Ok(Frame::new(self.dev.screenshot()?))
+        let f = Frame::new(self.dev.screenshot()?);
+        if let Some(w) = &*self.watcher.read().unwrap() {
+            w(&f);
+        }
+        Ok(f)
     }
 
     /// Look for a picture on a new screenshot.

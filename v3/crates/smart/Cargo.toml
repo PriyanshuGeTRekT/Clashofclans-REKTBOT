@@ -1,5 +1,6 @@
 [package]
 name = "smart"
+description = "The optional smart features of Clash Rekt Bot: loot rules, schedule, phone remote, replay, statistics"
 version.workspace = true
 edition.workspace = true
 
@@ -8,3 +9,8 @@ core3 = { path = "../core" }
 imgproc = { path = "../imgproc" }
 serde_json = "1"
 fastrand = "2"
+chrono = { version = "0.4", default-features = false, features = ["clock"] }
+regex-lite = "0.1"
+# TLS with ring and the certificates of the computer; no OpenSSL
+ureq = { version = "3", default-features = false, features = ["rustls-no-provider", "platform-verifier"] }
+rustls = { version = "0.23", default-features = false, features = ["std", "ring", "tls12"] }

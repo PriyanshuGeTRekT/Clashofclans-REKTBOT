@@ -1,0 +1,29 @@
+[package]
+name = "app"
+description = "Clash Rekt Bot: the program with its window"
+version.workspace = true
+edition.workspace = true
+
+[[bin]]
+name = "ClashRektBot"
+path = "src/main.rs"
+
+[dependencies]
+core3 = { path = "../core" }
+imgproc = { path = "../imgproc" }
+attack = { path = "../attack" }
+village = { path = "../village" }
+chores = { path = "../chores" }
+clan = { path = "../clan" }
+smart = { path = "../smart" }
+host = { path = "../host" }
+serde_json = { version = "1", features = ["preserve_order"] }
+chrono = { version = "0.4", default-features = false, features = ["clock"] }
+getrandom = "0.4"
+open = "5"
+wry = "0.58"
+tao = "0.38"
+tray-icon = "0.27"
+
+[target.'cfg(windows)'.dependencies]
+windows-registry = "0.6"

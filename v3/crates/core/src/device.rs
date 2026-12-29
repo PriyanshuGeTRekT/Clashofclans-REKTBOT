@@ -35,6 +35,8 @@ pub struct Adb {
     ctl: Arc<Control>,
     target: Mutex<Target>,
     pub(crate) helper: Mutex<crate::gesture::Helper>,
+    /// tells whether the window of the emulator is closed, so that nobody waits for it
+    pub gone: std::sync::RwLock<Option<Box<dyn Fn() -> bool + Send + Sync>>>,
 }
 
 #[derive(Clone, Default)]
@@ -152,7 +154,7 @@ fn port_fits(serial: &str, port: &str) -> bool {
 impl Adb {
     pub fn new(ctl: Arc<Control>, host: &str, port: &str) -> Adb {
         let host = if host.trim().is_empty() { "127.0.0.1" } else { host.trim() };
-        Adb { ctl, target: Mutex::new(Target { host: host.into(), port: port.trim().into(), serial: None }), helper: Default::default() }
+        Adb { ctl, target: Mutex::new(Target { host: host.into(), port: port.trim().into(), serial: None }), helper: Default::default(), gone: Default::default() }
     }
 
     pub fn set_port(&self, port: &str) {
@@ -244,6 +246,11 @@ impl Adb {
                 self.pause(1.0)?;
                 start_server();
                 restarted = true;
+            }
+            // its window was closed: waiting for it is no use
+            if start.elapsed().as_secs() > 10 && self.gone.read().unwrap().as_ref().is_some_and(|gone| gone()) {
+                say!("[ADB] The emulator is not open any more");
+                return Ok(false);
             }
             self.pause(3.0)?;
         }

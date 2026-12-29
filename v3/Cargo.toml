@@ -9,6 +9,7 @@ license-file = "../LICENSE.txt"
 
 [profile.dev]
 opt-level = 2
+debug = "line-tables-only"
 
 [profile.release]
 opt-level = 3
