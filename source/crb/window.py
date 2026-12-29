@@ -1401,11 +1401,11 @@ class MainWindow(ResponsiveWindowMixin, QMainWindow):
             adb._CACHED_TARGET = serial
             size = adb.check_screen_size()
             running = adb.is_app_running('com.supercell.clashofclans')
-            home = None
+            home = picture = None
             if running:                              # home screen recognised? (checks the update's UI)
                 try:
                     from vision import Vision
-                    home = Vision().is_home_village()
+                    home, picture = startup.check_home(Vision(), str(resolve_writable_path('logs')))
                 except Exception:
                     home = None
             installed = 'package:com.supercell.clashofclans' in adb.adb_target(
@@ -1425,6 +1425,8 @@ class MainWindow(ResponsiveWindowMixin, QMainWindow):
                 parts.append(tr('Home village: ') + (tr('✓ recognised.') if home else
                                                  tr('✗ not recognised - go to your village (close any window) '
                                                     'and test again; if it stays ✗, see README > Updates.')))
+            if picture:
+                parts.append(tr('Is the game set to English? What the bot sees is saved in {0}.').format(picture))
             return ' '.join(parts)
 
         def done(result):

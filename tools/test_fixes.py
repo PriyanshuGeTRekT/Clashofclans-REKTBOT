@@ -760,6 +760,156 @@ class Farming(unittest.TestCase):
             self.assertEqual((result, len(game.log), len(set(game.chosen)) <= 1), ('PLAYED', 1, True), log)
 
 
+class ConnectionTest(unittest.TestCase):
+    """"Home village not recognised" leaves a picture of what the bot sees."""
+    def test_picture(self):
+        with tempfile.TemporaryDirectory() as folder:
+            vision = types.SimpleNamespace(is_home_village=lambda: False, grab=lambda: np.zeros((90, 160, 3), np.uint8))
+            home, path = startup.check_home(vision, os.path.join(folder, 'logs'))
+            self.assertFalse(home)
+            self.assertEqual(cv2.imread(path).shape, (90, 160, 3))
+            vision.is_home_village = lambda: True
+            self.assertEqual(startup.check_home(vision, folder), (True, None))
+
+
+class NewBuildings(unittest.TestCase):
+    """Issue 55: a row marked "New" is placed with the tick; nothing else is ever confirmed."""
+    @staticmethod
+    def menu(new=True, cost=(255, 255, 255)):
+        screen = np.full((900, 1600, 3), 40, np.uint8)
+        for i in range(2):
+            y = 90 + 120 * i
+            screen[y:y + 90, 1180:1596] = (100, 132, 174)
+            colour = (60, 250, 170) if new and i == 0 else (255, 255, 255)
+            cv2.putText(screen, 'X-Bow', (1245, y + 30), cv2.FONT_HERSHEY_SIMPLEX, .9, colour, 3)
+            cv2.putText(screen, 'New', (1245, y + 60), cv2.FONT_HERSHEY_SIMPLEX, .7, colour, 2)
+            cv2.putText(screen, '3520', (1460, y + 60), cv2.FONT_HERSHEY_SIMPLEX, .8, cost, 3)
+        return screen
+
+    @staticmethod
+    def pair(tick=(60, 200, 90), x=700, both=True):
+        screen = np.full((900, 1600, 3), (70, 150, 120), np.uint8)
+        cv2.rectangle(screen, (x - 4, 296), (x + 74, 374), (20, 40, 30), -1)          # the game outlines its buttons
+        cv2.rectangle(screen, (x, 300), (x + 70, 370), (40, 40, 230), -1)
+        cv2.line(screen, (x + 20, 320), (x + 50, 350), (255, 255, 255), 9)
+        cv2.line(screen, (x + 50, 320), (x + 20, 350), (255, 255, 255), 9)
+        if both:
+            cv2.rectangle(screen, (x + 126, 296), (x + 204, 374), (20, 40, 30), -1)
+            cv2.rectangle(screen, (x + 130, 300), (x + 200, 370), tick, -1)
+            cv2.line(screen, (x + 145, 335), (x + 160, 352), (255, 255, 255), 9)
+            cv2.line(screen, (x + 160, 352), (x + 187, 317), (255, 255, 255), 9)
+        return screen
+
+    def play(self, frames, free=2, builders=(2, 1)):
+        import new_buildings
+        import upgrades
+        taps, vision = [], types.SimpleNamespace(grab=lambda: frames[0] if len(frames) == 1 else frames.pop(0))
+        counts = list(builders)
+        with mock.patch.object(new_buildings, 'tap', lambda *p: taps.append(p)), \
+                mock.patch.object(new_buildings, 'swipe'), mock.patch.object(new_buildings.time, 'sleep'), \
+                mock.patch.object(new_buildings.cv2, 'imwrite'), mock.patch.object(upgrades, 'open_menu', return_value=True), \
+                mock.patch.object(upgrades, 'close_menu'), mock.patch.dict(new_buildings._state, skip=set()), \
+                mock.patch.object(new_buildings.os, 'makedirs'), \
+                mock.patch.object(upgrades, '_free_count', side_effect=lambda *a: counts.pop(0) if len(counts) > 1 else counts[0]), \
+                contextlib.redirect_stdout(io.StringIO()):
+            return new_buildings.place(vision, 'builders', free), taps
+
+    def test_places_it_with_the_tick(self):
+        done, taps = self.play([self.menu(), self.pair(), self.menu(new=False)], free=1)
+        self.assertEqual(done, 1)
+        self.assertTrue(any(abs(x - 865) < 6 and abs(y - 335) < 6 for x, y in taps), taps)
+
+    def test_spot_not_free(self):
+        done, taps = self.play([self.menu(), self.pair(tick=(140, 140, 140)), self.pair(tick=(140, 140, 140)), self.menu(new=False)])
+        self.assertEqual(done, 0)
+        self.assertTrue(any(abs(x - 735) < 6 and abs(y - 335) < 6 for x, y in taps), taps)       # the X
+        self.assertFalse(any(abs(x - 865) < 20 and abs(y - 335) < 20 for x, y in taps), taps)
+
+    def test_nothing_else_is_confirmed(self):
+        import new_buildings
+        window = np.full((900, 1600, 3), 60, np.uint8)       # a window: red X in its corner, wide green button below
+        cv2.rectangle(window, (1100, 200), (1160, 260), (40, 40, 230), -1)
+        cv2.line(window, (1115, 215), (1145, 245), (255, 255, 255), 8)
+        cv2.rectangle(window, (650, 560), (950, 660), (60, 200, 90), -1)
+        cv2.putText(window, '120', (740, 625), cv2.FONT_HERSHEY_SIMPLEX, 1.4, (255, 255, 255), 5)
+        self.assertIsNone(new_buildings.find_pair(window))
+        self.assertIsNone(new_buildings.find_pair(self.pair(both=False)))
+
+    def test_too_expensive_or_not_new(self):
+        for frame in (self.menu(cost=(90, 90, 250)), self.menu(new=False)):
+            self.assertEqual(self.play([frame])[0], 0)
+
+    def test_upgrades_leave_new_rows_alone(self):
+        import upgrades
+        opened, vision = [], types.SimpleNamespace(grab=lambda: self.menu())
+        with mock.patch.object(upgrades, 'open_menu', return_value=True), mock.patch.object(upgrades, 'close_menu'), \
+                mock.patch.object(upgrades, 'tap'), mock.patch.object(upgrades, 'swipe'), \
+                mock.patch.object(upgrades.time, 'sleep'), mock.patch.object(upgrades, '_free_count', return_value=1), \
+                mock.patch.object(upgrades, '_try_card', side_effect=lambda v, s, card, *a: opened.append(card[0]) or True), \
+                mock.patch.dict(upgrades._state, next_run={}, skip_rows=set(), halt_tabs={}), \
+                contextlib.redirect_stdout(io.StringIO()):
+            upgrades.run_tab(vision, {}, 'builders', 1)
+        self.assertEqual(opened, [210])
+
+
+class Treasury(unittest.TestCase):
+    """Issue 58: the Clan Castle Treasury is collected when it is full enough and there is room for it."""
+    @staticmethod
+    def window(share):
+        screen = np.full((900, 1600, 3), 225, np.uint8)
+        for y1, y2 in ((226, 262), (300, 334), (380, 414)):
+            screen[y1:y2, 790:1257] = 90
+            screen[y1 + 14:y2 - 4, 790:790 + int(467 * share)] = (40, 190, 90)
+        screen[610:705, 695:930] = (50, 200, 110)
+        return screen
+
+    def play(self, share, storages, cfg=None):
+        import treasury
+        taps, state = [], {'open': True}
+        vision = types.SimpleNamespace(grab=lambda: self.window(share if state['open'] else 0),
+                                       get_loot_bar_fill_ratios=lambda: storages, find_okay_button=lambda: None)
+
+        def tap(x, y):
+            taps.append((x, y))
+            if 600 < y < 710:
+                state['open'] = False
+        with mock.patch.object(treasury, 'tap', tap), mock.patch.object(treasury, '_open', lambda v: self.window(share)), \
+                mock.patch.object(treasury, '_is_open', lambda v, s: state['open']), \
+                mock.patch.object(treasury.time, 'sleep'), mock.patch.object(treasury, '_save', return_value='x'), \
+                mock.patch.dict(treasury._state), contextlib.redirect_stdout(io.StringIO()):
+            return treasury.run(vision, {'TREASURY_COLLECT': True, **(cfg or {})}), taps
+
+    def test_reads_the_bars(self):
+        import treasury
+        for share in (0, .31, .9, 1):
+            for value in treasury.fill(self.window(share)):
+                self.assertAlmostEqual(value, share, delta=.01)
+
+    def test_collects(self):
+        done, taps = self.play(.95, {'gold': .5, 'elixir': .6})
+        self.assertTrue(done)
+        self.assertTrue(any(abs(x - 812) < 10 and abs(y - 657) < 10 for x, y in taps), taps)
+        self.assertTrue(self.play(.35, {'gold': .5, 'elixir': .6}, {'TREASURY_MIN_FILL': 30})[0])
+
+    def test_leaves_it(self):
+        for share, storages in ((.6, {'gold': .1, 'elixir': .1}), (1, {'gold': .5, 'elixir': .9}), (1, {})):
+            done, taps = self.play(share, storages)
+            self.assertFalse(done)
+            self.assertFalse([p for p in taps if 600 < p[1] < 710 and p[0] < 1000], taps)
+
+    def test_remembers_the_castle(self):
+        import collect
+        import treasury
+        with tempfile.TemporaryDirectory() as folder, \
+                mock.patch.object(treasury, 'PLACES_FILE', os.path.join(folder, 'logs', 'castle.json')), \
+                mock.patch.object(collect, '_find_all', return_value=[(376, 238)]) as label:
+            vision = types.SimpleNamespace(grab=lambda: None)
+            self.assertEqual(treasury._candidates(vision), [(385, 285)])
+            treasury._remember((385, 285))
+            label.return_value = []
+            self.assertEqual(treasury._candidates(vision), [(385, 285)])
+
+
 class SeveralAccounts(unittest.TestCase):
     """Issue 20: chores had one timer for all accounts, so only the first account that was due got them."""
     def test_every_account_gets_its_chores(self):
@@ -771,7 +921,9 @@ class SeveralAccounts(unittest.TestCase):
         import rewards
         import supertroop
         main = types.SimpleNamespace(active_profiles=['A', 'B'], current_profile_index=0)
-        chores = [(m, 'next_run') for m in (capital, collect, donate, helperhut, obstacles, rewards, supertroop)]
+        import treasury
+        chores = [(m, 'next_run') for m in (capital, collect, donate, helperhut, obstacles, rewards, supertroop,
+                                            treasury)]
         chores.append((builder_base, 'next_visit'))
         with contextlib.ExitStack() as stack:
             stack.enter_context(mock.patch.dict(sys.modules, {'main': main}))

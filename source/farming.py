@@ -27,6 +27,7 @@ import capital
 import donate
 import rewards
 import obstacles
+import treasury
 import forge
 import supertroop
 import helperhut
@@ -101,7 +102,8 @@ def _battle_timeout_snapshot(vision):
 
 # What "Only play for Clan Games" leaves out.
 CG_ONLY_SKIPS = (
-    'COLLECT_RESOURCES', 'CLAIM_EVENT_REWARDS', 'REMOVE_OBSTACLES', 'HELPER_HUT_ENABLED', 'SUPER_TROOP_ENABLED',
+    'COLLECT_RESOURCES', 'CLAIM_EVENT_REWARDS', 'REMOVE_OBSTACLES', 'TREASURY_COLLECT', 'HELPER_HUT_ENABLED',
+    'SUPER_TROOP_ENABLED',
     'AUTO_UPGRADE_BUILDINGS', 'AUTO_UPGRADE_LAB', 'AUTO_UPGRADE_PETS', 'AUTO_UPGRADE_EQUIPMENT', 'UPGRADE_WALLS',
     'BB_ATTACKS_ENABLED', 'BB_ONLY', 'DONATE_ENABLED', 'DONATE_ONLY', 'WAR_ATTACKS_ENABLED', 'RANKED_ATTACKS_ENABLED',
     'CAPITAL_RAIDS_ENABLED', 'CAPITAL_CONTRIBUTE', 'FORGE_COLLECT', 'FORGE_CRAFT', 'SMART_ECON_IDLE_WHEN_FULL',
@@ -394,7 +396,7 @@ def run_farming(adb, vision, stats, active_config, pause_if_needed,
             # Village-object chores need the reference zoom (zoomnorm.py: ~6 s on sceneries that zoom
             # out further); a plain zoom-out is enough when none of them is due.
             if (collect.due(cfg) or helperhut.due(cfg) or supertroop.due(cfg) or obstacles.due(cfg)
-                    or forge.due(cfg)):
+                    or forge.due(cfg) or treasury.due(cfg)):
                 zoom_out_home(vision)
             else:
                 zoom_out()
@@ -407,6 +409,8 @@ def run_farming(adb, vision, stats, active_config, pause_if_needed,
                 supertroop.run(vision, cfg)
             if obstacles.due(cfg):                # new: remove obstacles
                 obstacles.run(vision, cfg)
+            if treasury.due(cfg):                 # NEW (29 Dec, issue 58): the Clan Castle Treasury
+                treasury.run(vision, cfg)
             if rewards.due(cfg):                  # new: claim free event rewards
                 rewards.run(vision, cfg)
             if donate.due(cfg):                   # new: donate to clan requests

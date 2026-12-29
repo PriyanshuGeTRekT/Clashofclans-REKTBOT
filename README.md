@@ -38,14 +38,23 @@ Automating Clash of Clans is against Supercell's Terms of Service, and accounts 
 
 Farming loot, emptying collectors, keeping builders and the lab busy and answering clan requests is the same handful of taps, hour after hour. Clash Rekt Bot does that routine for you in an Android emulator: it searches for bases with the loot you want, attacks them, looks after the village and the Builder Base, and shows you what it earned. Everything that **spends resources** is **off** until you turn it on.
 
-## What changed in [2.1.35](https://github.com/PriyanshuGeTRekT/Clashofclans-REKTBOT/releases/tag/v2.1.35)
+## What changed in [2.1.36](https://github.com/PriyanshuGeTRekT/Clashofclans-REKTBOT/releases/tag/v2.1.36)
+
+- **Collect the Clan Castle Treasury** by itself, once it is as full as you want. Off until you turn it on.
+- **Place new buildings first,** before any upgrade. Off until you turn it on.
+
+**"Home village: not recognised"** in the connection test now asks about the game language and saves a picture of what the bot sees.
+
+Both features are new and not proven in a live game yet, so please watch them the first time and tell us how it went.
+
+From 2.1.35, released the same day:
 
 - **Event troops are used right away,** also ones the bot has never seen, such as the Cookie P.E.K.K.A.
 - **Minimum loot is a real minimum again.** Snow next to the numbers no longer adds a digit, and nothing overrides the minimums any more, except when there is too little gold to keep searching.
 - **Builder Base troops** find a place when the base reaches the edge of the map.
 - **Several accounts:** every account has its own timers for collecting, donating, obstacles, raids and the other chores.
 - **Raid spells** go on buildings by themselves.
-- **2.1.34 installed with the Windows installer?** That installer came without the text reader (Tesseract). Run the 2.1.35 installer once over your copy; your settings stay.
+- **2.1.34 installed with the Windows installer?** That installer came without the text reader (Tesseract). Run the newest installer once over your copy; your settings stay.
 
 All versions are in the [changelog](CHANGELOG.md).
 
@@ -182,7 +191,7 @@ After changing the resolution or DPI, **restart the emulator**.
 | **50% Loot Maxxing** | One switch for fast 1-star loot attacks: 50% damage gives the star, the star gives the loot bonus, and the battle ends in about 15 seconds instead of 3 minutes. Every troop, spell, hero and siege machine goes in, and every attack is varied. [More below.](#50-loot-maxxing) |
 | **Farming attacks** | Searches for bases with the loot you want and attacks them with your chosen strategy: Electro Dragons, Dragons + Riders, Valkyrie Quake, Super Minions, Super Barbarians, BArch/Goblins, Thrower Smash or any MyBot/PHMOD-style CSV script. It uses the strategy that matches the army you actually trained. |
 | **Every card used** | Whatever the strategy didn't place itself is used for what it is. Troops go in by role (tanks first, then wall breakers, air and melee troops, swarms, ranged troops, healers last), the siege machine from the side nearest the Town Hall, and every spell at its own moment: Rage, Haste and Heal on the troops as they move in, Freeze, Poison and the like just ahead of them, Earthquake and Lightning on the core, Clone on the troops right after they go in, Revive late. The whole battle bar, every page of a scrolling bar, is checked again about every 20 seconds, so troops and spells a reward or an event adds during the battle are used too. Hero abilities that can be used several times in one battle are used again whenever they are ready. (50% Loot Maxxing places its own cards.) |
-| **Village chores** | Collects resources and the loot cart, claims free event rewards, removes obstacles (trees, bushes, trunks and stumps, also with snow on them; no builder needed), and runs building, hero, lab, pet, equipment and wall upgrades. You can tick exactly which buildings, heroes, research, pets, equipment and wall levels may be upgraded. Walls start when a storage is 90% full, or at the percentage you set. It also handles the Helper Hut and keeps Super Troops boosted. |
+| **Village chores** | Collects resources and the loot cart, claims free event rewards, removes obstacles (trees, bushes, trunks and stumps, also with snow on them; no builder needed), collects the Clan Castle Treasury when it is full enough, places new buildings, and runs building, hero, lab, pet, equipment and wall upgrades. You can tick exactly which buildings, heroes, research, pets, equipment and wall levels may be upgraded. Walls start when a storage is 90% full, or at the percentage you set. It also handles the Helper Hut and keeps Super Troops boosted. |
 | **Builder Base** | Builder Base battles on a timer, or a **Builder Base only** mode, plus Builder Base upgrades and walls. The troops can go down on one side or around the base, and their abilities can be used a set time later. An optional quick-battle mode drops one troop and surrenders, for fast visits. |
 | **Donation-only mode** | No attacks: the bot keeps the clan chat open and donates the moment a request appears (Clan & Events → Donations). |
 | **Donate what is asked for** | When a clan request names the troops and spells it wants, the bot gives exactly those; other requests get your own "What to donate" list (Clan & Events → Donations). In that list a count of `max` (for example `troop_valkyrie:max`) gives as many as the request takes, whatever the castle size. Between attacks the bot looks for requests every 5 minutes, or as often as you set (**Look for requests every**); the dashboard counts what was donated. |
@@ -382,7 +391,7 @@ Everything that spends resources is off until you turn it on. The bot never taps
 Yes. All four looks of Town Hall 19 are recognised since 2.1.27, both in attacks and in your own village. See [Game updates](#game-updates).
 
 **Does the game have to be in English?**
-Yes. The bot reads English text on the game's buttons. The app itself can be shown in 14 languages.
+Yes. The bot reads English text on the game's buttons. The app itself can be shown in 24 languages.
 
 **Do I need to install Python?**
 No. The first start downloads its own copy of Python 3.12 into the app's folder.

@@ -18,6 +18,7 @@ import cv2
 import numpy as np
 
 from adb import swipe, tap
+from new_buildings import is_new
 from smart import planner, upgrade_names
 
 BUILD_BUTTON = (1495, 800)
@@ -377,6 +378,18 @@ def _try_verified_upgrade(vision, window, signature, kind, dry_run, free_before,
 def run_tab(vision, cfg, kind, free=None, dry_run=False):
     """Start up to `free` upgrades from one tab. Returns how many were started. With "Heroes first" or
     "Town Hall first" the list is read once for those alone, then for everything else."""
+    placed = 0
+    if cfg.get('PLACE_NEW_BUILDINGS') and kind in ('builders', 'bb_builders') and not dry_run:   # issue 55
+        import new_buildings
+        placed = new_buildings.place(vision, kind, MAX_PER_RUN if free is None else min(free, MAX_PER_RUN))
+        free = None if free is None else free - placed
+        if placed >= MAX_PER_RUN or (free is not None and free <= 0):
+            _state['next_run'][_timer(cfg, kind)] = time.time() + planner.interval(cfg, INTERVAL_SECONDS)
+            return placed
+    return placed + _run_ordered(vision, cfg, kind, free, dry_run)
+
+
+def _run_ordered(vision, cfg, kind, free, dry_run):
     first = planner.first_names(cfg, kind)
     if not first or dry_run:
         return _run_tab(vision, cfg, kind, free, dry_run)
@@ -412,6 +425,8 @@ def _run_tab(vision, cfg, kind, free=None, dry_run=False):
     max_scrolls = MAX_SCROLLS_CHOSEN if chosen_only else MAX_SCROLLS
     for _scroll in range(max_scrolls + 4):
         for card in planner.order_cards(cfg, screen, find_cards(screen)):
+            if kind in ('builders', 'bb_builders') and is_new(screen, card):
+                continue             # not an upgrade: a tap would start placing it (new_buildings.py)
             key_y = (scrolled, card[0] // 20)
             if (not card_affordable(screen, card) or key_y in tried_y
                     or (_account(), _signature(screen, card)) in _state['skip_rows']

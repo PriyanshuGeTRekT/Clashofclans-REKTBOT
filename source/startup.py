@@ -829,3 +829,17 @@ def enforce_emulator_config(emulator_key=None):
     if key == 'other':
         return True
     return False
+
+def check_home(vision, folder):
+    """(recognised, picture) for the connection test. NEW (29 Dec 2026): three people wrote "not recognised" and
+    nobody could tell why. The picture shows what the bot sees: another language, a window, a black screen."""
+    if vision.is_home_village():
+        return True, None
+    import cv2
+    path = os.path.join(folder, 'home_not_recognised.png')
+    try:
+        os.makedirs(folder, exist_ok=True)
+        return False, path if cv2.imwrite(path, vision.grab()) else None
+    except Exception as e:
+        print(f'[CRB] The picture could not be saved: {e}')
+        return False, None

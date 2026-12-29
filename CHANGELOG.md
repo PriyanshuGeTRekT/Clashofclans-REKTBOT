@@ -6,6 +6,19 @@ Under *Fixed*, an entry usually names the problem that was fixed. The newest ver
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [2.1.36] - 2026-12-29
+
+### Added
+- **Collect the Clan Castle Treasury** (Village, off by default). Once an hour the bot looks into the Treasury and collects it when it is as full as you chose (90 % at first) and gold and elixir have room for it ([#58](https://github.com/PriyanshuGeTRekT/Clashofclans-REKTBOT/issues/58)). Read and played through on real screens; pressing Collect has not been tried in a live game yet.
+- **Place new buildings first** (Village, off by default). Buildings marked "New" in the Build menu go before every upgrade, at home and on the Builder Base. The bot only presses the green tick next to a red X, and cancels when the spot is not free ([#55](https://github.com/PriyanshuGeTRekT/Clashofclans-REKTBOT/issues/55)). The rows are recognised on real screens; placing itself has not been tried in a live game yet.
+
+### Improved
+- When **Test connection** does not recognise the home village, it asks whether the game is in English and saves a picture of what the bot sees (`logs/home_not_recognised.png`).
+
+### Fixed
+- The upgrade chore tapped buildings marked "New" as if they were upgrades, which started placing them and then left again. It leaves them alone now.
+- The text for "Remove obstacles" still said up to 3 per visit. It is 10 since 2.1.35.
+
 ## [2.1.35] - 2026-12-29
 
 ### Added
@@ -441,6 +454,7 @@ Choosing upgrades and wall levels, waves, Town Hall counts and the narrow menu s
 - Installers for Windows, macOS and Linux.
 - More reliable: reconnects when the emulator drops, restarts a frozen emulator, Stop is instant and safe.
 
+[2.1.36]: https://github.com/PriyanshuGeTRekT/Clashofclans-REKTBOT/releases/tag/v2.1.36
 [2.1.35]: https://github.com/PriyanshuGeTRekT/Clashofclans-REKTBOT/releases/tag/v2.1.35
 [2.1.34]: https://github.com/PriyanshuGeTRekT/Clashofclans-REKTBOT/releases/tag/v2.1.34
 [2.1.33]: https://github.com/PriyanshuGeTRekT/Clashofclans-REKTBOT/releases/tag/v2.1.33

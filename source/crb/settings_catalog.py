@@ -362,12 +362,22 @@ SETTINGS = [
        'Every 3 h opens the Events window and claims free rewards.',
        widget="pro_widgets['CLAIM_EVENT_REWARDS']", saved_by='update_pro_features'),
     _s('REMOVE_OBSTACLES', 'Remove obstacles (templates in templates/obstacles)', 'bool', False, P, 'Pro: Village',
-       'Every 30 minutes, removes up to 3 trees, bushes or trunks. No builder is needed. Event decorations are left alone.',
+       'Every 30 minutes, removes up to 10 trees, bushes or trunks. No builder is needed. Event decorations are left alone.',
        widget="pro_widgets['REMOVE_OBSTACLES']", saved_by='update_pro_features'),
     # Auto Upgrades
     _s('AUTO_UPGRADE_BUILDINGS', 'Buildings and heroes (free builders)', 'bool', False, P, 'Pro: Auto Upgrades (first affordable upgrade in the game Build menu list)',
        'Every 30 min starts the first affordable building/hero upgrade(s) in the Build menu with free builders (max 3 per run).',
        widget="pro_widgets['AUTO_UPGRADE_BUILDINGS']", saved_by='update_pro_features'),
+    _s('TREASURY_COLLECT', 'Collect the Clan Castle Treasury', 'bool', False, P, 'Pro: Village',
+       'Once an hour, looks into the Treasury (star bonus and war loot) and collects it when it is full enough '
+       'and gold and elixir have room for it.'),
+    _s('TREASURY_MIN_FILL', 'Treasury at least this full (%)', 'int', 90, P, 'Pro: Village',
+       'Lower collects earlier, for example after a few star bonuses.',
+       depends_on='TREASURY_COLLECT', min=5, max=100, step=5),
+    _s('PLACE_NEW_BUILDINGS', 'Place new buildings first', 'bool', False, P, 'Pro: Auto Upgrades (first affordable upgrade in the game Build menu list)',
+       'Buildings you can have but have not placed yet go before every upgrade, on the spot the game suggests. '
+       'Spends resources and needs a free builder. Also on the Builder Base when its upgrades are on.',
+       depends_on={'any': ['AUTO_UPGRADE_BUILDINGS', 'BB_AUTO_UPGRADE']}),
     _s('AUTO_UPGRADE_KEEP_BUILDERS', 'Keep this many builders free (e.g. for walls)', 'int', 0, P, 'Pro: Auto Upgrades (first affordable upgrade in the game Build menu list)',
        'Builders reserved (not used) by building auto-upgrades.',
        depends_on={'any': ['AUTO_UPGRADE_BUILDINGS', 'FORGE_CRAFT']},
