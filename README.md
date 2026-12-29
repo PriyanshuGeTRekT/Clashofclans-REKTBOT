@@ -131,7 +131,7 @@ The pictures show made-up numbers and account names.
 
 These are the setups version 2 was tested on. **Version 3 was tested on saved screens and in simulated games so far, not in the live game.**
 
-Everything in this README was built and tested on exactly this setup. Matching it is the surest way to get the same results.
+Matching the first one is the surest way to get the same results.
 
 | | Version / setting |
 |---|---|
