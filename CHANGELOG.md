@@ -11,6 +11,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ### Added
 - Optional experimental Town Hall level diagnostics, off by default. It compares an already detected Town Hall against the existing bundled TH1-TH19 artwork and logs a candidate, score and separation margin. Targeting, attack filters, learning and dashboard counters are unchanged. Synthetic/reference tests are not proof of live-game accuracy.
 
+### Security
+- The web page (Smart, off by default): without a password, another website open in the same browser could press Start, Stop, Pause or Back off, and under certain conditions read the log and the emulator picture. Requests from other websites and under foreign names are refused now, and the page can't be shown inside another one.
+
 ## [2.1.36] - 2026-12-29
 
 ### Added

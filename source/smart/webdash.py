@@ -3,6 +3,8 @@
 # A tiny built-in web server showing the bot's status, the emulator screen and the log, with
 # Start / Pause / Resume / Stop / Back off buttons. By default it only answers on this computer
 # (127.0.0.1). Opening it to the home network needs a password, which every request must carry.
+# Other websites open in the same browser can send requests to this computer too, so only the page itself
+# may use the buttons, the log and the picture, and without a password only under this computer's own name.
 # `run_bot.py --headless` starts the bot with no window and this page as its only face.
 import hmac
 import json
@@ -13,6 +15,7 @@ from urllib.parse import parse_qs, urlparse
 from smart import service
 
 _server = {'obj': None, 'password': ''}
+OWN_NAMES = ('127.0.0.1', 'localhost', '::1')
 
 PAGE = '''<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Clash Rekt Bot</title><style>
@@ -51,6 +54,26 @@ class Handler(BaseHTTPRequestHandler):
         given = (query.get('t') or [''])[0]
         return hmac.compare_digest(given.encode(), password.encode())
 
+    def _own_name(self):
+        """Called by this computer's own name? A website can point its own name at 127.0.0.1, and the browser then
+        takes the two for the same page."""
+        try:
+            return urlparse('//' + (self.headers.get('Host') or '')).hostname in OWN_NAMES
+        except ValueError:
+            return False
+
+    def _from_other_site(self):
+        """Did a page of another website send this? Browsers say so; scripts such as curl send neither header."""
+        if self.headers.get('Sec-Fetch-Site', 'same-origin') not in ('same-origin', 'none'):
+            return True
+        origin = self.headers.get('Origin')
+        if origin is None:
+            return False
+        try:
+            return urlparse(origin).netloc.lower() != (self.headers.get('Host') or '').lower()
+        except ValueError:
+            return True
+
     def _send(self, code, body, ctype='text/plain; charset=utf-8'):
         if isinstance(body, str):
             body = body.encode('utf-8')
@@ -58,6 +81,9 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header('Content-Type', ctype)
         self.send_header('Content-Length', str(len(body)))
         self.send_header('Cache-Control', 'no-store')
+        self.send_header('X-Frame-Options', 'DENY')              # not inside another page (hidden buttons)
+        self.send_header('X-Content-Type-Options', 'nosniff')
+        self.send_header('Referrer-Policy', 'no-referrer')       # the address can hold the password
         self.end_headers()
         self.wfile.write(body)
 
@@ -66,7 +92,11 @@ class Handler(BaseHTTPRequestHandler):
         query = parse_qs(url.query)
         if not self._allowed(query):
             return self._send(403, 'Password needed: add ?t=<password> to the address.')
+        if not _server['password'] and not self._own_name():
+            return self._send(403, 'Without a password this page only works at http://127.0.0.1. Set a password to use another name.')
         path = url.path
+        if path != '/' and self._from_other_site():
+            return self._send(403, 'Another website sent this request, so it was refused.')
         if method == 'GET' and path == '/':
             return self._send(200, PAGE, 'text/html; charset=utf-8')
         if method == 'GET' and path == '/api/status':
