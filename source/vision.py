@@ -188,7 +188,7 @@ class Vision:
         A._tab_scale_locked = False
 
     def apply_runtime_config(A, config):
-        pass
+        A._th_level_trial_enabled = bool(config.get('TH_LEVEL_TRIAL_ENABLED', False))
 
     # ------------------------------------------------------------------ troop bar (attack tabs)
 
@@ -697,7 +697,30 @@ class Vision:
 
     # ------------------------------------------------------------------ town hall
 
+    def _report_townhall_level(B, screen, position):
+        """Optional diagnostic only; never replace an official gameplay label."""
+        B.last_th_level_candidate = None
+        if not getattr(B, '_th_level_trial_enabled', False):
+            return
+        try:
+            if not hasattr(B, '_th_level_classifier'):
+                from townhall_levels import TownHallLevels
+                folder = Path(__file__).resolve().parent / 'crb' / 'assets' / 'townhalls'
+                B._th_level_classifier = TownHallLevels(folder)
+            result = B._th_level_classifier.classify(screen, position)
+            if result is None:
+                print('[VISION] TH level trial: unknown (insufficient image evidence); diagnostic only')
+                return
+            B.last_th_level_candidate = result.level
+            label = f'TH{result.level}' if result.level else 'unknown'
+            print(f'[VISION] TH level trial: {label} (score={result.score:.2f}, '
+                  f'margin={result.margin:.2f}, variant={result.variant}); diagnostic only')
+        except Exception as exc:
+            # The optional experiment must not cancel an otherwise working attack.
+            print(f'[VISION] TH level trial unavailable: {type(exc).__name__}')
+
     def find_townhall(B):
+        B.last_th_level_candidate = None
         screen = B.grab()
         best_score = 0
         best_pos = None
@@ -739,6 +762,7 @@ class Vision:
             B.last_th_pos = best_pos
             B.last_th_name = best_name
             print(f'[ATTACK] TH accepted: {best_name} ({best_score:.2f})')
+            B._report_townhall_level(screen, best_pos)
             if THZONE_DEBUG:
                 print(f'[ATTACK DEBUG] TH accepted: {best_name} {best_pos} score={best_score:.3f}')
                 B.debug_draw_th_grid(screen, best_pos)

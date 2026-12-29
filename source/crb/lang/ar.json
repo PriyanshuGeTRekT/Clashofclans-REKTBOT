@@ -1,4 +1,8 @@
 {
+  "Experimental Town Hall level diagnostics": "تشخيص تجريبي لمستوى قاعة المدينة",
+  "Compare an already detected Town Hall with bundled TH1-TH19 artwork and log an estimated level, score and margin. Experimental and off by default. Does not change targeting, attack filters, learning or dashboard statistics.": "يقارن قاعة المدينة المكتشفة مسبقًا بصور المستويات 1–19 المرفقة، ويسجّل المستوى التقديري ودرجة التطابق والفارق. تجريبي ومتوقف افتراضيًا. لا يغيّر الاستهداف أو شروط الهجوم أو التعلّم أو إحصائيات اللوحة.",
+  "Diagnostics": "التشخيص",
+  "Optional experiments for troubleshooting.": "تجارب اختيارية للمساعدة في تشخيص المشكلات.",
  "Not visited": "لم تتم الزيارة بعد",
  "Finding battle": "البحث عن هجمة",
  "Stage 1": "المرحلة الأولى",

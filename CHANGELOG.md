@@ -6,6 +6,11 @@ Under *Fixed*, an entry usually names the problem that was fixed. The newest ver
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## Unreleased
+
+### Added
+- Optional experimental Town Hall level diagnostics, off by default. It compares an already detected Town Hall against the existing bundled TH1-TH19 artwork and logs a candidate, score and separation margin. Targeting, attack filters, learning and dashboard counters are unchanged. Synthetic/reference tests are not proof of live-game accuracy.
+
 ## [2.1.36] - 2026-12-29
 
 ### Added

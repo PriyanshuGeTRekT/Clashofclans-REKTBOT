@@ -223,6 +223,8 @@ SETTINGS = [
     # ------------------------------------------------------------------ Attack Army page
     _s('HOME_ATTACK_ONLY', 'Home Village attacks only', 'bool', False, P, 'Attack Army: Attack Settings',
        'Skip collection, upgrades, donations, Clan Games, war, Capital and Builder Base visits. Keep the selected army, attack filters, schedules and stop conditions. Overrides other only modes while enabled.'),
+    _s('TH_LEVEL_TRIAL_ENABLED', 'Experimental Town Hall level diagnostics', 'bool', False, P, 'Attack: Diagnostics',
+       'Compare an already detected Town Hall with bundled TH1-TH19 artwork and log an estimated level, score and margin. Experimental and off by default. Does not change targeting, attack filters, learning or dashboard statistics.'),
     _s('HERO_TAP_DELAY_ENABLED', 'Hero Re-Tap Delay', 'bool', False, P, 'Attack Army: Attack Settings',
        'Use a custom delay before re-tapping heroes to fire their ability (instead of the built-in delay).',
        widget='hero_tap_delay_enabled', saved_by='update_attack_army'),
