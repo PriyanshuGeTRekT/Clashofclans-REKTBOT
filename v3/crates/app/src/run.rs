@@ -197,6 +197,9 @@ impl Brain for Watching {
     fn at_home(&self, b: &Bot, f: &Frame) -> Res<Option<Gate>> {
         self.smart.at_home(b, f)
     }
+    fn storages_full(&self, b: &Bot, f: &Frame) -> Res<Option<Gate>> {
+        self.smart.storages_full(b, f)
+    }
     fn heal(&self, b: &Bot, f: &Frame, key: &str) -> bool {
         self.smart.heal(b, f, key)
     }

@@ -143,6 +143,7 @@ impl App {
 
     /// The web page, the messages and the statistics follow the settings.
     pub fn settings_changed(self: &Arc<Self>) {
+        self.ctl.saver.store(self.prefs.on("saver"), SeqCst);
         let c = config::load(None);
         crate::web::apply(self, &c, self.headless.load(SeqCst), &mut lock(&self.web));
         self.remote().apply(&c);
@@ -323,7 +324,7 @@ impl App {
             return;
         }
         let mut live = lock(&self.live);
-        if live.2.is_some_and(|t| t.elapsed() < LIVE_EVERY) {
+        if live.2.is_some_and(|t| t.elapsed() < if self.ctl.saver.load(SeqCst) { LIVE_EVERY * 4 } else { LIVE_EVERY }) {
             return;
         }
         *live = (live.0 + 1, Some(resize(&f.img, f.img.w / 2, f.img.h / 2, Interp::Area)), Some(Instant::now()));

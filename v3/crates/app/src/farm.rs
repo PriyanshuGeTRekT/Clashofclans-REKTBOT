@@ -156,11 +156,8 @@ impl<'a> Farm<'a> {
             self.army = None;
         }
         let only_games = clan::games::active(b) && b.cfg().on("CG_ONLY");
-        let mut full = None;
-        match b.brain().at_home(b, &b.grab()?)? {
-            Some(g @ (Gate::BuilderBase | Gate::SwitchAccount)) => full = Some(g), // the storages are full: after the jobs
-            Some(g) => return Ok(Next::Leave(end_of(g))),
-            None => {}
+        if let Some(g) = b.brain().at_home(b, &b.grab()?)? {
+            return Ok(Next::Leave(end_of(g)));
         }
         if chores::needs_zoom(b) || clan::forge::due(b) {
             zoom::out_home(b)?;
@@ -200,11 +197,13 @@ impl<'a> Farm<'a> {
         if clan::forge::due(b) {
             b.doing("Visiting the Forge", &[]);
             self.capital(clan::forge::run)?;
-            if full.is_none() {
-                return Ok(Next::Again); // there may be room in the storages now
-            }
-            zoom::out(b)?;
+            return Ok(Next::Again); // there may be room in the storages now
         }
+        // only now: an upgrade, the walls or the Forge may have made room
+        let full = match b.brain().storages_full(b, &b.grab()?)? {
+            Some(g @ (Gate::End(_) | Gate::Relaunch)) => return Ok(Next::Leave(end_of(g))),
+            g => g,
+        };
         if let Some(n) = self.elsewhere(full)? {
             return Ok(n);
         }
@@ -385,7 +384,7 @@ impl<'a> Farm<'a> {
             }
             return Ok(());
         }
-        if b.cfg().on("REQUEST_DONATIONS") {
+        if b.cfg().on("REQUEST_DONATIONS") && !clan::games::uses_request(b) {
             if let Some(at) = b.vision.request_button(&b.grab()?, false) {
                 say!("[CC] Asking the clan for troops");
                 b.tap(at)?;

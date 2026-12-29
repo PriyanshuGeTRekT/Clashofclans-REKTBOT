@@ -43,6 +43,10 @@ pub trait Brain: Send + Sync {
     fn at_home(&self, _b: &Bot, _f: &Frame) -> Res<Option<Gate>> {
         Ok(None)
     }
+    /// Called when the jobs in the village are done and nothing is left to spend the loot on: is there room for more?
+    fn storages_full(&self, _b: &Bot, _f: &Frame) -> Res<Option<Gate>> {
+        Ok(None)
+    }
     /// A button was not found: learn its new look. True when there is a new picture to try.
     fn heal(&self, _b: &Bot, _f: &Frame, _key: &str) -> bool {
         false

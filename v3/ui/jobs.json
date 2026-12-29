@@ -60,14 +60,14 @@
 
   {"id": "hours", "group": "time", "icon": "clock", "title": "Play hours", "about": "Outside these hours the game is closed.",
    "master": "SCHED_ACTIVE_HOURS_ENABLED", "simple": ["SCHED_START_HOUR", "SCHED_END_HOUR"], "more": []},
-  {"id": "breaks", "group": "time", "icon": "cup", "title": "Breaks", "about": "Puts the game down now and then, like a person would.",
+  {"id": "breaks", "group": "time", "icon": "cup", "title": "Breaks", "about": "Closes the game now and then, and plays only at the hours you choose.",
    "master": "SCHED_BREAKS_ENABLED", "simple": ["SCHED_BREAK_EVERY_MIN", "SCHED_BREAK_EVERY_MAX", "SCHED_BREAK_LENGTH_MIN", "SCHED_BREAK_LENGTH_MAX"], "more": []},
   {"id": "stop", "group": "time", "icon": "finish", "title": "Stop by itself", "about": "Ends the session when a goal is reached.",
    "master": "END_CONDITIONS_ENABLED", "simple": ["END_AFTER_HOURS", "END_AFTER_ATTACKS", "END_AFTER_GOLD", "END_AFTER_ELIXIR", "END_AFTER_DARK"], "more": []},
   {"id": "full", "group": "time", "icon": "moon", "title": "Rest when full", "about": "Closes the game while every storage is full.",
    "master": "SMART_ECON_IDLE_WHEN_FULL", "simple": ["SMART_ECON_IDLE_MINUTES"], "more": []},
   {"id": "repair", "group": "time", "icon": "shield", "title": "Repairs", "about": "What the bot does when the game looks different or you play on your phone.",
-   "master": null, "simple": ["DEVICE_CONFLICT_WAIT_MINUTES", "SMART_RESCUE"], "more": [["After a game update", ["SMART_SELF_HEAL", "SMART_CANARY"]], ["Records", ["SMART_REPLAY", "SMART_LEARN_LOG", "SMART_LEDGER", "TH_LEVEL_TRIAL_ENABLED"]]]}
+   "master": null, "simple": ["DEVICE_CONFLICT_WAIT_MINUTES", "SMART_RESCUE"], "more": [["After a game update", ["SMART_SELF_HEAL", "SMART_CANARY"]], ["Records", ["SMART_REPLAY", "SMART_LEARN_LOG", "SMART_LEDGER"]]]}
  ],
  "focus": [
   ["all", "Everything", "All jobs that are switched on.", {}],
@@ -145,7 +145,6 @@
   "HERO_TAP_DELAY_SECONDS": "Counted from the moment the hero lands.",
   "AIR_TROOP_WIDTH_ENABLED": "How wide the line is along which air troops are dropped.",
   "AIR_TROOP_WIDTH": "Larger spreads them out more.",
-  "TH_LEVEL_TRIAL_ENABLED": "Writes the estimated Town Hall level to the log. Changes nothing else.",
   "END_BATTLE_STARS": "0 = off.",
   "END_BATTLE_DAMAGE": "0 = off.",
   "END_BATTLE_NO_CHANGE_SECONDS": "Damage and loot stand still for this long. 0 = off.",

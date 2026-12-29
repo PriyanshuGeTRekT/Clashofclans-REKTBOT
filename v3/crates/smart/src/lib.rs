@@ -146,8 +146,7 @@ impl Brain for Smart {
     fn at_home(&self, b: &Bot, f: &Frame) -> Res<Option<Gate>> {
         guard(b, "home", Ok(None), || {
             let c = b.cfg();
-            let rest = c.on("SMART_SPEND_AWARE") || c.on("SMART_ECON_IDLE_WHEN_FULL");
-            if rest || c.on("SMART_ECON_NEXT") || c.on("SMART_LEDGER") {
+            if ["SMART_SPEND_AWARE", "SMART_ECON_NEXT", "SMART_LEDGER"].iter().any(|k| c.on(k)) {
                 spend::read_home(b, f);
             }
             if c.on("SMART_LEDGER") {
@@ -156,7 +155,18 @@ impl Brain for Smart {
             if c.on("SMART_CANARY") {
                 canary::check_version(b)?;
             }
-            if rest { economy::when_full(b, f, &self.links) } else { Ok(None) }
+            Ok(None)
+        })
+    }
+
+    fn storages_full(&self, b: &Bot, f: &Frame) -> Res<Option<Gate>> {
+        let c = b.cfg();
+        if !c.on("SMART_SPEND_AWARE") && !c.on("SMART_ECON_IDLE_WHEN_FULL") {
+            return Ok(None);
+        }
+        guard(b, "home", Ok(None), || {
+            spend::read_home(b, f);
+            economy::when_full(b, f, &self.links)
         })
     }
 

@@ -46,6 +46,8 @@ impl From<std::io::Error> for Halt {
 pub struct Control {
     pub running: AtomicBool,
     pub paused: AtomicBool,
+    /// save power: look less often where nothing is urgent
+    pub saver: AtomicBool,
     recovery: AtomicBool,
     /// a recovery may only end the part of the bot that can be left at any time
     pub may_recover: AtomicBool,

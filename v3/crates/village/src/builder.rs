@@ -304,11 +304,16 @@ fn battles_per_visit(b: &Bot) -> i64 {
 pub fn run(b: &Bot, mut rotation: Option<&mut Rotation>) -> Res<Visit> {
     #[derive(Default)]
     struct NoBoat(u32);
+    const NO_BOAT: &str = "no boat";
+    if !b.due(NO_BOAT) {
+        return Ok(Visit::Skipped); // full storages ask for a visit at any time
+    }
     visit_again(b, 60.0 * b.cfg().num("BB_INTERVAL_MINUTES").max(1.0));
     if !go_there(b)? {
         let times = b.kept_own::<NoBoat, _>(|n| { n.0 += 1; n.0 });
         if times >= 2 {
             visit_again(b, NO_BOAT_WAIT);
+            b.later(NO_BOAT, NO_BOAT_WAIT);
             say!("[BB] The boat was not found {times} times, next try in 6 h. The Builder Base opens at Town Hall 4");
         }
         return Ok(Visit::Skipped);

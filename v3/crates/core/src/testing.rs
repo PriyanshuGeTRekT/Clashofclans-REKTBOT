@@ -1,5 +1,6 @@
 //! A made-up game for tests: the screen is what the test paints, the clock only moves when the bot waits.
 use crate::{config, device::Device, Bot, Config, Control, Img, Pt, Res, Vision};
+use std::sync::atomic::{AtomicBool, Ordering::SeqCst};
 use std::sync::{Arc, Mutex, OnceLock};
 
 type React = Box<dyn FnMut(&mut Scene, &str) + Send>;
@@ -17,12 +18,18 @@ pub struct Scene {
 pub struct Fake {
     pub scene: Mutex<Scene>,
     react: Mutex<React>,
+    watched: AtomicBool,
 }
 
 impl Fake {
     /// `react` is called after every tap, swipe or key, with the last entry of `done`.
     pub fn new(screen: Img, react: impl FnMut(&mut Scene, &str) + Send + 'static) -> Arc<Fake> {
-        Arc::new(Fake { scene: Mutex::new(Scene { screen, now: 1_800_000_000.0, done: vec![], step: 0 }), react: Mutex::new(Box::new(react)) })
+        Arc::new(Fake { scene: Mutex::new(Scene { screen, now: 1_800_000_000.0, done: vec![], step: 0 }), react: Mutex::new(Box::new(react)), watched: AtomicBool::new(false) })
+    }
+
+    /// From now on `react` is also called with "look" before every look at the screen, so the game can go on by itself.
+    pub fn watch(&self) {
+        self.watched.store(true, SeqCst);
     }
 
     fn act(&self, what: String) {
@@ -55,6 +62,9 @@ impl Device for Fake {
     fn screenshot(&self) -> Res<Img> {
         let mut s = self.scene.lock().unwrap();
         s.now += 0.05;
+        if self.watched.load(SeqCst) {
+            (self.react.lock().unwrap())(&mut s, "look");
+        }
         Ok(s.screen.clone())
     }
 

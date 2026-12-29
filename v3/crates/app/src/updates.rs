@@ -29,6 +29,19 @@ pub fn look(app: &Arc<App>, asked: bool) -> Result<Value, String> {
     Ok(v)
 }
 
+/// Version 2 kept a Python of several hundred megabytes beside its settings. On macOS and Linux it stays: the old start
+/// file looks for it and would install version 2 again.
+fn remove_old_python() {
+    let crb = core3::paths::app("").join("../.crb");
+    if !cfg!(windows) || !crb.join("venv/pyvenv.cfg").is_file() || crb.join("updates/journal.json").exists() || crb.join("updates/lock").exists() {
+        return;
+    }
+    for part in ["venv", "python", "uv", "cache"] {
+        let _ = std::fs::remove_dir_all(crb.join(part));
+    }
+    say!("[UPDATE] The Python of version 2 was removed, it is not needed any more");
+}
+
 /// Look now and then once a day, for as long as the program is open.
 pub fn look_soon(app: &Arc<App>) {
     if host::farm::is_extra() {
@@ -40,7 +53,13 @@ pub fn look_soon(app: &Arc<App>) {
     let app = app.clone();
     let _ = std::thread::Builder::new().name("updates".into()).spawn(move || {
         host::sys::nap(20.0);
+        let start = std::time::Instant::now();
+        let mut tidy = false;
         loop {
+            if !tidy && start.elapsed() > Duration::from_secs(900) {
+                tidy = true;
+                remove_old_python();
+            }
             let p = update::prefs();
             let left = p.last_check + DAY - host::sys::now();
             if p.check && !(0.0..=DAY).contains(&left) {
@@ -49,10 +68,41 @@ pub fn look_soon(app: &Arc<App>) {
                     std::thread::sleep(Duration::from_secs(3600));
                 }
             } else {
-                std::thread::sleep(Duration::from_secs_f64(left.clamp(600.0, DAY)));
+                std::thread::sleep(Duration::from_secs_f64(left.clamp(600.0, if tidy { DAY } else { 900.0 })));
             }
         }
     });
+}
+
+/// What the page shows about updates: looked up once a day, and the version one can go back to.
+pub fn choices() -> Value {
+    json!({ "daily": update::prefs().check, "undo": update::undo_available() })
+}
+
+pub fn daily(on: bool) -> Result<(), String> {
+    update::save_prefs(&update::Prefs { check: on, ..update::prefs() }).map_err(|e| e.to_string())
+}
+
+/// Back to the version before the last update.
+pub fn undo(app: &Arc<App>) -> Result<(), String> {
+    if update::undo_available().is_none() {
+        return Err("There is no earlier version to go back to.".into());
+    }
+    if BUSY.swap(true, SeqCst) {
+        return Ok(());
+    }
+    let app = app.clone();
+    let _ = std::thread::Builder::new().name("undo".into()).spawn(move || {
+        host::sys::nap(0.5); // the page gets its answer first
+        say!("[UPDATE] Going back to the version before");
+        crate::finish(&app);
+        let why = update::undo(&[]);
+        say!("[UPDATE] The version before could not be brought back: {why}");
+        app.inner().update["error"] = why.into();
+        app.changed();
+        BUSY.store(false, SeqCst);
+    });
+    Ok(())
 }
 
 /// Download and install the version that was found. The page follows along; the program closes and opens again.

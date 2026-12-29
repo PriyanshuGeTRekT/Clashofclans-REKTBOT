@@ -15,6 +15,8 @@ mod jobs;
 mod lists;
 mod prefs;
 mod run;
+#[cfg(test)]
+mod sim;
 mod single;
 mod updates;
 mod web;

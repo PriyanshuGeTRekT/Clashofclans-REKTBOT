@@ -70,6 +70,7 @@ pub fn ask(app: &Arc<App>, what: &str, body: &Value, from: From) -> Answer {
                 autostart::set(on)?;
             }
             app.prefs.change(&new).map_err(|e| e.to_string())?;
+            app.settings_changed();
             app.changed();
             Ok(Value::Null)
         }
@@ -116,6 +117,8 @@ pub fn ask(app: &Arc<App>, what: &str, body: &Value, from: From) -> Answer {
         }
         "lookup" => crate::updates::look(app, true),
         "update" => crate::updates::install(app).map(|_| Value::Null),
+        "daily" => crate::updates::daily(body["on"] == true).map(|_| Value::Null),
+        "undo" => crate::updates::undo(app).map(|_| Value::Null),
         "open" => open(text("what"), web),
         _ => Err("The program does not know this request.".into()),
     }
@@ -125,7 +128,7 @@ fn hello(app: &Arc<App>, web: bool) -> Answer {
     let mut all = json!({
         "state": app.state(), "catalogue": config::catalogue(), "jobs": serde_json::from_str::<Value>(include_str!("../../../ui/jobs.json")).expect("jobs.json"),
         "now": chrono::Utc::now().timestamp_millis() as f64 / 1000.0, "log": log::recent(1500),
-        "words": words::of(&app.prefs.text("language")), "welcome": !web && !app.prefs.on("welcomed"),
+        "words": words::of(&app.prefs.text("language")), "updates": crate::updates::choices(), "welcome": !web && !app.prefs.on("welcomed"),
     });
     let v = values(app, None, web);
     all["values"] = v["values"].clone();

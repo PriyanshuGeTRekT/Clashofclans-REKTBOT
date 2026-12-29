@@ -25,5 +25,8 @@ wry = "0.58"
 tao = "0.38"
 tray-icon = "0.27"
 
+[build-dependencies]
+winresource = "0.1"
+
 [target.'cfg(windows)'.dependencies]
 windows-registry = "0.6"

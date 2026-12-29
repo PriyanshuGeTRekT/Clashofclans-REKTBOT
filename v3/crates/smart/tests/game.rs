@@ -73,7 +73,7 @@ fn a_broken_feature_does_not_stop_the_bot_but_stop_does() {
     b.vision.storage_fill(&f);
     b.ctl.stop();
     let f = Frame::new(village([1.0; 3]));
-    assert_eq!(brain().at_home(&b, &f), Err(Halt::Stopped), "Stop passes through");
+    assert_eq!(brain().storages_full(&b, &f), Err(Halt::Stopped), "Stop passes through");
 }
 
 #[test]
@@ -102,27 +102,27 @@ fn full_everywhere_plays_the_builder_base_then_rests() {
     let next = b.now() + 600.0;
     let s = brain().links(Links { builder_visit: Box::new(move |_| next), ..Default::default() });
     let f = b.grab().unwrap();
-    assert_eq!(s.at_home(&b, &f).unwrap(), Some(Gate::BuilderBase));
+    assert_eq!(s.storages_full(&b, &f).unwrap(), Some(Gate::BuilderBase));
     let start = b.now();
-    assert_eq!(s.at_home(&b, &f).unwrap(), Some(Gate::Relaunch));
+    assert_eq!(s.storages_full(&b, &f).unwrap(), Some(Gate::Relaunch));
     let rested = b.now() - start;
     assert!((600.0..=661.0).contains(&rested), "until the next visit, not the whole 30 minutes: {rested}");
     assert!(fake.done().iter().any(|d| d.contains("force-stop")));
-    assert_eq!(s.at_home(&b, &f).unwrap(), Some(Gate::BuilderBase), "the visit is due now");
+    assert_eq!(s.storages_full(&b, &f).unwrap(), Some(Gate::BuilderBase), "the visit is due now");
     economy::builder_base_unavailable(&b);
     let start = b.now();
-    assert_eq!(s.at_home(&b, &f).unwrap(), Some(Gate::Relaunch));
+    assert_eq!(s.storages_full(&b, &f).unwrap(), Some(Gate::Relaunch));
     assert!(b.now() - start >= 1800.0);
     // room again: nothing to do, and the next time it starts over
-    assert_eq!(s.at_home(&b, &Frame::new(village([0.5; 3]))).unwrap(), None);
-    assert_eq!(s.at_home(&b, &f).unwrap(), Some(Gate::BuilderBase));
+    assert_eq!(s.storages_full(&b, &Frame::new(village([0.5; 3]))).unwrap(), None);
+    assert_eq!(s.storages_full(&b, &f).unwrap(), Some(Gate::BuilderBase));
 }
 
 #[test]
 fn full_waits_for_walls_and_the_forge() {
     let (_, b) = game(village([1.0; 3]), &on(&["SMART_ECON_IDLE_WHEN_FULL"]));
     let s = brain().links(Links { craft_due: Box::new(|_| true), ..Default::default() });
-    assert_eq!(s.at_home(&b, &b.grab().unwrap()).unwrap(), None);
+    assert_eq!(s.storages_full(&b, &b.grab().unwrap()).unwrap(), None);
 }
 
 #[test]
@@ -141,15 +141,15 @@ fn full_accounts_take_turns_until_all_are_full() {
         let s = brain().links(Links { accounts: Box::new(|_| vec!["one".into(), "two".into()]), ..Default::default() });
         let f = Frame::new(village([1.0; 3]));
         play("one");
-        assert_eq!(s.at_home(&b, &f).unwrap(), Some(Gate::SwitchAccount));
+        assert_eq!(s.storages_full(&b, &f).unwrap(), Some(Gate::SwitchAccount));
         play("two");
-        assert_eq!(s.at_home(&b, &f).unwrap(), Some(Gate::Relaunch), "every account is full: rest");
-        assert_eq!(s.at_home(&b, &f).unwrap(), Some(Gate::SwitchAccount), "then look at all of them again");
+        assert_eq!(s.storages_full(&b, &f).unwrap(), Some(Gate::Relaunch), "every account is full: rest");
+        assert_eq!(s.storages_full(&b, &f).unwrap(), Some(Gate::SwitchAccount), "then look at all of them again");
         // an hour later an account may have room again, unless accounts are switched because of full storages
         b.wait(3700.0).unwrap();
         play("one");
         let want = if switch_on_full { Gate::Relaunch } else { Gate::SwitchAccount };
-        assert_eq!(s.at_home(&b, &f).unwrap(), Some(want));
+        assert_eq!(s.storages_full(&b, &f).unwrap(), Some(want));
     }
 }
 

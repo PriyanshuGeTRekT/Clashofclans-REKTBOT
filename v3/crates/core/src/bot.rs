@@ -258,6 +258,8 @@ impl Bot {
 
     pub fn wait_until<T>(&self, seconds: f64, every: f64, mut look: impl FnMut(&Bot, &Frame) -> Res<Option<T>>) -> Res<Option<T>> {
         let end = self.now() + seconds;
+        // short steps are there because something moves: those stay
+        let every = if every >= 0.5 && self.ctl.saver.load(SeqCst) { every * 1.6 } else { every };
         loop {
             if let Some(v) = look(self, &self.grab()?)? {
                 return Ok(Some(v));

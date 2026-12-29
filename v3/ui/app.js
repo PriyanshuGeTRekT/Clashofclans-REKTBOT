@@ -5,6 +5,7 @@ const $ = (s, el = document) => el.querySelector(s), $$ = (s, el = document) => 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const root = document.documentElement;
 
+let UPD = {};
 let S = null;                 // what the bot is doing, sent by the program
 let C = { settings: [] };     // the list of all settings
 let J = null;                 // jobs.json
@@ -153,7 +154,8 @@ function detail(j) {
   const more = adv() ? j.more.map(([h, ks]) => { const r = rows(ks); return r ? `<h3>${T(h)}</h3>${r}` : ''; }).join('') : (kept.length ? `<h3>${T('Changed in Advanced')}</h3>${rows(kept)}` : '') + (hidden.length > kept.length ? `<div class="moreline"><button class="link" data-do="advanced">${T('Show {0} more options', hidden.length - kept.length)}</button></div>` : '');
   return `<section class="panel detail" aria-label="${T(j.title)}"><header><button class="btn quiet back" data-do="job" data-v="" aria-label="${T('Back')}">${icon('back')}</button><div class="grow"><h2>${T(j.title)}</h2><p class="soft">${T(j.about)}</p>${j.spends ? `<span class="tag">${T(j.spends)}</span>` : ''}</div>${j.master ? `<input type="checkbox" role="switch" class="sw" data-k="${j.master}" aria-label="${T(j.title)}" ${on(j) ? 'checked' : ''}>` : ''}</header><div class="opts">${rows(j.simple)}${more}</div></section>`;
 }
-const wide = () => innerWidth > 1020;
+const room = () => innerWidth / (S?.prefs?.scale || 1), wide = () => room() > 1020;
+const fit = () => { const c = document.documentElement.classList, w = wide(); c.toggle('mid', !w); c.toggle('small', room() <= 760); return w; };
 const pages = {};
 pages.jobs = () => {
   const f = focus(), q = U.find.trim().toLowerCase();
@@ -277,8 +279,9 @@ pages.settings = () => `<div class="head"><div><h1>${T('Settings')}</h1></div></
   <section class="panel"><header><h2>${T('Say it in your own words')}</h2></header><div class="opts"><div class="opt wide" style="border:0"><div><p>${T('For example: at least 5k dark, stop after 3 hours, only play at night. You see the changes before they are made.')}</p></div><div class="row1"><input class="field" id="goal" style="flex:1 1 16rem;width:auto" aria-label="${T('Your goal')}"><button class="btn" data-do="goal">${icon('wand')}${T('Show the changes')}</button></div></div></div></section>
   <section class="panel"><header><h2>${T('About')}</h2></header><div class="opts">
    <div class="opt" style="border:0"><div><b>Clash Rekt Bot ${esc(S.version)}</b><p>${esc(S.update?.version ? t('Version {0} is ready', S.update.version) : S.update?.checked ? t('You have the newest version.') : '')}</p></div><div class="ctl"><button class="btn" data-do="${S.update?.version ? 'update' : 'lookup'}">${S.update?.version ? T('Update now') : T('Look for updates')}</button></div></div>
+   <div class="opt sws"><div><label for="daily">${T('Look for updates every day')}</label><p>${T('A new version is only installed when you say so.')}</p></div><div class="ctl"><input type="checkbox" role="switch" class="sw" id="daily" ${UPD.daily ? 'checked' : ''}></div></div>
    <div class="opt sws"><div><label for="community">${T('Share community statistics')}</label><p>${T('The number of attacks, the loot and whether the bot is running, with a random ID. No names and no pictures.')}</p></div><div class="ctl"><input type="checkbox" role="switch" class="sw" id="community" ${S.community ? 'checked' : ''}></div></div>
-   <div class="moreline row1"><button class="btn" data-do="open" data-v="help">${icon('book')}${T('Help')}</button><button class="btn" data-do="open" data-v="discord">${T('Discord')}</button><button class="btn" data-do="open" data-v="github">GitHub</button>${adv() ? `<button class="btn" data-do="open" data-v="replay">${T('Session replay')}</button><button class="btn" data-do="forgetzoom">${T('Measure the scenery again')}</button><button class="btn" data-do="recovery" ${active() ? '' : 'disabled'}>${T('Run recovery')}</button>` : ''}</div></div></section>`;
+   <div class="moreline row1"><button class="btn" data-do="open" data-v="help">${icon('book')}${T('Help')}</button><button class="btn" data-do="open" data-v="discord">${T('Discord')}</button><button class="btn" data-do="open" data-v="github">GitHub</button>${adv() ? `${UPD.undo ? `<button class="btn" data-do="undo">${T('Back to version {0}', UPD.undo)}</button>` : ''}<button class="btn" data-do="open" data-v="replay">${T('Session replay')}</button><button class="btn" data-do="forgetzoom">${T('Measure the scenery again')}</button><button class="btn" data-do="recovery" ${active() ? '' : 'disabled'}>${T('Run recovery')}</button>` : ''}</div></div></section>`;
 
 // ------------------------------------------------------------------ first start
 pages.welcome = () => {
@@ -308,7 +311,7 @@ function show() {
 function go(page) { U.page = page; if (page !== 'jobs') U.job = null; nav(); show(); $('#page').scrollTop = 0; tell(); tick(); }
 function look() {
   const p = S.prefs, theme = p.theme && p.theme !== 'auto' ? p.theme : matchMedia('(prefers-color-scheme:dark)').matches ? 'dark' : 'light';
-  root.dataset.theme = theme; root.style.setProperty('--scale', p.scale || 1);
+  root.dataset.theme = theme; root.style.setProperty('--scale', p.scale || 1); fit();
   root.lang = lang(); root.dir = /^(ar|fa|he|ur)/.test(lang()) ? 'rtl' : 'ltr';
   nav(); show();
 }
@@ -368,6 +371,7 @@ const DO = {
   use: async v => { const d = JSON.parse(v); U.found = null; await save({ EMULATOR_SELECTION: d.kind || 'other', EMULATOR_IP: d.host, EMULATOR_PORT: String(d.port) }); DO.check(); },
   fix: v => ask('fix', { what: v }).then(() => DO.check()).catch(fail),
   answer: v => ask('answer', { yes: !!v }).catch(fail),
+  undo: () => sure('Back to the version before?', 'Your settings and accounts stay as they are. The program closes and opens again.', 'Go back', () => ask('undo').catch(fail)),
   update: () => ask('update').catch(fail), later: () => { S.update.hidden = true; show(); },
   lookup: async () => { try { S.update = await ask('lookup'); if (!S.update.version) toast(t('You have the newest version.')); nav(); show(); } catch (e) { fail(e); } },
   community: v => share(!!v), forgetzoom: () => ask('forgetzoom').then(() => toast(t('Done')), fail),
@@ -397,6 +401,7 @@ document.addEventListener('change', e => {
   if (x.dataset.p) { const v = x.type === 'checkbox' ? x.checked : x.dataset.p === 'scale' ? +x.value : x.value; return setPref(x.dataset.p, v); }
   if (x.id === 'account') return scope(x.value).then(show);
   if (x.id === 'filter') { U.filter = x.value; return show(); }
+  if (x.id === 'daily') { UPD.daily = x.checked; return ask('daily', { on: x.checked }).catch(fail); }
   if (x.id === 'community') return share(x.checked);
   if (!k) return;
   if (x.type === 'checkbox') return save({ [k]: x.checked });
@@ -417,12 +422,12 @@ document.addEventListener('keydown', e => {
   else if (e.ctrlKey && /^[+=-]$/.test(e.key)) { e.preventDefault(); const l = [.9, 1, 1.15, 1.3, 1.5], i = l.indexOf(S.prefs.scale || 1) + (e.key === '-' ? -1 : 1); if (l[i]) setPref('scale', l[i]); }
   if (closing && e.key === 'Tab') { const f = $$('button,input,select', $('.dialog')).filter(x => !x.disabled), i = f.indexOf(document.activeElement); if (e.shiftKey ? i <= 0 : i === f.length - 1) { e.preventDefault(); f[e.shiftKey ? f.length - 1 : 0].focus(); } }
 });
-let was = innerWidth > 1020; addEventListener('resize', () => { if (was !== wide()) { was = wide(); if (U.page === 'jobs') show(); } });
+let was = innerWidth > 1020; addEventListener('resize', () => { if (was !== fit()) { was = wide(); if (U.page === 'jobs') show(); } });
 
 // ------------------------------------------------------------------ start
 async function begin() {
   const r = await ask('hello');
-  S = r.state; S.skew = r.now - Date.now() / 1000; C = r.catalogue; J = r.jobs; V = r.values; OWN = r.own || []; LOG = r.log || []; WORDS = r.words || {};
+  UPD = r.updates || {}; S = r.state; S.skew = r.now - Date.now() / 1000; C = r.catalogue; J = r.jobs; V = r.values; OWN = r.own || []; LOG = r.log || []; WORDS = r.words || {};
   if (!S.prefs.welcomed && inWindow || r.welcome) U.page = 'welcome';
   look(); tell(); tick();
   if (!inWindow && !window.demo) { const es = new EventSource('events'); es.onmessage = m => { const [k, d] = JSON.parse(m.data); crb.event(k, d); }; let lost = false; es.onerror = () => { lost = true; }; es.onopen = () => { if (lost) location.reload(); }; }
