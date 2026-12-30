@@ -28,6 +28,15 @@ use core3::{log, paths, say};
 use std::sync::atomic::Ordering::SeqCst;
 use std::sync::Arc;
 
+const HELP: &str = concat!("Clash Rekt Bot ", env!("CARGO_PKG_VERSION"), ". Without options it opens the window.
+
+  --headless      no window, only the web page
+  --web-port N    the web page on another port
+  --autostart     start the bot at once
+  --quiet         begin in the tray
+  --version       show the version
+  --help          show this");
+
 /// The text of a panic.
 pub fn text_of(p: &(dyn std::any::Any + Send)) -> String {
     p.downcast_ref::<String>().cloned().or_else(|| p.downcast_ref::<&str>().map(|s| s.to_string())).unwrap_or_else(|| "unknown".into())
@@ -39,6 +48,10 @@ fn main() {
     let has = |a: &str| args.iter().any(|x| x == a);
     if has("--version") {
         println!("{}", env!("CARGO_PKG_VERSION"));
+        return;
+    }
+    if has("--help") || has("-h") {
+        println!("{HELP}");
         return;
     }
     if let Some(port) = args.iter().position(|a| a == "--web-port").and_then(|i| args.get(i + 1)) {
