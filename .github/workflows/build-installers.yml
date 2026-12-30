@@ -182,3 +182,28 @@ jobs:
           set -e
           find dist -type f ! -name latest.json -print0 | xargs -0 gh release upload "$TAG" --clobber
           gh release upload "$TAG" dist/latest.json --clobber
+
+  # The finished download on the other kind of Mac: opened, copied and started like a user does it.
+  apple-silicon:
+    needs: packages
+    if: ${{ !cancelled() && !failure() }}
+    runs-on: macos-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: packages
+          path: dist
+      - name: The app from the .dmg starts on Apple Silicon, with the program made for it
+        run: |
+          set -e
+          test "$(uname -m)" = arm64
+          hdiutil attach dist/*-macOS.dmg -mountpoint "$RUNNER_TEMP/dmg" -nobrowse
+          cp -R "$RUNNER_TEMP/dmg/Clash Rekt Bot.app" "$RUNNER_TEMP/"
+          APP="$RUNNER_TEMP/Clash Rekt Bot.app"
+          codesign --verify --verbose "$APP"
+          codesign --verify --verbose "$APP/Contents/Resources/app/launcher/bin/macos-aarch64/ClashRektBot"
+          "$APP/Contents/MacOS/start" --headless --web-port 8791 &
+          for i in $(seq 60); do curl -fs http://127.0.0.1:8791/ -o page.html && break; sleep 1; done
+          grep -q "Clash Rekt Bot" page.html
+          ps -axo command | grep "macos-aarch64/ClashRektBot" | grep -v grep
+          kill %1
