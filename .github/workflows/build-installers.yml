@@ -2,7 +2,8 @@ name: Build the programs, installers and updates
 
 # Runs by itself when a release is published, or by hand: for an existing tag, or without one to build and test a branch.
 #   * programs: Clash Rekt Bot for every system, after all tests, each started once without its window;
-#   * packages: the updates for running copies (version 2 and 3) with latest.json, the macOS .dmg, the Linux .deb and .tar.gz.
+#   * packages: the updates for running copies (version 2 and 3) with latest.json, the Linux .deb and .tar.gz;
+#   * mac: the .dmg, started on both kinds of Mac.
 # The Windows installer is built with Inno Setup from v3/package/ClashRektBot.iss, because it also brings adb and tesseract.
 # A beta (pre-release) is not offered to running copies: they only look at the newest full release.
 on:
@@ -114,7 +115,7 @@ jobs:
   packages:
     needs: [tests, programs]
     if: ${{ !cancelled() && !failure() }}
-    runs-on: macos-15-intel    # hdiutil for the .dmg; dpkg-deb comes from brew. The app is started on an Intel Mac here
+    runs-on: ubuntu-22.04
     steps:
       - uses: actions/checkout@v4
         with:
@@ -144,10 +145,50 @@ jobs:
           (cd new && unzip -q "../dist/ClashRektBot-${VERSION}-update.zip")
           python3 old/source/updates/engine.py install-dir --source new --root old
           test "$(cat old/VERSION)" = "$VERSION"
-          test -x old/launcher/bin/macos-aarch64/ClashRektBot
+          test -x old/launcher/bin/linux-x86_64/ClashRektBot
+      - name: Linux
+        run: |
+          set -e
+          for s in x86_64 aarch64; do
+            python3 v3/tools/package.py linux programs "build/linux-$s" "linux-$s"
+            dpkg-deb --root-owner-group --build "build/linux-$s" "dist/clash-rekt-bot_${VERSION}_$s.deb"
+            mv "build/linux-$s/opt/clash-rekt-bot" "build/linux-$s/opt/ClashRektBot"
+            tar -C "build/linux-$s/opt" -czf "dist/ClashRektBot-${VERSION}-linux-$s.tar.gz" ClashRektBot
+          done
+      - name: The .deb installs and starts
+        run: |
+          set -e
+          sudo apt-get update && sudo apt-get install -y ./dist/clash-rekt-bot_*_x86_64.deb
+          clash-rekt-bot --headless --web-port 8791 &
+          for i in $(seq 60); do curl -fs http://127.0.0.1:8791/ -o page.html && break; sleep 1; done
+          grep -q "Clash Rekt Bot" page.html
+          kill %1
+      - uses: actions/upload-artifact@v4
+        with:
+          name: packages-linux
+          path: dist/
+
+  mac:
+    needs: [tests, programs]
+    if: ${{ !cancelled() && !failure() }}
+    runs-on: macos-15-intel    # so the app is started on an Intel Mac here, and on Apple Silicon below
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag || github.event.release.tag_name || github.ref }}
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: program-*
+          path: programs
+          merge-multiple: true
+          run-id: ${{ !inputs.tag && inputs.programs || github.run_id }}
+          github-token: ${{ github.token }}
       - name: Clash Rekt Bot.app and its .dmg
         run: |
           set -e
+          find programs -name ClashRektBot -exec chmod +x {} +
+          VERSION="$(sed -n 's/^version = "\(.*\)"/\1/p' v3/Cargo.toml | head -1)"
+          mkdir dist
           python3 v3/tools/package.py mac programs build
           SET=build/AppIcon.iconset; mkdir -p "$SET"
           for s in 16 32 128 256 512; do
@@ -162,22 +203,24 @@ jobs:
           kill %1
           mkdir dmg && cp -R "build/Clash Rekt Bot.app" dmg/ && ln -s /Applications dmg/Applications
           hdiutil create -volname "Clash Rekt Bot" -srcfolder dmg -ov -format UDZO "dist/ClashRektBot-${VERSION}-macOS.dmg"
-      - name: Linux
-        run: |
-          set -e
-          brew install dpkg
-          for s in x86_64 aarch64; do
-            python3 v3/tools/package.py linux programs "build/linux-$s" "linux-$s"
-            dpkg-deb --root-owner-group --build "build/linux-$s" "dist/clash-rekt-bot_${VERSION}_$s.deb"
-            mv "build/linux-$s/opt/clash-rekt-bot" "build/linux-$s/opt/ClashRektBot"
-            tar -C "build/linux-$s/opt" -czf "dist/ClashRektBot-${VERSION}-linux-$s.tar.gz" ClashRektBot
-          done
       - uses: actions/upload-artifact@v4
         with:
-          name: packages
+          name: packages-mac
           path: dist/
+
+  attach:
+    needs: [packages, mac]
+    if: ${{ !cancelled() && !failure() && (inputs.tag || github.event.release.tag_name) }}
+    runs-on: ubuntu-22.04
+    env:
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: packages-*
+          path: dist
+          merge-multiple: true
       - name: Attach to the release (latest.json last, so no copy sees it before its package)
-        if: env.TAG != ''
         run: |
           set -e
           find dist -type f ! -name latest.json -print0 | xargs -0 gh release upload "$TAG" --clobber
@@ -185,13 +228,13 @@ jobs:
 
   # The finished download on the other kind of Mac: opened, copied and started like a user does it.
   apple-silicon:
-    needs: packages
+    needs: mac
     if: ${{ !cancelled() && !failure() }}
     runs-on: macos-latest
     steps:
       - uses: actions/download-artifact@v4
         with:
-          name: packages
+          name: packages-mac
           path: dist
       - name: The app from the .dmg starts on Apple Silicon, with the program made for it
         run: |
