@@ -65,7 +65,7 @@ jobs:
         include:
           - { on: windows-latest, system: windows-x86_64, target: x86_64-pc-windows-gnu }
           - { on: macos-latest, system: macos-aarch64, target: aarch64-apple-darwin }
-          - { on: macos-latest, system: macos-x86_64, target: x86_64-apple-darwin }
+          - { on: macos-15-intel, system: macos-x86_64, target: x86_64-apple-darwin }
           - { on: ubuntu-22.04, system: linux-x86_64, target: x86_64-unknown-linux-gnu }
           - { on: ubuntu-22.04-arm, system: linux-aarch64, target: aarch64-unknown-linux-gnu }
     runs-on: ${{ matrix.on }}
@@ -114,7 +114,7 @@ jobs:
 
   packages:
     needs: [tests, programs]
-    if: ${{ !cancelled() && !failure() }}
+    if: ${{ !failure() && !cancelled() && !contains(needs.*.result, 'cancelled') }}
     runs-on: ubuntu-22.04
     steps:
       - uses: actions/checkout@v4
@@ -170,7 +170,7 @@ jobs:
 
   mac:
     needs: [tests, programs]
-    if: ${{ !cancelled() && !failure() }}
+    if: ${{ !failure() && !cancelled() && !contains(needs.*.result, 'cancelled') }}
     runs-on: macos-15-intel    # so the app is started on an Intel Mac here, and on Apple Silicon below
     steps:
       - uses: actions/checkout@v4
@@ -209,8 +209,8 @@ jobs:
           path: dist/
 
   attach:
-    needs: [packages, mac]
-    if: ${{ !cancelled() && !failure() && (inputs.tag || github.event.release.tag_name) }}
+    needs: [packages, mac, apple-silicon]
+    if: ${{ !failure() && !cancelled() && !contains(needs.*.result, 'cancelled') && (inputs.tag || github.event.release.tag_name) }}
     runs-on: ubuntu-22.04
     env:
       GH_REPO: ${{ github.repository }}
@@ -229,7 +229,7 @@ jobs:
   # The finished download on the other kind of Mac: opened, copied and started like a user does it.
   apple-silicon:
     needs: mac
-    if: ${{ !cancelled() && !failure() }}
+    if: ${{ !failure() && !cancelled() && !contains(needs.*.result, 'cancelled') }}
     runs-on: macos-latest
     steps:
       - uses: actions/download-artifact@v4
