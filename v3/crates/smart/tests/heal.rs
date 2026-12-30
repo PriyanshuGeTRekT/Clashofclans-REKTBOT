@@ -33,6 +33,13 @@ fn a_redrawn_button_is_learned_again() {
     let other = b.vision.get("okay_button").unwrap().img.clone();
     b.vision.learn("return_home", other);
     assert!(b.vision.find(&f, "return_home", 0.8, None).is_none());
+    if heal::locate(&f, "return_home").is_none() {
+        // Tesseract 4 (Ubuntu 22.04) can't read the letters of the game on this button, 5 can
+        let out = core3::process::output({ let mut c = core3::process::hidden(&tesseract); c.arg("--version"); c }, None, 20.0);
+        assert!(String::from_utf8_lossy(&out.unwrap().1).starts_with("tesseract 4"), "the words are there");
+        assert!(!heal::heal(&b, &f, "return_home") && std::fs::read(&file).unwrap() == b"old", "the picture stays as it is");
+        return;
+    }
     assert!(heal::heal(&b, &f, "return_home"));
     let at = b.vision.find(&f, "return_home", 0.95, None).unwrap();
     assert!(near(at, (800, 770), 25), "{at:?}");

@@ -97,6 +97,11 @@ fn build(base: &Path, version: &str, mood: &str, files: &[(&str, &str)]) -> (Pat
     let mut exe = std::fs::read(std::env::current_exe().unwrap()).unwrap();
     exe.extend(format!("{version} {mood}").bytes());
     std::fs::write(dir.join(EXE), exe).unwrap();
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        std::fs::set_permissions(dir.join(EXE), std::fs::Permissions::from_mode(0o755)).unwrap();
+    }
     put(&dir, "VERSION", version);
     put(&dir, "runtime/assets/mood.txt", mood);
     for (rel, text) in files {
