@@ -1,6 +1,6 @@
 name: Build the programs, installers and updates
 
-# Runs by itself when a release is published (or by hand for an existing tag):
+# Runs by itself when a release is published, or by hand: for an existing tag, or without one to build and test a branch.
 #   * programs: Clash Rekt Bot for every system, after all tests, each started once without its window;
 #   * packages: the updates for running copies (version 2 and 3) with latest.json, the macOS .dmg, the Linux .deb and .tar.gz.
 # The Windows installer is built with Inno Setup from v3/package/ClashRektBot.iss, because it also brings adb and tesseract.
@@ -11,8 +11,9 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: Release tag to attach the files to (e.g. v3.0.0)
-        required: true
+        description: Release tag to attach the files to (e.g. v3.0.0). Empty - only build and test this branch
+        required: false
+        default: ''
 
 permissions:
   contents: write
@@ -42,8 +43,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ inputs.tag || github.event.release.tag_name }}
+          ref: ${{ inputs.tag || github.event.release.tag_name || github.ref }}
       - name: The tag must match the version
+        if: env.TAG != ''
         run: |
           V="$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)"
           [ "v$V" = "$TAG" ] || { echo "::error::Cargo.toml says $V but the release tag is $TAG"; exit 1; }
@@ -87,7 +89,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ inputs.tag || github.event.release.tag_name }}
+          ref: ${{ inputs.tag || github.event.release.tag_name || github.ref }}
       - uses: actions/download-artifact@v4
         with:
           pattern: program-*
@@ -97,10 +99,11 @@ jobs:
         run: |
           set -e
           find programs -name ClashRektBot -exec chmod +x {} +
-          echo "VERSION=${TAG#v}" >> "$GITHUB_ENV"
-          gh release view "$TAG" --json body --jq .body > notes.md
+          VERSION="$(sed -n 's/^version = "\(.*\)"/\1/p' v3/Cargo.toml | head -1)"
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+          if [ -n "$TAG" ]; then gh release view "$TAG" --json body --jq .body > notes.md; else echo "Test build" > notes.md; fi
           python3 v3/tools/package.py bridge programs dist notes.md
-          python3 source/updates/engine.py verify "dist/ClashRektBot-${TAG#v}-update.zip"
+          python3 source/updates/engine.py verify "dist/ClashRektBot-${VERSION}-update.zip"
       - name: Test - version 2 puts version 3 over itself
         run: |
           set -e
@@ -142,6 +145,7 @@ jobs:
           name: packages
           path: dist/
       - name: Attach to the release (latest.json last, so no copy sees it before its package)
+        if: env.TAG != ''
         run: |
           set -e
           find dist -type f ! -name latest.json -print0 | xargs -0 gh release upload "$TAG" --clobber

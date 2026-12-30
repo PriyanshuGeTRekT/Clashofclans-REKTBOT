@@ -214,7 +214,7 @@ checksum = "6c7a9e344b352bef7873e51ff425c2f90d5aa2a252db2b84289c93ff30beb3d7"
 
 [[package]]
 name = "app"
-version = "3.0.0-dev"
+version = "3.0.0-beta.1"
 dependencies = [
  "attack",
  "chores",
@@ -462,7 +462,7 @@ dependencies = [
 
 [[package]]
 name = "attack"
-version = "3.0.0-dev"
+version = "3.0.0-beta.1"
 dependencies = [
  "chrono",
  "core3",
@@ -728,7 +728,7 @@ dependencies = [
 
 [[package]]
 name = "chores"
-version = "3.0.0-dev"
+version = "3.0.0-beta.1"
 dependencies = [
  "core3",
  "fastrand",
@@ -752,7 +752,7 @@ dependencies = [
 
 [[package]]
 name = "clan"
-version = "3.0.0-dev"
+version = "3.0.0-beta.1"
 dependencies = [
  "core3",
  "imgproc",
@@ -910,7 +910,7 @@ dependencies = [
 
 [[package]]
 name = "core3"
-version = "3.0.0-dev"
+version = "3.0.0-beta.1"
 dependencies = [
  "chrono",
  "fastrand",
@@ -1733,7 +1733,7 @@ checksum = "7f24254aa9a54b5c858eaee2f5bccdb46aaf0e486a595ed5fd8f86ba55232a70"
 
 [[package]]
 name = "host"
-version = "3.0.0-dev"
+version = "3.0.0-beta.1"
 dependencies = [
  "chrono",
  "core3",
@@ -2307,7 +2307,7 @@ checksum = "65b27460c2c92b037f3f94c538ed9a3342f3fdf923606781629ccb35f82d042a"
 
 [[package]]
 name = "imgproc"
-version = "3.0.0-dev"
+version = "3.0.0-beta.1"
 dependencies = [
  "image",
  "rayon",
@@ -4377,7 +4377,7 @@ checksum = "a45c9b37f353e2af7d6d19bee9af91fb0c46dec0cdf92fa014e882ee916cb56b"
 
 [[package]]
 name = "smart"
-version = "3.0.0-dev"
+version = "3.0.0-beta.1"
 dependencies = [
  "chrono",
  "core3",
@@ -5157,7 +5157,7 @@ checksum = "0b928f33d975fc6ad9f86c8f283853ad26bdd5b10b7f1542aa2fa15e2289105a"
 
 [[package]]
 name = "village"
-version = "3.0.0-dev"
+version = "3.0.0-beta.1"
 dependencies = [
  "chrono",
  "core3",
@@ -5584,7 +5584,7 @@ dependencies = [
 
 [[package]]
 name = "window"
-version = "3.0.0-dev"
+version = "3.0.0-beta.1"
 dependencies = [
  "chrono",
  "core3",
