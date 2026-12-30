@@ -59,6 +59,10 @@ pub struct State {
     pub gems: bool,
     /// the window has only the grey button of a magic item
     pub grey: bool,
+    /// a single wall is confirmed in the big window, paid with this
+    pub wall_window: Option<[u8; 3]>,
+    /// that window closes the menu as well
+    pub menu_closes: bool,
     window: Option<usize>,
     pub windows: usize,
     pub upgraded: Vec<i64>,
@@ -72,7 +76,7 @@ impl Village {
             now: 1_800_000_000.0, done: vec![], rows, others: 12, gold: 9_000_000, elixir: 9_000_000, builders: '2', opens_in: Some(0.4),
             lose: 0, broken: false, menu_from: None, tab: 1, scroll: 0, selected: None, more: false, n: 1, asking: None, bag: false,
             bag_opened: 0, rings_spent: 0, menus: 0, paid: vec![], dear: vec![], gems: false,
-            grey: false, window: None, windows: 0, upgraded: vec![],
+            grey: false, wall_window: None, menu_closes: false, window: None, windows: 0, upgraded: vec![],
         })))
     }
 
@@ -208,7 +212,14 @@ impl State {
             put(&mut s, "upgrade_confirm_label", (1121, 752));
             number(&mut s, "cost", price(i), (1180, 780), (14, 20), WHITE);
         }
-        if self.asking.is_some() {
+        if let (Some((_, total)), Some(icon)) = (self.asking, self.big()) {
+            put(&mut s, "upgrade_window_close", (1413, 70));
+            block(&mut s, (200, 110, 1390, 850), [215, 220, 220]);
+            block(&mut s, (990, 730, 1250, 840), [60, 200, 110]);
+            put(&mut s, "upgrade_confirm_label", (1118, 752));
+            number(&mut s, "cost", total, (1180, 785), (14, 20), WHITE);
+            block(&mut s, (1194, 782, 1230, 818), icon);
+        } else if self.asking.is_some() {
             block(&mut s, (440, 200, 1160, 680), [225, 230, 230]);
             put(&mut s, "okay_button", (970, 584));
         }
@@ -265,6 +276,11 @@ impl State {
         }
     }
 
+    /// The icon in the big window, when that is what asks.
+    fn big(&self) -> Option<[u8; 3]> {
+        self.wall_window.filter(|_| self.asking.is_some() && self.n == 1 && !self.bag)
+    }
+
     fn tap(&mut self, at: Pt) {
         if let Some(i) = self.window {
             if near(at, (1413, 70), 25) {
@@ -284,9 +300,17 @@ impl State {
                 self.bag = false;
             }
             if let Some((icon, total)) = self.asking.filter(|_| !self.bag) {
-                let okay = near(at, (970, 584), 40);
-                if !okay && !near(at, (625, 584), 40) {
+                let big = self.big().is_some();
+                let (yes, no) = if big { ((1118, 780), (1413, 70)) } else { ((970, 584), (625, 584)) };
+                let okay = near(at, yes, 40);
+                if !okay && !near(at, no, 40) {
                     return;
+                }
+                if big && okay && self.broken {
+                    return; // the window stays
+                }
+                if big && okay && self.menu_closes {
+                    self.menu_from = None;
                 }
                 self.asking = None;
                 let Some(i) = self.selected.filter(|_| okay && !self.broken) else { return };

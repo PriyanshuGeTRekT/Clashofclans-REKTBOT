@@ -88,11 +88,14 @@ def fill(to, programs, systems):
         path = to / rel
         path.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(source, path)
+        if runs(rel):
+            path.chmod(0o755)
     (to / 'VERSION').write_text(version() + '\n', encoding='utf-8', newline='\n')
     start = '#!/bin/bash\ncd "$(dirname "$0")" && exec bash launcher/bootstrap.sh "$@"\n'
     for n, system in (('Start Clash Rekt Bot.command', 'macos'), ('start-clash-rekt-bot.sh', 'linux')):
         if any(s.startswith(system) for s in systems):
             (to / n).write_text(start, encoding='utf-8', newline='\n')
+            (to / n).chmod(0o755)
     return to
 
 

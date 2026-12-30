@@ -161,14 +161,21 @@ fn read_text(img: &Img, psm: u32) -> String {
 /// The card "Log in to Supercell ID" under the accounts looks like one of them.
 fn is_login_card(f: &Frame, c: &Card, words: bool) -> bool {
     // an account has three lines (its name, the village, "Town Hall: 5"), also when it has no league yet
-    if text_lines(&c.img) >= 3 {
+    let lines = text_lines(&c.img);
+    if lines >= 3 {
         return false;
     }
     if words {
         let text = read_text(&c.img, 6).to_lowercase();
-        return text.contains("log in") || text.contains("supercell");
+        if text.contains("log in") || text.contains("supercell") {
+            return true;
+        }
+        // its words can be in another language or not readable, but then it is a single line
+        if lines == 2 {
+            return false;
+        }
     }
-    // without Tesseract: accounts have the badge of their league on the right
+    // accounts have the badge of their league on the right
     let badge = f.crop((1440, (c.y - 10).max(0), 1555, c.y + 170));
     !badge.is_empty() && hsv(&badge).d.chunks_exact(3).filter(|p| p[1] > 70 && p[2] > 70).count() < 60
 }

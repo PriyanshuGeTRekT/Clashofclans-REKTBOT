@@ -171,6 +171,48 @@ fn a_payment_that_does_not_happen_is_not_counted() {
     v.with(|s| assert!(s.done.iter().filter(|d| d.starts_with("tap")).count() < 15, "does not try over and over"));
 }
 
+/// In some villages the list has the dear walls at the bottom. The cheap ones come first there too.
+#[test]
+fn a_list_that_rises_is_read_from_the_top() {
+    let list = |levels: &[u32]| levels.iter().map(|l| walls(*l, (*l as i64 - 9) * 1_000_000, 1, &[GOLD])).collect::<Vec<_>>();
+    let up = Village::new(list(&[11, 12, 13, 14, 15]));
+    let down = Village::new(list(&[15, 14, 13, 12, 11]));
+    for v in [up, down] {
+        let b = start(&v, &[]);
+        v.with(|s| s.elixir = 0);
+        walls::run(&b).ok().unwrap();
+        v.with(|s| assert_eq!(s.paid, [(11, 1, GOLD), (12, 1, GOLD), (13, 1, GOLD)]));
+    }
+}
+
+/// "Upgrade Wall to Level 20?" with Confirm comes for a single wall, not the question with Okay.
+#[test]
+fn a_single_wall_is_confirmed_in_the_big_window() {
+    for menu_closes in [false, true] {
+        let v = Village::new(vec![walls(12, 5_000_000, 9, &[GOLD])]);
+        let b = start(&v, &[]);
+        v.with(|s| (s.wall_window, s.menu_closes) = (Some(GOLD), menu_closes));
+        walls::run(&b).ok().unwrap();
+        v.with(|s| assert_eq!((s.paid.clone(), s.gold), (vec![(12, 1, GOLD)], 4_000_000), "menu closes: {menu_closes}"));
+        assert_eq!(b.stat(|s| s.walls), 1);
+    }
+}
+
+#[test]
+fn the_big_window_must_take_what_was_chosen() {
+    for (icon, broken) in [(ELIXIR, false), (PURPLE_RING, false), (GOLD, true)] {
+        let v = Village::new(vec![walls(12, 5_000_000, 9, &[GOLD])]);
+        let b = start(&v, &[]);
+        v.with(|s| (s.wall_window, s.broken) = (Some(icon), broken));
+        walls::run(&b).ok().unwrap();
+        v.with(|s| assert!(s.paid.is_empty() && s.rings_spent == 0 && s.gold == 9_000_000));
+        assert_eq!(b.stat(|s| s.walls), 0);
+        assert!(!walls::due(&b), "left alone for a while");
+    }
+    assert!(walls::window_is_for_walls("UpgRade Wall to Level 20?") && walls::window_is_for_walls(""));
+    assert!(!walls::window_is_for_walls("Upgrade Cannon to Level 20?") && !walls::window_is_for_walls("Use a Wall Ring to upgrade?"));
+}
+
 #[test]
 fn the_question_is_read() {
     use walls::Question::*;
@@ -178,6 +220,8 @@ fn the_question_is_read() {
     assert_eq!(q("Upgrade Walls\nDo you really want to upgrade the selected Walls for 192000 Builder Gold?"), Fine);
     assert_eq!(q("do you want to upgrade the walls for 192 000?"), Fine);
     assert_eq!(q(""), Fine);
+    assert_eq!(q("ia\n"), Fine);
+    assert_eq!(q("ia 250 ~"), Wrong);
     assert_eq!(q("Use 3 Wall Rings to upgrade the selected Walls?"), Wrong);
     assert_eq!(q("Buy the missing gold for 120 gems?"), Wrong);
     assert_eq!(q("Remove this obstacle?"), Wrong);

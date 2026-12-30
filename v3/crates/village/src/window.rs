@@ -1,5 +1,5 @@
 //! The window that opens for one upgrade: is it for sale, which button pays with gold, elixir, dark elixir or ores.
-use crate::reading::{self, is_red, lines, share};
+use crate::reading::{self, is_red, lines, share, Loot};
 use core3::{say, Area, Bot, Frame, Pt, Res};
 use imgproc::{blobs, close as fill_gaps, hsv, in_range, scale, Interp};
 use regex_lite::Regex;
@@ -50,6 +50,11 @@ pub fn confirm_button(b: &Bot, f: &Frame) -> Option<Pt> {
         }
     }
     price_button(f)
+}
+
+/// What the Confirm button takes: the icon at its right end.
+pub fn pays_with(f: &Frame, confirm: Pt) -> Option<Loot> {
+    reading::icon(f, (confirm.0 + 62, confirm.1 + 2, confirm.0 + 124, confirm.1 + 54), 150, false)
 }
 
 /// The windows of the Builder Base have no word on the button: a solid green one with white digits and the icon of gold

@@ -290,6 +290,14 @@ fn the_bar_of_a_battle() {
     block(&mut s, (254, 735, 354, 835), BLUE);
     let bar = Bar::read(&core3::Frame::new(s));
     assert_eq!((bar.waiting(), bar.deployed()), (vec![CARD], vec![]));
+    // a hurt troop: its ribbon is red and short, the rest is dark green when its ability is ready and grey when not
+    let hurt = |rest: [u8; 3]| {
+        let mut s = plain([40, 40, 40]);
+        block(&mut s, (254, 755, 354, 778), rest);
+        block(&mut s, (254, 755, 274, 778), [40, 80, 200]);
+        Bar::read(&core3::Frame::new(s)).deployed()
+    };
+    assert_eq!((hurt([16, 56, 41]), hurt([46, 46, 46])), (vec![CARD], vec![]));
 }
 
 #[test]

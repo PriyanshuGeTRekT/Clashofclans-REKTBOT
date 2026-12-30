@@ -23,6 +23,33 @@ env:
   GH_TOKEN: ${{ github.token }}
 
 jobs:
+  tests:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-22.04, macos-latest]
+        part: [-p attack, --workspace --exclude attack]
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+        working-directory: v3
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag || github.event.release.tag_name || github.ref }}
+      - name: Libraries for the window and the text reader
+        run: |
+          if [ "$RUNNER_OS" = Linux ]; then
+            sudo apt-get update && sudo apt-get install -y libfontconfig-dev libxkbcommon-dev tesseract-ocr
+          else
+            brew install tesseract
+          fi
+      - name: Tests, with a copy of the pictures because the bot can learn pictures again
+        run: |
+          cp -R ../runtime "$RUNNER_TEMP/runtime"
+          CRB_APP_DIR="$RUNNER_TEMP/runtime" cargo test --locked --no-fail-fast ${{ matrix.part }}
+
   programs:
     strategy:
       fail-fast: false
@@ -51,14 +78,8 @@ jobs:
           [ "v$V" = "$TAG" ] || { echo "::error::Cargo.toml says $V but the release tag is $TAG"; exit 1; }
       - name: Libraries for the window and the text reader
         if: runner.os == 'Linux'
-        run: sudo apt-get update && sudo apt-get install -y libfontconfig-dev libxkbcommon-dev tesseract-ocr
+        run: sudo apt-get update && sudo apt-get install -y libfontconfig-dev libxkbcommon-dev
       - run: rustup target add ${{ matrix.target }}
-      - name: Tests, with a copy of the pictures because the bot can learn pictures again
-        if: matrix.system == 'linux-x86_64' || matrix.system == 'macos-aarch64'
-        run: |
-          [ "$RUNNER_OS" = Linux ] || brew install tesseract
-          cp -R ../runtime "$RUNNER_TEMP/runtime"
-          CRB_APP_DIR="$RUNNER_TEMP/runtime" cargo test --workspace --locked
       - run: cargo build --release --locked -p app
       - name: Collect the program
         run: |
@@ -84,7 +105,7 @@ jobs:
           path: programs/
 
   packages:
-    needs: programs
+    needs: [tests, programs]
     runs-on: macos-latest      # hdiutil for the .dmg; dpkg-deb comes from brew
     steps:
       - uses: actions/checkout@v4

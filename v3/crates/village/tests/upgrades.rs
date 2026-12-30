@@ -98,7 +98,9 @@ fn a_laboratory_window_that_cannot_be_read_is_left_alone() {
     let v = Village::new(vec![]);
     let b = bot_on(v.clone(), &[("AUTO_UPGRADE_LAB", json!(true))]);
     assert_eq!(upgrades::run(&b).ok(), Some(0));
-    v.with(|s| assert!(s.upgraded.is_empty() && s.windows <= 1));
+    // with a text reader the word on its button is enough for one tap, and without proof afterwards that is the last
+    let most = core3::ocr::program().is_some() as usize;
+    v.with(|s| assert!(s.upgraded.len() <= most && s.windows <= 1));
 }
 
 #[test]

@@ -36,6 +36,7 @@ fn look(b: &Bot, path: &str, words: bool) -> Option<Value> {
     if words && window::is_open(b, &f) {
         let s = window::status(&f);
         j["status"] = json!([format!("{:?}", s.state).to_lowercase(), s.detail, s.goal]);
+        j["pays"] = json!(window::confirm_button(b, &f).and_then(|at| window::pays_with(&f, at)).map(|l| l.name()));
         j["title"] = json!(window::title(&f));
     }
     Some(j)

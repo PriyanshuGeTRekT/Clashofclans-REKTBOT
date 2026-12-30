@@ -86,7 +86,9 @@ impl Bar {
     /// The troops of this card are on the field: it is green, or carries the full green ribbon of an ability, which an
     /// icon can hide the green behind. The small badge of a waiting card is not that ribbon.
     fn is_deployed(&self, x: i32) -> bool {
-        share(&self.part((x - 43, 758, x + 43, 775)), |p| (35..=55).contains(&p[0]) && p[1] > 120 && p[2] > 35) > 0.85
+        // the ribbon is the troop's health: what is lost shows dark green on a card that is ready, grey on others
+        share(&self.part((x + 20, 758, x + 40, 775)), |p| (36..=50).contains(&p[0]) && p[1] > 100 && p[2] > 30 && p[2] < 115) > 0.6
+            || share(&self.part((x - 43, 758, x + 43, 775)), |p| (35..=55).contains(&p[0]) && p[1] > 120 && p[2] > 35) > 0.85
             || share(&self.part((x - 49, 770, x - 42, 815)), |p| (36..=48).contains(&p[0]) && p[1] > 140 && p[1] < 200 && p[2] > 165 && p[2] < 215) > 0.8
     }
 

@@ -6,6 +6,7 @@
 //! not just seen, and only a button with a price in gold or elixir is ever pressed.
 use crate::menu::{self, Tab};
 use crate::names::Levels;
+use crate::window;
 use crate::reading::{self, count, differs, digit, fit, icon, Loot};
 use core3::{say, Area, Bot, Frame, Hit, Img, Pt, Res};
 use imgproc::{blobs, gray, match_template, resize, scale, threshold, Field, Interp};
@@ -108,7 +109,7 @@ fn upgrade(b: &Bot, v: Village, full: [bool; 2]) -> Res<i64> {
         return Ok(0);
     }
     say!("[WALL] Enough {}, starting wall upgrades", ready.iter().map(|l| l.name()).collect::<Vec<_>>().join(" and "));
-    let mut s = Search { b, v, levels, ready, tried: vec![], failed: vec![], paid: vec![], cheapest: None, other: false, dear: false, trouble: false, single: false, total: 0 };
+    let mut s = Search { b, v, levels, ready, tried: vec![], failed: vec![], paid: vec![], cheapest: None, other: false, dear: false, trouble: false, single: false, down: false, total: 0 };
     let end = s.through()?;
     for l in std::mem::take(&mut s.ready) {
         let (wait, why) = match end {
@@ -297,7 +298,7 @@ pub enum Question {
 }
 
 /// "Do you really want to upgrade the selected Walls for 192000 Builder Gold?" Anything about rings or gems, or about
-/// something else altogether, is not confirmed. Without a text reader the button that was pressed has to be proof enough:
+/// something else altogether, is not confirmed. When nothing can be read the button that was pressed has to be proof enough:
 /// its price and icon were checked.
 pub fn question(text: &str, l: Loot, total: Option<i64>) -> Question {
     let t = text.to_lowercase();
@@ -306,8 +307,32 @@ pub fn question(text: &str, l: Loot, total: Option<i64>) -> Question {
         return Question::Wrong;
     }
     let digits: String = t.chars().filter(char::is_ascii_digit).collect();
-    let fits = t.trim().is_empty() || word(l.name()) || total.is_some_and(|n| digits.contains(&n.to_string()));
+    // a letter or two are no text: the reader sees such things in edges and patterns too
+    let unread = !t.split(|c: char| !c.is_alphabetic()).any(|w| w.chars().count() >= 4);
+    let fits = (unread && digits.len() < 3) || word(l.name()) || total.is_some_and(|n| digits.contains(&n.to_string()));
     if fits { Question::Fine } else { Question::Wrong }
+}
+
+/// "Upgrade Wall to Level 20?" A title that cannot be read says nothing, another building does.
+pub fn window_is_for_walls(title: &str) -> bool {
+    let t = title.to_lowercase();
+    t.contains("wall") && !t.contains("ring") || !t.contains("level") && !t.contains("upgrade")
+}
+
+/// Do the prices on this page of the list go up from top to bottom?
+fn rises(f: &Frame) -> bool {
+    let prices: Vec<i64> = menu::cards(f).iter().filter_map(|c| c.price(f)).collect();
+    let up = prices.windows(2).filter(|w| w[1] > w[0]).count();
+    let down = prices.windows(2).filter(|w| w[1] < w[0]).count();
+    up >= 3 && up >= 3 * down
+}
+
+/// What the game shows after the Upgrade button was pressed.
+#[derive(Clone, Copy)]
+enum Asked {
+    Okay(Pt),
+    Window,
+    Nothing,
 }
 
 struct Search<'a> {
@@ -331,6 +356,8 @@ struct Search<'a> {
     trouble: bool,
     /// too many walls were added once and could not be taken off again
     single: bool,
+    /// the list is gone through from top to bottom
+    down: bool,
     total: i64,
 }
 
@@ -345,7 +372,7 @@ impl Search<'_> {
     /// From the lowest row up to the first one; the walls are near the end of the list, the cheap ones lowest.
     fn through(&mut self) -> Res<End> {
         let b = self.b;
-        let Some(mut f) = self.bottom()? else { return Ok(End::NoMenu) };
+        let Some(mut f) = self.cheap_end()? else { return Ok(End::NoMenu) };
         let (mut lost_menu, mut give_up) = (0, b.now() + SEARCH_SECONDS);
         loop {
             b.pause_point()?;
@@ -360,7 +387,7 @@ impl Search<'_> {
                 if lost_menu > 2 {
                     return Ok(End::NoMenu);
                 }
-                match self.bottom()? {
+                match self.cheap_end()? {
                     Some(again) => f = again,
                     None => return Ok(End::NoMenu),
                 }
@@ -386,7 +413,7 @@ impl Search<'_> {
             let low = (1221 + fastrand::i32(0..329), 550 + fastrand::i32(0..142));
             let mut moved = false;
             for _ in 0..2 {
-                b.swipe((top.0, top.1, low.0, low.1, 600))?;
+                b.swipe(if self.down { (low.0, low.1, top.0, top.1, 600) } else { (top.0, top.1, low.0, low.1, 600) })?;
                 let next = menu::settled(b)?;
                 moved = !menu::same_page(&f, &next, 0.01);
                 f = next;
@@ -400,14 +427,25 @@ impl Search<'_> {
         }
     }
 
-    /// The end of the list.
-    fn bottom(&self) -> Res<Option<Frame>> {
+    /// The end of the list where the cheap walls are. In some villages that is the bottom, in others the top.
+    fn cheap_end(&mut self) -> Res<Option<Frame>> {
+        if menu::open(self.b, self.v.tab())?.is_none() {
+            return Ok(None);
+        }
+        let f = self.end(false)?;
+        self.down = f.as_ref().is_some_and(rises);
+        if self.down { self.end(true) } else { Ok(f) }
+    }
+
+    /// The first or the last page of the list.
+    fn end(&self, top: bool) -> Res<Option<Frame>> {
         let b = self.b;
-        let Some(mut f) = menu::open(b, self.v.tab())? else { return Ok(None) };
+        let mut f = b.grab()?;
         let mut still = 0;
         for _ in 0..12 {
             let (x, y) = (1221 + fastrand::i32(0..329), 580 + fastrand::i32(0..142));
-            b.swipe((x, y, 1218 + fastrand::i32(0..340), 126 + fastrand::i32(0..85), 150))?;
+            let (x2, y2) = (1218 + fastrand::i32(0..340), 126 + fastrand::i32(0..85));
+            b.swipe(if top { (x2, y2, x, y, 150) } else { (x, y, x2, y2, 150) })?;
             let next = menu::settled(b)?;
             still = if menu::same_page(&f, &next, 0.01) { still + 1 } else { 0 };
             f = next;
@@ -425,8 +463,9 @@ impl Search<'_> {
         }
         self.cheapest = list.iter().filter_map(|r| r.price).chain(self.cheapest).min();
         let have: Vec<Option<i64>> = self.ready.iter().map(|l| loot_beside_menu(self.b, f, *l)).collect();
-        // matching icon first, then the lowest
-        list.sort_by_key(|r| (!r.loot.is_some_and(|l| self.ready.contains(&l)), -r.at.1));
+        // matching icon first, then from the cheap end on
+        let down = self.down;
+        list.sort_by_key(|r| (!r.loot.is_some_and(|l| self.ready.contains(&l)), if down { r.at.1 } else { -r.at.1 }));
         list.into_iter().find(|r| {
             let look = picture(f, *r);
             if self.tried.iter().any(|t| same_row(t, &look)) || self.failed.iter().filter(|t| same_row(t, &look)).count() > 1 {
@@ -593,13 +632,33 @@ impl Search<'_> {
         say!("[WALL] Upgrading {n} wall(s) with {}", l.name());
         b.tap_small(button.at)?;
         b.wait(0.5)?;
-        // a question comes; some versions don't ask, then the loot goes down at once
+        // several walls: a question with Okay. A single one: the big window "Upgrade Wall to Level 20?" with Confirm.
+        // Some versions don't ask, then the loot goes down at once
         let asked = b.wait_until(3.0, 0.3, |b, f| {
-            let okay = b.vision.find(f, "okay_button", 0.85, ASK_OKAY);
-            let paid = || menu::is_open(b, f) && loot_beside_menu(b, f, l).zip(before).is_some_and(|(now, before)| now < before);
-            Ok(if okay.is_some() { Some(okay) } else { paid().then_some(None) })
-        })?.flatten();
-        if let Some(okay) = asked {
+            if let Some(okay) = b.vision.find(f, "okay_button", 0.85, ASK_OKAY) {
+                return Ok(Some(Asked::Okay(okay)));
+            }
+            if menu::is_open(b, f) {
+                let paid = loot_beside_menu(b, f, l).zip(before).is_some_and(|(now, before)| now < before);
+                return Ok(paid.then_some(Asked::Nothing));
+            }
+            Ok(window::is_open(b, f).then_some(Asked::Window))
+        })?;
+        if let Some(Asked::Window) = asked {
+            b.wait(0.4)?; // it can still be growing
+            let f = b.grab()?;
+            let fits = window_is_for_walls(&window::title(&f));
+            let Some(at) = window::confirm_button(b, &f).filter(|at| fits && window::pays_with(&f, *at) == Some(l)) else {
+                say!("[WALL] The window that opened has no Confirm for walls that can be paid with {}, closing it", l.name());
+                b.save_picture(&f, "wall_window");
+                window::close(b)?;
+                return self.give_up(l);
+            };
+            b.tap(at)?;
+            b.wait(0.8)?;
+            window::close(b)?; // it stays when nothing was paid
+        }
+        if let Some(Asked::Okay(okay)) = asked {
             let f = b.grab()?;
             let text = reading::words(&f, (400, 180, 1200, okay.1 - 50), 6);
             if question(&text, l, button.total) == Question::Wrong {
@@ -614,6 +673,9 @@ impl Search<'_> {
         }
         // the counter runs down for a moment
         let mut last = None;
+        if matches!(asked, Some(Asked::Window)) && !menu::is_open(b, &b.grab()?) {
+            menu::open(b, self.v.tab())?; // the amount is read beside the menu
+        }
         let after = b.wait_until(4.0, 0.4, |b, f| {
             let now = menu::is_open(b, f).then(|| loot_beside_menu(b, f, l)).flatten();
             let still = now.is_some() && now == last && now != before;

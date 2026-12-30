@@ -1,7 +1,10 @@
 //! Reading words with Tesseract, when it is installed next to the bot or on the PC.
-use crate::{paths, process};
+use crate::{paths, process, say};
 use imgproc::{scale, Img, Interp};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
+use std::process::Command;
+use std::sync::Mutex;
+use std::time::Instant;
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct Word {
@@ -15,7 +18,41 @@ pub struct Word {
     pub line: (u32, u32, u32),
 }
 
+/// Tesseract, when it is there and can read English. On some Linux systems the language is a package of its own.
 pub fn program() -> Option<PathBuf> {
+    static SEEN: Mutex<Option<(PathBuf, bool, Instant)>> = Mutex::new(None);
+    let exe = installed()?;
+    let mut seen = SEEN.lock().unwrap_or_else(|e| e.into_inner());
+    let known = seen.as_ref().filter(|(p, good, at)| *p == exe && (*good || at.elapsed().as_secs() < 60)).map(|s| s.1);
+    let good = known.unwrap_or_else(|| {
+        let mut c = command(&exe);
+        c.arg("--list-langs");
+        let good = process::output(c, None, 20.0).is_none_or(|(_, out)| out.is_empty() || speaks_english(&String::from_utf8_lossy(&out)));
+        if !good && seen.is_none() {
+            say!("[LOG] Tesseract has no English language data, so numbers and names can't be read. \
+                  Install it: tesseract-data-eng (Arch), tesseract-ocr-eng (Debian, Ubuntu), tesseract-langpack-eng (Fedora)");
+        }
+        *seen = Some((exe.clone(), good, Instant::now()));
+        good
+    });
+    good.then_some(exe)
+}
+
+/// Is English on the list of `tesseract --list-langs`? A line may hold a folder: "script/Latin".
+fn speaks_english(list: &str) -> bool {
+    list.lines().any(|l| l.trim() == "eng")
+}
+
+fn command(exe: &Path) -> Command {
+    let mut c = process::hidden(exe);
+    let data = exe.with_file_name("tessdata");
+    if data.is_dir() {
+        c.env("TESSDATA_PREFIX", data);
+    }
+    c
+}
+
+fn installed() -> Option<PathBuf> {
     let name = if cfg!(windows) { "tesseract.exe" } else { "tesseract" };
     let mut places = vec![paths::app("Tools/tesseract").join(name)];
     if cfg!(windows) {
@@ -31,11 +68,7 @@ pub fn program() -> Option<PathBuf> {
 
 fn run(img: &Img, psm: u32, extra: &[&str], tail: &[&str]) -> Option<String> {
     let exe = program()?;
-    let mut c = process::hidden(&exe);
-    let data = exe.with_file_name("tessdata");
-    if data.is_dir() {
-        c.env("TESSDATA_PREFIX", data);
-    }
+    let mut c = command(&exe);
     // one thread each: Tesseract gets slower, not faster, when several looks run at once
     c.env("OMP_THREAD_LIMIT", "1").args(["stdin", "stdout", "--psm", &psm.to_string()]).args(extra).args(tail);
     let (ok, out) = process::output(c, Some(&img.png()), 20.0)?;
@@ -91,4 +124,13 @@ pub fn alike(a: &str, b: &str) -> f64 {
     }
     let (a, b): (Vec<char>, Vec<char>) = (a.chars().collect(), b.chars().collect());
     if a.is_empty() && b.is_empty() { 1.0 } else { 2.0 * blocks(&a, &b) as f64 / (a.len() + b.len()) as f64 }
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn english_has_to_be_on_the_list() {
+        assert!(super::speaks_english("List of available languages in \"/usr/share/tessdata/\" (2):\r\neng\r\nosd\r\n"));
+        assert!(!super::speaks_english("List of available languages in \"/usr/share/eng/\" (1):\nosd\n") && !super::speaks_english(""));
+    }
 }

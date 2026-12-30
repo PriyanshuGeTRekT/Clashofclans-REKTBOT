@@ -27,6 +27,11 @@ The program is written new in Rust, and so is its window: no Python, no browser 
 - When the emulator does not let the bot zoom out, no war or ranked attack is used up.
 
 ### Fixed
+- Walls: a single wall is confirmed in the large window "Upgrade Wall to Level 20?". The bot waited for a question with Okay, paid nothing and left the window open, so the next steps got stuck too ([#67](https://github.com/PriyanshuGeTRekT/Clashofclans-REKTBOT/issues/67)).
+- Walls: in some villages the prices in the builder menu rise from top to bottom. The bot started with the dearest walls there. It looks which way the list goes and starts with the cheapest ([#67](https://github.com/PriyanshuGeTRekT/Clashofclans-REKTBOT/issues/67)).
+- Builder Base: the ability of a troop that had lost much of its health was never used, often the one in slot 8 ([#56](https://github.com/PriyanshuGeTRekT/Clashofclans-REKTBOT/issues/56)).
+- Several accounts: Tesseract without its English data stopped the bot at every start, for example on Arch Linux. It goes on without names now and says which package is missing ([#66](https://github.com/PriyanshuGeTRekT/Clashofclans-REKTBOT/issues/66)).
+- Several accounts: the card "Log in to Supercell ID" was saved as an account when its text could not be read.
 - Walls: the bot checks that the builder menu is open, looks again before every tap, reads the price before it confirms, and goes through the list for gold and for elixir. A menu that did not open no longer counts as "no more walls".
 - A ranked battle whose window did not open was followed by taps meant for a farm attack. The bot closes it now and farms for 15 minutes.
 - A war attack after a ranked battle used the army of the ranked battle.
