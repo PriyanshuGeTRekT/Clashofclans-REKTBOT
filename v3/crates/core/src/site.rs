@@ -1,0 +1,32 @@
+//! The website of the project: downloads, guides, and the panel people watch and control their bots with.
+
+/// None until the website is online: until then nothing in the program mentions it or talks to it.
+const ADDRESS: Option<&str> = None;
+
+/// Without a slash at the end. CRB_SITE is for tests with a copy of the website on this computer.
+pub fn address() -> Option<String> {
+    std::env::var("CRB_SITE").ok().filter(|a| good(a)).or(ADDRESS.map(String::from)).map(|a| a.trim_end_matches('/').to_string())
+}
+
+/// A key and what a bot does never go over an open line.
+fn good(a: &str) -> bool {
+    let host = |s: &str| s.split(['/', '?', '#']).next().unwrap_or_default().to_string();
+    match (a.strip_prefix("https://"), a.strip_prefix("http://")) {
+        (Some(r), _) => !host(r).is_empty() && !host(r).contains('@'),
+        (_, Some(r)) => matches!(host(r).split(':').next(), Some("localhost" | "127.0.0.1")) && !host(r).contains('@'),
+        _ => false,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn only_a_closed_line() {
+        for a in ["https://example.com", "https://example.com/", "http://localhost:4400", "http://127.0.0.1:1/"] {
+            assert!(super::good(a), "{a}");
+        }
+        for a in ["http://example.com", "http://localhost.evil.org", "http://localhost@evil.org", "https://a@evil.org", "ftp://x", "https://", ""] {
+            assert!(!super::good(a), "{a}");
+        }
+    }
+}

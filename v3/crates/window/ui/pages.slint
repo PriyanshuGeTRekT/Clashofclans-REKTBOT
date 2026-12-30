@@ -449,6 +449,33 @@ export component Settings inherits PageScroll {
         }
     }
     Panel { VerticalLayout { padding-bottom: 0.4rem; PanelHead { title: Ui.tr("Look and language"); } for r in App.looks: Option { r: r; } } }
+    if App.site != "": Panel {
+        VerticalLayout {
+            PanelHead { title: Ui.tr("Control it from anywhere"); }
+            if App.site-note != "": VerticalLayout { padding-left: 1.2rem; padding-right: 1.2rem; padding-bottom: 0.4rem; Txt { text: App.site-note; color: Ui.bad; wrap: word-wrap; } }
+            if App.site == "waiting": VerticalLayout {
+                padding: 1.2rem; padding-top: 0.2rem; spacing: 0.9rem;
+                Para { text: App.site-text; }
+                Txt { text: App.site-code; font-size: 2.6rem; font-weight: 700; letter-spacing: 0.25rem;  }
+                FlexboxLayout {
+                    flex-direction: Ui.row; flex-wrap: wrap; spacing: 0.6rem;
+                    Btn { kind: "main"; text: Ui.tr("Open the website"); clicked => { App.act("open", "site"); } }
+                    Btn { text: Ui.tr("Copy the code"); clicked => { App.act("copycode", ""); } }
+                    Btn { kind: "quiet"; text: Ui.tr("Cancel"); clicked => { App.act("site", "leave"); } }
+                }
+            }
+            if App.site != "waiting": Beside {
+                title: App.site-title;
+                text: App.site-text;
+                Btn { kind: App.site == "off" ? "main" : ""; text: App.site == "off" ? Ui.tr("Connect to the website") : Ui.tr("Open the website"); clicked => { App.act(App.site == "off" ? "site" : "open", App.site == "off" ? "connect" : "site"); } }
+            }
+            for r in App.site-options: Option { r: r; }
+            if App.site == "on" || App.site == "silent": VerticalLayout {
+                Line { }
+                HorizontalLayout { padding: 0.9rem; padding-left: 1.2rem; padding-right: 1.2rem; alignment: Ui.rtl ? end : start; Link { text: Ui.tr("Disconnect"); clicked => { App.act("site", "leave"); } } }
+            }
+        }
+    }
     Panel {
         VerticalLayout {
             padding-bottom: 0.4rem;

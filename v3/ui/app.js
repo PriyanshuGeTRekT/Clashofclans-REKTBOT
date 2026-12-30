@@ -224,7 +224,7 @@ function live(d) {
     if (d.stats) $('#gains').innerHTML = gains();
     if (d.battles) $('#battles').innerHTML = battles(6);
     if (d.next || d.builders) $('#next').innerHTML = next();
-  } else if (U.page === 'activity' && U.tab === 'battles' && d.battles || U.page === 'accounts' && (d.accounts || d.account !== undefined) || U.page === 'settings' && (d.update || d.phase)) show();
+  } else if (U.page === 'activity' && U.tab === 'battles' && d.battles || U.page === 'accounts' && (d.accounts || d.account !== undefined) || U.page === 'settings' && (d.update || d.phase || 'site' in d)) show();
 }
 function frame() { if (U.page !== 'home' || document.hidden) return; const i = $('#live'); if (i) i.src = 'live.jpg?' + S.frame; else if (active()) show(); }
 // one tick a second, and only while the clock can be seen
@@ -262,6 +262,19 @@ const checkList = () => `<ul class="list checks">${(U.checks || S.checks || []).
 const emulatorPanel = () => `<div class="opts">${row('EMULATOR_SELECTION').replace('class="opt', 'style="border:0" class="opt')}${adv() || val('EMULATOR_SELECTION') === 'other' ? row('EMULATOR_IP') + row('EMULATOR_PORT') : ''}</div>
   ${U.found ? `<ul class="list">${U.found.map(d => `<li>${icon('screen', 'soft')}<div><b>${esc(d.name)}</b><p class="soft small">${esc(d.address)}</p></div><button class="btn end" data-do="use" data-v="${esc(JSON.stringify(d))}">${T('Use this one')}</button></li>`).join('') || `<li class="soft">${T('No running emulator was found. Start yours and try again.')}</li>`}</ul>` : ''}
   <div class="moreline row1"><button class="btn main" data-do="check">${T('Check everything')}</button><button class="btn" data-do="find">${T('Find running emulators')}</button></div>${U.checks || S.checks?.length ? checkList() : ''}`;
+// the website: null while there is none
+const siteSwitch = (id, title, help) => `<div class="opt sws"><div><label for="site-${id}">${T(title)}</label><p>${T(help)}</p></div><div class="ctl"><input type="checkbox" role="switch" class="sw" id="site-${id}" data-site="${id}" ${S.site[id] ? 'checked' : ''}></div></div>`;
+const sitePanel = () => {
+  const s = S.site; if (!s) return '';
+  const on = s.state === 'on' || s.state === 'silent', page = `<button class="btn ${s.state === 'waiting' ? 'main' : ''}" data-do="open" data-v="site">${T('Open the website')}</button>`;
+  const line = (title, text, button) => `<div class="opt" style="border:0"><div><b>${title}</b><p>${text}</p></div><div class="ctl">${button}</div></div>`;
+  return `<section class="panel"><header><h2>${T('Control it from anywhere')}</h2></header><div class="opts">${s.note ? `<p style="padding-inline:1.2rem;color:var(--bad)">${T(s.note)}</p>` : ''}${
+    s.state === 'waiting' ? `<div class="opt wide" style="border:0"><div><p>${T('Sign in on the website and type this code there. It is good for 15 minutes. Enter it only in your own account: whoever has the code can control this bot.')}</p></div><b style="font-size:2.4rem;letter-spacing:.2rem;user-select:text" dir="ltr">${esc(s.code)}</b><div class="row1">${page}<button class="btn quiet" data-do="site" data-v="leave">${T('Cancel')}</button></div></div>`
+    : s.state === 'on' ? line(T('Connected to the website'), s.account ? T('Account: {0}', s.account) : '', page)
+    : s.state === 'silent' ? line(T('The website does not answer'), T('The bot goes on and tries it again by itself.'), page)
+    : line(T('On any phone or computer, wherever you are'), T('See on the website what the bot is doing, and start, pause or stop it there. You need a free account.'), `<button class="btn main" data-do="site" data-v="connect">${T('Connect to the website')}</button>`)}${
+    on ? siteSwitch('control', 'Control from the website', 'Off: the bot can only be watched there.') + (s.control ? siteSwitch('spend', 'Also jobs that spend something', 'Upgrades, war attacks and the like can then be switched on from the website too. Switching off always works.') : '') + `<div class="moreline"><button class="btn quiet" data-do="site" data-v="leave">${T('Disconnect')}</button></div>` : ''}</div></section>`;
+};
 pages.settings = () => `<div class="head"><div><h1>${T('Settings')}</h1></div></div>
   <section class="panel"><header><h2>${T('Emulator')}</h2></header>${emulatorPanel()}${adv() ? `<div class="opts"><h3>${T('More bots at once')}</h3>${row('SMART_FARM_INSTANCES')}${row('SMART_FARM_HEADLESS')}</div>` : ''}</section>
   <section class="panel"><header><h2>${T('Look and language')}</h2></header><div class="opts">
@@ -270,6 +283,7 @@ pages.settings = () => `<div class="head"><div><h1>${T('Settings')}</h1></div></
    ${pref('theme', 'Colours', '', psel('theme', [['auto', t('Like the system')], ['light', t('Light')], ['dark', t('Dark')], ['contrast', t('High contrast')]]))}
    ${pref('scale', 'Text size', '', psel('scale', [[.9, '90 %'], [1, '100 %'], [1.15, '115 %'], [1.3, '130 %'], [1.5, '150 %']]))}
    ${adv() ? pref('saver', 'Save power', 'Looks at the screen a little less often while nothing is urgent.', psw('saver'), 1) : ''}</div></section>
+  ${sitePanel()}
   <section class="panel"><header><h2>${T('Phone and messages')}</h2></header><div class="opts">${J.phone.map(([h, ks]) => `<h3>${T(h)}</h3>${ks.map(k => row(k)).join('')}`).join('')}${S.web ? `<div class="moreline small">${/127\.0\.0\.1|localhost/.test(S.web) ? '' : T('Open on your phone:')} <b style="user-select:text">${esc(S.web)}</b></div>` : ''}</div></section>
   <section class="panel"><header><h2>${T('Say it in your own words')}</h2></header><div class="opts"><div class="opt wide" style="border:0"><div><p>${T('For example: at least 5k dark, stop after 3 hours, only play at night. You see the changes before they are made.')}</p></div><div class="row1"><input class="field" id="goal" style="flex:1 1 16rem;width:auto" aria-label="${T('Your goal')}"><button class="btn" data-do="goal">${icon('wand')}${T('Show the changes')}</button></div></div></div></section>
   <section class="panel"><header><h2>${T('About')}</h2></header><div class="opts">
@@ -379,11 +393,12 @@ const DO = {
   undo: () => sure('Back to the version before?', 'Your settings and accounts stay as they are. The program closes and opens again.', 'Go back', () => ask('undo').catch(fail)),
   update: () => ask('update').catch(fail), later: () => { S.update.hidden = true; show(); },
   lookup: async () => { try { S.update = await ask('lookup'); if (!S.update.version) toast(t('You have the newest version.')); nav(); show(); } catch (e) { fail(e); } },
-  community: v => share(!!v), forgetzoom: () => ask('forgetzoom').then(() => toast(t('Done')), fail),
+  site: v => site(v), community: v => share(!!v), forgetzoom: () => ask('forgetzoom').then(() => toast(t('Done')), fail),
   goal: async () => { try { const r = await ask('goal', { text: $('#goal').value }); if (!r.changes.length) return toast(t('That was not understood. Try simpler words.'));
     dialog(`<header><h2>${T('These settings would change')}</h2></header><div class="body"><ul class="list">${r.changes.map(c => `<li><b>${T(setting(c.key).title)}</b><span class="end">${esc(typeof c.value === 'boolean' ? t(c.value ? 'On' : 'Off') : typeof c.value === 'number' ? n(c.value) : c.value)}</span></li>`).join('')}</ul>${r.unknown?.length ? `<p class="soft">${T('Not understood: {0}', r.unknown.join(', '))}</p>` : ''}</div><footer><span class="grow"></span><button class="btn" data-do="close">${T('Cancel')}</button><button class="btn main" id="yes">${T('Change them')}</button></footer>`, d => { $('#yes', d).onclick = () => { closing(); save(Object.fromEntries(r.changes.map(c => [c.key, c.value]))); }; }); } catch (e) { fail(e); } },
   step: v => { U.step += +v; if (U.step > 2) { setPref('welcomed', true); go('home'); } else show(); },
 };
+const site = async (what, on) => { try { S.site = await ask('site', { do: what, on }); } catch (e) { fail(e); } show(); };
 const share = async v => { try { await ask('community', { on: v }); S.community = v; } catch (e) { fail(e); } show(); };
 const order = () => ask('order', { accounts: S.accounts.map(a => [a.name, a.enabled]) }).then(() => show()).catch(fail);
 const swap = (a, b) => { const l = S.accounts; [l[a], l[b]] = [l[b], l[a]]; order(); };
@@ -409,6 +424,7 @@ document.addEventListener('change', e => {
   if (x.id === 'filter') { U.filter = x.value; return show(); }
   if (x.id === 'daily') { UPD.daily = x.checked; return ask('daily', { on: x.checked }).catch(fail); }
   if (x.id === 'community') return share(x.checked);
+  if (x.dataset.site) return site(x.dataset.site, x.checked);
   if (!k) return;
   if (x.type === 'checkbox') return save({ [k]: x.checked });
   if (x.tagName === 'SELECT') return save({ [k]: JSON.parse(x.value) });

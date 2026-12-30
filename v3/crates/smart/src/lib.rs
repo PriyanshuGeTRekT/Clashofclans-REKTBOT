@@ -1,6 +1,7 @@
 //! The optional smart features. All of them are off until switched on, and none of them can stop the bot:
 //! every hook is guarded, only Stop and the other `Halt`s pass through.
 pub mod canary;
+pub mod cloud;
 pub mod community;
 pub mod economy;
 pub mod events;

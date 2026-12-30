@@ -115,11 +115,25 @@ pub fn ask(app: &Arc<App>, what: &str, body: &Value, from: From) -> Answer {
             app.changed();
             Ok(Value::Null)
         }
+        "site" => {
+            let (w, on) = (app.website(), body["on"] == true);
+            match text("do") {
+                "connect" => w.connect()?,
+                "leave" => w.leave(),
+                "control" => w.allow(Some(on), None),
+                "spend" => w.allow(None, Some(on)),
+                _ => return Err("The program does not know this request.".into()),
+            }
+            Ok(w.show())
+        }
         "lookup" => crate::updates::look(app, true),
         "update" => crate::updates::install(app).map(|_| Value::Null),
         "daily" => crate::updates::daily(body["on"] == true).map(|_| Value::Null),
         "undo" => crate::updates::undo(app).map(|_| Value::Null),
-        "open" => open(text("what"), web),
+        "open" => match text("what") {
+            "site" => go(&app.website().page().ok_or("There is no website yet.")?, web),
+            what => open(what, web),
+        },
         _ => Err("The program does not know this request.".into()),
     }
 }
@@ -180,7 +194,7 @@ fn set(app: &Arc<App>, new: &Value, account: Option<&str>, web: bool) -> Answer 
 }
 
 /// The running bot and everything around it follow the settings at once.
-fn took_effect(app: &Arc<App>, account: Option<&str>) {
+pub fn took_effect(app: &Arc<App>, account: Option<&str>) {
     if let Some(b) = app.bot() {
         b.set_cfg(config::load(b.account().as_deref()));
     }
@@ -207,12 +221,17 @@ const PLACES: &[(&str, &str)] = &[
     ("releases", "https://github.com/PriyanshuGeTRekT/Clashofclans-REKTBOT/releases"),
 ];
 
+/// A page in the browser: here, or in the one that asks.
+fn go(url: &str, web: bool) -> Answer {
+    if web {
+        return Ok(json!({ "url": url }));
+    }
+    open::that_detached(url).map(|_| Value::Null).map_err(|e| e.to_string())
+}
+
 fn open(what: &str, web: bool) -> Answer {
     if let Some((_, url)) = PLACES.iter().find(|p| p.0 == what) {
-        if web {
-            return Ok(json!({ "url": url }));
-        }
-        return open::that_detached(url).map(|_| Value::Null).map_err(|e| e.to_string());
+        return go(url, web);
     }
     if web {
         return Err("This opens at the computer only.".into());

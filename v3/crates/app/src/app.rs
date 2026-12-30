@@ -70,6 +70,9 @@ pub struct App {
     pub farm: host::farm::Farm,
     remote: OnceLock<Arc<smart::remote::Remote>>,
     community: OnceLock<Arc<smart::community::Community>>,
+    website: OnceLock<Arc<smart::cloud::Cloud>>,
+    /// somebody looks at the picture of the game on the website
+    website_live: AtomicBool,
 }
 
 /// Pictures of the screen for the window: at most one in this time.
@@ -106,6 +109,8 @@ impl App {
             farm: Default::default(),
             remote: OnceLock::new(),
             community: OnceLock::new(),
+            website: OnceLock::new(),
+            website_live: AtomicBool::new(false),
         });
         let teller = app.clone();
         std::thread::Builder::new().name("teller".into()).spawn(move || teller.tell_changes(woken)).expect("thread");
@@ -124,6 +129,8 @@ impl App {
                 _ => Idle,
             }
         }));
+        let desk = Arc::new(crate::panel::Website(Arc::downgrade(&app)));
+        let _ = app.website.set(smart::cloud::Cloud::new(desk, env!("CARGO_PKG_VERSION"), host::farm::own_name().as_deref()));
         app
     }
 
@@ -133,6 +140,10 @@ impl App {
 
     pub fn community(&self) -> Arc<smart::community::Community> {
         self.community.get().expect("set in new").clone()
+    }
+
+    pub fn website(&self) -> Arc<smart::cloud::Cloud> {
+        self.website.get().expect("set in new").clone()
     }
 
     /// On unless the user turned it off. Test copies set CRB_NO_COMMUNITY, so that they are not counted.
@@ -149,6 +160,7 @@ impl App {
         if self.sharing() {
             self.community().start();
         }
+        self.website().start();
     }
 
     pub fn start_farm(self: &Arc<Self>) {
@@ -279,8 +291,14 @@ impl App {
     }
 
     fn count_live(&self) {
-        let any = lock(&self.listeners).iter().any(|l| l.live);
+        let any = lock(&self.listeners).iter().any(|l| l.live) || self.website_live.load(SeqCst);
         self.live_wanted.store(any, SeqCst);
+    }
+
+    pub fn website_looks(&self, on: bool) {
+        if self.website_live.swap(on, SeqCst) != on {
+            self.count_live();
+        }
     }
 
     pub fn tell(&self, kind: &str, value: &Value) {
@@ -338,6 +356,15 @@ impl App {
 
     pub fn live_picture(&self) -> Option<Vec<u8>> {
         self.live_image().map(|i| i.jpeg(72))
+    }
+
+    /// The picture with its number, and nothing before the first one.
+    pub fn live_numbered(&self) -> Option<(u64, Vec<u8>)> {
+        let (n, i) = {
+            let l = lock(&self.live);
+            (l.0, l.1.clone()?)
+        };
+        Some((n, i.jpeg(72)))
     }
 
     pub fn forget_live(&self) {
@@ -400,6 +427,7 @@ impl App {
         s.insert("accounts".into(), crate::accounts::list());
         s.insert("scripts".into(), scripts().into());
         s.insert("community".into(), self.sharing().into());
+        s.insert("site".into(), self.website().show());
         s.insert("languages".into(), crate::words::list());
         s.insert("prefs".into(), self.prefs.all());
         s.insert("web".into(), lock(&self.web_address).clone().into());

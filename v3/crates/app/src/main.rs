@@ -13,6 +13,7 @@ mod farm;
 mod files;
 mod jobs;
 mod lists;
+mod panel;
 mod prefs;
 mod run;
 #[cfg(test)]

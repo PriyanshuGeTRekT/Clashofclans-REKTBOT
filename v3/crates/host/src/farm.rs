@@ -44,6 +44,11 @@ pub fn is_extra() -> bool {
     std::env::var_os("CRB_INSTANCE_DIR").is_some()
 }
 
+/// The name of this extra bot.
+pub fn own_name() -> Option<String> {
+    Some(std::path::PathBuf::from(std::env::var_os("CRB_INSTANCE_DIR")?).file_name()?.to_string_lossy().into_owned())
+}
+
 /// The entries of the list, and the parts that are not name=port. Every name becomes the name of a folder.
 pub fn parse(list: &str) -> (Vec<Entry>, Vec<String>) {
     let (mut out, mut bad): (Vec<Entry>, Vec<String>) = (vec![], vec![]);

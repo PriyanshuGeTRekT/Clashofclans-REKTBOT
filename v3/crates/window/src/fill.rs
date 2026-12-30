@@ -15,7 +15,7 @@ pub struct Models {
     pages: List<Page>, notices: List<Notice>, latest: List<Battle>, next: List<Due>, facts: List<Fact>,
     groups: List<JobGroup>, jobs: RefCell<Vec<(String, List<Job>)>>, focus: List<Choice>, options: List<Row>, plans: List<Plan>, needs: List<SharedString>,
     account_options: List<Row>, accounts: List<Account>, battles: List<Battle>, pub log: List<LogLine>,
-    emulator: List<Row>, farm: List<Row>, looks: List<Row>, phone: List<Row>, about: List<Row>, found: List<Found>, checks: List<Check>,
+    emulator: List<Row>, farm: List<Row>, looks: List<Row>, phone: List<Row>, site: List<Row>, about: List<Row>, found: List<Found>, checks: List<Check>,
     welcome: List<Row>, welcome_jobs: List<Job>, dialog_facts: List<Fact>, tiles: List<TileGroup>, tile_lists: RefCell<Vec<(String, List<Tile>)>>,
 }
 
@@ -67,6 +67,7 @@ impl Models {
         a.set_farm(m(&self.farm));
         a.set_looks(m(&self.looks));
         a.set_phone(m(&self.phone));
+        a.set_site_options(m(&self.site));
         a.set_about(m(&self.about));
         a.set_found(m(&self.found));
         a.set_checks(m(&self.checks));
@@ -487,6 +488,7 @@ impl View {
             phone.extend(rows(d, keys.iter().map(|k| k.as_str()), ""));
         }
         sync(&m.phone, first(phone));
+        self.site(d);
         let web = d.s["web"].as_str().unwrap_or_default();
         a.set_web(web.into());
         a.set_web_note(if web.is_empty() || web.contains("127.0.0.1") || web.contains("localhost") { String::new() } else { d.t("Open on your phone:") }.into());
@@ -504,6 +506,33 @@ impl View {
         }
         sync(&m.about, about);
         a.set_undo(d.updates["undo"].as_str().filter(|_| d.adv()).map(|v| d.tf("Back to version {0}", &[v])).unwrap_or_default().into());
+    }
+
+    /// The connection to the website.
+    fn site(&self, d: &Data) {
+        let (a, v) = (self.ui.global::<App>(), &d.s["site"]);
+        let state = v["state"].as_str().unwrap_or_default();
+        a.set_site_code(s(&v["code"]));
+        a.set_site_note(v["note"].as_str().filter(|n| !n.is_empty()).map_or(String::new(), |n| d.t(n)).into());
+        let who = v["account"].as_str().unwrap_or_default();
+        let (title, text) = match state {
+            "waiting" => (String::new(), d.t("Sign in on the website and type this code there. It is good for 15 minutes. Enter it only in your own account: whoever has the code can control this bot.")),
+            "on" => (d.t("Connected to the website"), if who.is_empty() { String::new() } else { d.tf("Account: {0}", &[who]) }),
+            "silent" => (d.t("The website does not answer"), d.t("The bot goes on and tries it again by itself.")),
+            _ => (d.t("On any phone or computer, wherever you are"), d.t("See on the website what the bot is doing, and start, pause or stop it there. You need a free account.")),
+        };
+        a.set_site_title(title.into());
+        a.set_site_text(text.into());
+        let mut all = vec![];
+        if matches!(state, "on" | "silent") {
+            let switch = |key: &str, title: &str, help: &str, on: bool| Row { kind: "switch".into(), key: key.into(), title: d.t(title).into(), help: d.t(help).into(), on, ..Default::default() };
+            all.push(switch("site:control", "Control from the website", "Off: the bot can only be watched there.", v["control"] == true));
+            if v["control"] == true {
+                all.push(switch("site:spend", "Also jobs that spend something", "Upgrades, war attacks and the like can then be switched on from the website too. Switching off always works.", v["spend"] == true));
+            }
+        }
+        sync(&self.models.site, all);
+        a.set_site(state.into());
     }
 
     fn dialog(&self, d: &Data, h: &Here) {

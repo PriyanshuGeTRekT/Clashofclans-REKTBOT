@@ -15,6 +15,7 @@ use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
 pub use swap::Outcome;
 
+const CANCELLED: &str = "cancelled";
 const REPO: &str = "PriyanshuGeTRekT/Clashofclans-REKTBOT";
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -202,7 +203,18 @@ impl Place {
         std::fs::create_dir_all(self.file("downloads")).map_err(|e| says("no room for the update", e))?;
         if package::sha256_file(&zip).ok().as_ref() != Some(&p.sha256) {
             let part = zip.with_extension("part");
-            let done = self.fetch(p, &part, progress);
+            // from the website when there is one, else from GitHub: the checksum comes from GitHub in both cases
+            let near = core3::site::address().map(|s| self.fetch(p, &format!("{s}/files/{}/{}", r.version, p.name), &part, progress));
+            let done = match near {
+                Some(Ok(())) => Ok(()),
+                Some(Err(e)) if e == CANCELLED => Err(e),
+                other => {
+                    if let Some(Err(e)) = other {
+                        self.note(&format!("the website did not have the update ({e}): taking it from GitHub"));
+                    }
+                    self.fetch(p, &p.url, &part, progress)
+                }
+            };
             if let Err(e) = done.and_then(|_| std::fs::rename(&part, &zip).map_err(|e| says("the download could not be saved", e))) {
                 let _ = std::fs::remove_file(&part);
                 return Err(e);
@@ -218,13 +230,13 @@ impl Place {
         Ok(Staged { version: r.version.clone(), dir })
     }
 
-    fn fetch(&self, p: &Package, to: &Path, progress: &mut dyn FnMut(u64, u64) -> bool) -> Result<(), String> {
-        let mut body = net::Net::new(&self.version).open(&p.url)?;
+    fn fetch(&self, p: &Package, url: &str, to: &Path, progress: &mut dyn FnMut(u64, u64) -> bool) -> Result<(), String> {
+        let mut body = net::Net::new(&self.version).open(url)?;
         let mut file = std::fs::File::create(to).map_err(|e| format!("the download could not be saved: {e}"))?;
         let (mut hash, mut done, mut buf) = (package::Hash::new(), 0u64, vec![0; 256 * 1024]);
         loop {
             if !progress(done, p.size) {
-                return Err("cancelled".into());
+                return Err(CANCELLED.into());
             }
             let n = body.read(&mut buf).map_err(|e| format!("the download stopped: {e}"))?;
             if n == 0 {

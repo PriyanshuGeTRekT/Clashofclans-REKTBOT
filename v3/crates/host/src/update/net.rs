@@ -1,4 +1,4 @@
-//! The downloads: only from GitHub (and adb from Google), only over https, and nothing about the user or the computer is sent.
+//! The downloads: only from GitHub, our own website (and adb from Google), only over https, and nothing about the user or the computer is sent.
 use serde_json::Value;
 use std::io::Read;
 use std::sync::Arc;
@@ -26,6 +26,10 @@ fn parts(url: &str) -> Option<(bool, String)> {
 fn allowed(url: &str, tests: &[String]) -> bool {
     let Some((secure, host)) = parts(url) else { return false };
     if secure && (matches!(host.as_str(), "github.com" | "api.github.com" | "codeload.github.com") || host.ends_with(".githubusercontent.com")) {
+        return true;
+    }
+    // what comes from there is checked against the checksum GitHub gives
+    if core3::site::address().is_some_and(|s| url.starts_with(&format!("{s}/files/"))) {
         return true;
     }
     if url.starts_with(super::super::tools::PLACE) {

@@ -196,6 +196,12 @@ impl View {
                 self.ui.invoke_copy(text.into());
                 self.say("Copied");
             }
+            "site" => self.ask_site(json!({ "do": arg })),
+            "copycode" => {
+                let code = self.d.borrow().s["site"]["code"].as_str().unwrap_or_default().to_string();
+                self.ui.invoke_copy(code.into());
+                self.say("Copied");
+            }
             "open" => self.ask("open", json!({ "what": arg }), |v, r| if let Err(e) = r { v.fail(e) }),
             "check" => {
                 self.h.borrow_mut().checks = Some(json!([{ "name": "Looking…" }]));
@@ -369,6 +375,9 @@ impl View {
             }
             return self.order();
         }
+        if let Some(what) = key.strip_prefix("site:") {
+            return self.ask_site(json!({ "do": what, "on": on }));
+        }
         match key {
             "daily" => {
                 self.d.borrow_mut().updates["daily"] = on.into();
@@ -386,6 +395,17 @@ impl View {
             }
             _ => self.save_one(key, on.into()),
         }
+    }
+
+    /// The connection to the website: the program answers with how it stands now.
+    fn ask_site(&self, body: Value) {
+        self.ask("site", body, |v, r| {
+            match r {
+                Ok(r) => v.d.borrow_mut().s["site"] = r,
+                Err(e) => v.fail(e),
+            }
+            v.show();
+        });
     }
 
     /// What was typed so far counts as soon as something else is used: Start after typing starts with the new number.

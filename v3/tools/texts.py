@@ -63,6 +63,12 @@ for f, text in rust.items():
     text = text.split('#[cfg(test)]')[0]
     for m in re.finditer(r'\bdoing\(\s*' + STR2, text):
         add(plain(m.group(1)), 'doing')
+    if f.endswith('panel.rs'):           # only shown on the website, which is in English
+        continue
+    if f.endswith('cloud.rs'):
+        text = text.split('fn obey(&self, turn')[0]
+        for m in re.finditer(r'(?:\.end\(turn, |Err\(|ok_or\()' + STR2, text):
+            add(plain(m.group(1)), 'website')
     for m in re.finditer(r'(?:Halt::Failed|\bErr|ok_or|ok_or_else|\bsay_ask|\bproblem|\bask|\bline)\s*\(\s*(?:\|\| )?(?:Halt::Failed\()?' + STR2, text):
         if 'crates' in f and re.search(r'crates.(app|host.src.(accounts|emulators|devices))', f):
             add(plain(m.group(1)), 'program')
@@ -81,7 +87,7 @@ for f in glob.glob('crates/window/ui/*.slint'):
         add(plain(m.group(1)), 'window')
 for f in glob.glob('crates/window/src/*.rs'):
     text = read(f).split('#[cfg(test)]')[0].replace("'\"'", '')
-    for m in re.finditer(r'\b(?:tf?|say|head|pref|switch|toast)\((?:d, )?(?:"[a-z]*", )?' + STR2, text):
+    for m in re.finditer(r'\b(?:tf?|say|head|pref|switch|toast)\((?:d, )?(?:"[a-z:]*", )?' + STR2, text):
         add(plain(m.group(1)), 'window')
     for m in re.finditer(STR2, text):        # whole sentences, wherever they stand
         if re.match(r'^[A-Z{][^\n]* [^\n]*[.!?…]$', plain(m.group(1))):

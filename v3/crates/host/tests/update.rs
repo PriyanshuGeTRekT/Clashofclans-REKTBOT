@@ -240,6 +240,32 @@ fn downloads(t: &Test) {
     assert_eq!(p.check(Channel::Stable).unwrap().unwrap().way, r.way);
     assert_eq!(p.check(Channel::Preview).unwrap().unwrap().version, "3.0.2-beta.1");
 
+    println!("test the website first, and GitHub when it has not got it or has a wrong one");
+    t.offer("3.0.1", &zip, |_| {});
+    let r = p.check(Channel::Stable).unwrap().unwrap();
+    std::env::set_var("CRB_SITE", format!("{}/site", t.url));
+    let here = format!("/site/files/3.0.1/{name}");
+    let kept = t.root.join(".crb/updates/downloads").join(&name);
+    for (what, page) in [("good", Some((200, String::new(), std::fs::read(&zip).unwrap()))), ("wrong", Some((200, String::new(), vec![7; 5000]))), ("away", Some((302, "https://example.org/x.zip".into(), vec![]))), ("none", None)] {
+        let github = t.pages.lock().unwrap().get(&format!("/{name}")).cloned();
+        if what == "good" {
+            t.pages.lock().unwrap().remove(&format!("/{name}")); // so it can only come from the website
+        }
+        match page {
+            Some(x) => t.pages.lock().unwrap().insert(here.clone(), x),
+            None => t.pages.lock().unwrap().remove(&here),
+        };
+        let _ = std::fs::remove_file(&kept);
+        p.download(&r, &mut |_, _| true).unwrap_or_else(|e| panic!("{what}: {e}"));
+        assert_eq!(package::sha256_file(&kept).unwrap(), package::sha256_file(&zip).unwrap(), "{what}");
+        if let (Some(g), "good") = (github, what) {
+            t.pages.lock().unwrap().insert(format!("/{name}"), g);
+        }
+    }
+    std::env::remove_var("CRB_SITE");
+    let _ = std::fs::remove_file(&kept);
+    let _ = std::fs::remove_dir_all(t.root.join(".crb/updates/staging-3.0.1"));
+
     println!("test downloads that must not be used");
     let refused = |what: &str, version: &str, zip: &Path, change: &dyn Fn(&mut Value)| {
         t.offer(version, zip, |v| change(&mut v["packages"][package::platform()]));

@@ -270,3 +270,38 @@ fn another_language() {
     let home = common::words("de")["Settings"].as_str().unwrap().to_string();
     assert!(app(&t).get_pages().iter().any(|p| p.title == home));
 }
+
+#[test]
+fn the_website() {
+    let t = open(&Look { size: (900, 1700), ..Default::default() });
+    t.ctrl("5");
+    assert_eq!(app(&t).get_site(), ""); // there is none: nothing about it
+    let tell = |v: Value| {
+        t.v.event(&json!(["state", { "site": v }]).to_string());
+        t.settle();
+    };
+    tell(json!({ "state": "off", "code": "", "url": "", "account": null, "control": true, "spend": false, "note": "The code is too old. Get a new one." }));
+    assert!(app(&t).get_site_note().contains("too old"));
+    t.save("site-off");
+    act(&t, "site", "connect");
+    assert_eq!(asked(&t, "site"), json!({ "do": "connect" }));
+    tell(json!({ "state": "waiting", "code": "BCDF-2345", "url": "https://example.com/link", "account": null, "control": true, "spend": false, "note": "" }));
+    assert_eq!((app(&t).get_site_code().as_str(), app(&t).get_site_note().as_str()), ("BCDF-2345", ""));
+    act(&t, "copycode", "");
+    assert_eq!(common::CLIPBOARD.with(|c| c.borrow().clone()), "BCDF-2345");
+    act(&t, "open", "site");
+    assert_eq!(asked(&t, "open"), json!({ "what": "site" }));
+    t.save("site-waiting");
+    tell(json!({ "state": "on", "code": "", "url": "", "account": "Someone", "control": true, "spend": false, "note": "" }));
+    assert!(app(&t).get_site_text().contains("Someone"));
+    assert_eq!(slint::Model::row_count(&app(&t).get_site_options()), 2);
+    app(&t).invoke_toggle("site:spend".into(), true);
+    assert_eq!(asked(&t, "site"), json!({ "do": "spend", "on": true }));
+    t.settle();
+    tell(json!({ "state": "on", "code": "", "url": "", "account": "Someone", "control": true, "spend": true, "note": "" }));
+    t.save("site-on");
+    tell(json!({ "state": "silent", "code": "", "url": "", "account": "Someone", "control": false, "spend": false, "note": "" }));
+    assert_eq!(slint::Model::row_count(&app(&t).get_site_options()), 1);
+    act(&t, "site", "leave");
+    assert_eq!(asked(&t, "site"), json!({ "do": "leave" }));
+}
