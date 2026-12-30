@@ -14,9 +14,14 @@ on:
         description: Release tag to attach the files to (e.g. v3.0.0). Empty - only build and test this branch
         required: false
         default: ''
+      programs:
+        description: Number of an earlier run whose programs are packed again, without tests and builds. Not for releases
+        required: false
+        default: ''
 
 permissions:
   contents: write
+  actions: read
 
 env:
   TAG: ${{ inputs.tag || github.event.release.tag_name }}
@@ -24,6 +29,7 @@ env:
 
 jobs:
   tests:
+    if: ${{ !inputs.programs || inputs.tag }}
     strategy:
       fail-fast: false
       matrix:
@@ -51,6 +57,7 @@ jobs:
           CRB_APP_DIR="$RUNNER_TEMP/runtime" cargo test --locked --no-fail-fast ${{ matrix.part }}
 
   programs:
+    if: ${{ !inputs.programs || inputs.tag }}
     strategy:
       fail-fast: false
       matrix:
@@ -106,6 +113,7 @@ jobs:
 
   packages:
     needs: [tests, programs]
+    if: ${{ !cancelled() && !failure() }}
     runs-on: macos-latest      # hdiutil for the .dmg; dpkg-deb comes from brew
     steps:
       - uses: actions/checkout@v4
@@ -116,6 +124,8 @@ jobs:
           pattern: program-*
           path: programs
           merge-multiple: true
+          run-id: ${{ !inputs.tag && inputs.programs || github.run_id }}
+          github-token: ${{ github.token }}
       - name: Updates
         run: |
           set -e
@@ -128,6 +138,7 @@ jobs:
       - name: Test - version 2 puts version 3 over itself
         run: |
           set -e
+          git fetch --depth 1 origin tag v2.1.37
           mkdir old new && git archive v2.1.37 | tar -x -C old
           python3 tools/build_update.py --manifest-only old
           (cd new && unzip -q "../dist/ClashRektBot-${VERSION}-update.zip")
