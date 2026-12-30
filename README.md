@@ -129,7 +129,7 @@ The pictures show made-up numbers and account names.
 
 ## Tested setup
 
-These are the setups version 2 was tested on. **Version 3 was tested on saved screens, in simulated games and in two whole rounds of the live game, on the first setup below.**
+These are the setups version 2 was tested on. **Version 3 was tested on saved screens, in simulated games and in two whole rounds of the live game, on the first setup below.** On macOS and Linux it is built, tested and started on GitHub's computers, but nobody has played with it there yet.
 
 Matching the first one is the surest way to get the same results.
 
@@ -250,7 +250,7 @@ You can change settings while the bot runs. They count from the next round.
 Account names are read with Tesseract OCR. Without it the accounts are still found and switched, and are named `account1`, `account2`... (rename them on the Accounts page). To get the real names:
 - **Windows:** included in the installer (not in the zip).
 - **macOS:** `brew install tesseract`.
-- **Linux:** `sudo apt install tesseract-ocr`.
+- **Linux:** `sudo apt install tesseract-ocr`. On Arch the English data is a package of its own: `sudo pacman -S tesseract tesseract-data-eng`.
 
 ### Sceneries
 Nothing to do. The first time the bot needs your village at the right size (for collecting, the Helper Hut and so on), it calibrates the zoom for your scenery, which takes about a minute. The result is remembered. If you change scenery, it recalibrates by itself. **Settings → About → Measure the scenery again** (Advanced) starts over.
