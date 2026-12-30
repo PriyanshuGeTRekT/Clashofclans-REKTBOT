@@ -114,7 +114,7 @@ jobs:
   packages:
     needs: [tests, programs]
     if: ${{ !cancelled() && !failure() }}
-    runs-on: macos-latest      # hdiutil for the .dmg; dpkg-deb comes from brew
+    runs-on: macos-15-intel    # hdiutil for the .dmg; dpkg-deb comes from brew. The app is started on an Intel Mac here
     steps:
       - uses: actions/checkout@v4
         with:
