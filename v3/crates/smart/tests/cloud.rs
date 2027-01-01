@@ -59,7 +59,7 @@ fn one_connection_from_the_code_to_the_end() {
     let bot = Arc::new(Bot::default());
 
     // no website: nothing is shown, nothing is asked
-    std::env::remove_var("CRB_SITE");
+    std::env::set_var("CRB_SITE", "");
     let c = Cloud::new(bot.clone(), "3.0.0", None);
     assert!(c.show().is_null() && c.connect().is_err() && c.page().is_none());
 

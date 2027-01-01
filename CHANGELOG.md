@@ -15,6 +15,7 @@ The program is written new in Rust, and so is its window: no Python, no browser 
 - **Check everything** tests the emulator, the game, the screen size and the language, and says what to do about each.
 - The program keeps working from an icon near the clock when the window is closed.
 - **Control it from anywhere**: connect the bot to your free account on [clashrektbot.com](https://clashrektbot.com) (Settings) to see what it does, start, pause or stop it and switch jobs from any phone or computer. Nothing is sent there until you connect it, and you can switch the control off or disconnect at any time.
+- **Updates come from [clashrektbot.com](https://clashrektbot.com/download)**, and from GitHub when the website does not answer. As long as GitHub can be reached, its version and checksum decide, so nobody who breaks into the website could hand out a changed program.
 - **Save power** looks at the screen less often where nothing is urgent.
 - The page for the phone shows the same pages as the window.
 - **Only attacks** changes between accounts when that is switched on.

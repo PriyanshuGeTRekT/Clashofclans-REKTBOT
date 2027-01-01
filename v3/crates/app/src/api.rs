@@ -230,6 +230,14 @@ fn go(url: &str, web: bool) -> Answer {
 }
 
 fn open(what: &str, web: bool) -> Answer {
+    let ours = match what {
+        "help" => Some("guides"),
+        "releases" => Some("changelog"),
+        _ => None,
+    };
+    if let (Some(page), Some(site)) = (ours, core3::site::address()) {
+        return go(&format!("{site}/{page}"), web);
+    }
     if let Some((_, url)) = PLACES.iter().find(|p| p.0 == what) {
         return go(url, web);
     }

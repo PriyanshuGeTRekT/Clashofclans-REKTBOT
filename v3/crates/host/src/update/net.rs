@@ -28,8 +28,7 @@ fn allowed(url: &str, tests: &[String]) -> bool {
     if secure && (matches!(host.as_str(), "github.com" | "api.github.com" | "codeload.github.com") || host.ends_with(".githubusercontent.com")) {
         return true;
     }
-    // what comes from there is checked against the checksum GitHub gives
-    if core3::site::address().is_some_and(|s| url.starts_with(&format!("{s}/files/"))) {
+    if core3::site::address().is_some_and(|s| ["files", "updates"].iter().any(|d| url.starts_with(&format!("{s}/{d}/")))) {
         return true;
     }
     if url.starts_with(super::super::tools::PLACE) {

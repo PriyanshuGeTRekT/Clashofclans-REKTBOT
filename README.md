@@ -9,11 +9,11 @@ The only Clash of Clans bot you will ever need! One click to start, no setup kno
 
 <a href="https://discord.gg/AA4f52nqcj"><img src="docs/discord.png" width="100%" alt="Join the Clash Rekt Bot Discord server: setup help, new versions first, giveaways and votes"></a>
 
-**[Download](https://github.com/PriyanshuGeTRekT/Clashofclans-REKTBOT/releases/latest)** · **[Discord](https://discord.gg/AA4f52nqcj)** · [Video guide](https://youtu.be/NoyzI1imq4M) · [FAQ](#faq) · [Report a bug](https://github.com/PriyanshuGeTRekT/Clashofclans-REKTBOT/issues/new?template=bug_report.yml)
+**[Download](https://clashrektbot.com/download)** · **[Website](https://clashrektbot.com)** · **[Discord](https://discord.gg/AA4f52nqcj)** · [Video guide](https://youtu.be/NoyzI1imq4M) · [FAQ](#faq) · [Report a bug](https://github.com/PriyanshuGeTRekT/Clashofclans-REKTBOT/issues/new?template=bug_report.yml)
 
 [![Discord](https://img.shields.io/badge/Discord-join%20us-5865F2?style=flat-square&logo=discord&logoColor=white)](https://discord.gg/AA4f52nqcj)
-[![Latest release](https://img.shields.io/github/v/release/PriyanshuGeTRekT/Clashofclans-REKTBOT?style=flat-square&color=FF3B5C)](https://github.com/PriyanshuGeTRekT/Clashofclans-REKTBOT/releases/latest)
-[![Downloads](https://img.shields.io/github/downloads/PriyanshuGeTRekT/Clashofclans-REKTBOT/total?style=flat-square&color=FF3B5C)](https://github.com/PriyanshuGeTRekT/Clashofclans-REKTBOT/releases)
+[![Latest release](https://img.shields.io/github/v/release/PriyanshuGeTRekT/Clashofclans-REKTBOT?style=flat-square&color=FF3B5C)](https://clashrektbot.com/changelog)
+[![Downloads](https://img.shields.io/github/downloads/PriyanshuGeTRekT/Clashofclans-REKTBOT/total?style=flat-square&color=FF3B5C)](https://clashrektbot.com/download)
 [![Stars](https://img.shields.io/github/stars/PriyanshuGeTRekT/Clashofclans-REKTBOT?style=flat-square&color=FF3B5C)](https://github.com/PriyanshuGeTRekT/Clashofclans-REKTBOT)
 [![Forks](https://img.shields.io/github/forks/PriyanshuGeTRekT/Clashofclans-REKTBOT?style=flat-square&color=FF3B5C)](https://github.com/PriyanshuGeTRekT/Clashofclans-REKTBOT/forks)
 [![Installers](https://img.shields.io/github/actions/workflow/status/PriyanshuGeTRekT/Clashofclans-REKTBOT/build-installers.yml?event=release&style=flat-square&label=installers)](https://github.com/PriyanshuGeTRekT/Clashofclans-REKTBOT/actions/workflows/build-installers.yml)
@@ -25,7 +25,7 @@ The only Clash of Clans bot you will ever need! One click to start, no setup kno
 ![Clash of Clans 19.32.21](https://img.shields.io/badge/Clash%20of%20Clans-19.32.21-FF3B5C?style=flat-square)
 ![Views](https://komarev.com/ghpvc/?username=PriyanshuGeTRekT-Clashofclans-REKTBOT&label=views&color=ff3b5c&style=flat-square)
 
-<a href="https://github.com/PriyanshuGeTRekT/Clashofclans-REKTBOT/releases/latest"><img src="docs/banner.png" width="100%" alt="Clash Rekt Bot: free Clash of Clans bot for farming, upgrades and Builder Base"></a>
+<a href="https://clashrektbot.com"><img src="docs/banner.png" width="100%" alt="Clash Rekt Bot: free Clash of Clans bot for farming, upgrades and Builder Base"></a>
 
 </div>
 
@@ -65,7 +65,7 @@ The full list is under [Features in detail](#features-in-detail).
 
 ## Install
 
-Every file is on the **[latest release](https://github.com/PriyanshuGeTRekT/Clashofclans-REKTBOT/releases/latest)**. In the names below, `<version>` is the number shown on that page.
+Every file is on **[clashrektbot.com/download](https://clashrektbot.com/download)**, with its checksum. In the names below, `<version>` is the number shown on that page.
 
 | System | Download | Install |
 |---|---|---|
@@ -76,7 +76,7 @@ Every file is on the **[latest release](https://github.com/PriyanshuGeTRekT/Clas
 | **No installer** (any system) | `ClashRektBot-<version>-<system>.zip` | Unzip anywhere, then run **`Start Clash Rekt Bot.bat`** (Windows), **`Start Clash Rekt Bot.command`** (macOS) or `./start-clash-rekt-bot.sh` (Linux). |
 | **From source** | `git clone` | See [Build from source](#build-from-source). |
 
-`ClashRektBot-<version>-update.zip` and `latest.json` are for the in-app updater; you don't need them. The Windows installer (`.exe`) is built separately and may appear on a release a little later than the other files; the `.zip` works on Windows right away.
+`ClashRektBot-<version>-update.zip` and `latest.json` are for the in-app updater; you don't need them. The Windows installer (`.exe`) is built separately and may appear a little later than the other files; the `.zip` works on Windows right away.
 
 > **Windows SmartScreen:** the installer isn't code-signed, so Windows may show *"Windows protected your PC"*.
 > Click **More info → Run anyway**.
@@ -310,7 +310,7 @@ For existing accounts, turn on **Jobs → Only donations** in the main settings 
 
 From version **2.1.0** on, the app updates itself. (2.0.1 and older can't: install 2.1.0 once with the installer, and every later version arrives by itself.)
 
-1. Once a day the app looks at the [Releases page](https://github.com/PriyanshuGeTRekT/Clashofclans-REKTBOT/releases/latest) for a newer version, and tells you when there is one.
+1. Once a day the app looks for a newer version on [clashrektbot.com](https://clashrektbot.com/changelog) and GitHub, and tells you when there is one.
 2. **Update now** downloads it, checks it, closes the app, installs it and opens the app again, usually in under a minute. If the bot was running, it goes on afterwards. Nothing is installed without your click.
 
 What an update keeps:
@@ -373,7 +373,7 @@ Yes. The bot reads English text on the game's buttons. The app itself can be sho
 No. It is one program.
 
 **Does it use AI or an online service?**
-No. Only the update check, the community statistics and the optional Telegram and Discord features go online. See [Privacy and files](#privacy-and-files).
+No. Only the update check, the community statistics and what you connect yourself (Telegram, Discord, your account on clashrektbot.com) go online. See [Privacy and files](#privacy-and-files).
 
 ## Troubleshooting
 
@@ -402,7 +402,7 @@ All paths are inside the app's folder (see [First start](#first-start) for where
 
 **Community statistics** are **on by default** (since 2.1.33); a choice you made in version 2 is kept, and the first steps in the app say so. The app registers with `clashvip.io` and uses an installation ID and token to report the app version, whether the bot is idle, running or paused, completed attacks and loot totals. It queues reports locally when offline. To stop reporting and clear the queue, switch on **Advanced**, then turn off **Settings → About → Share community statistics**. Previously submitted totals remain. The local preference and queue are in `runtime/community-stats.json` and `runtime/community-stats.sqlite3`. Keep the database private.
 
-The updater checks GitHub for releases. You can turn that off under **Settings → About**. Telegram and Discord notifications are optional [Smart features](#smart-features-all-optional). **Join our Discord** opens the invite in your browser.
+The updater asks GitHub, or clashrektbot.com when GitHub does not answer, for the newest version, and downloads it from clashrektbot.com. Only the version of the program is sent along. If you connect the bot to an account there (**Settings**), it also sends what it is doing, its battles and, while you look, its log and picture. You can turn that off under **Settings → About**. Telegram and Discord notifications are optional [Smart features](#smart-features-all-optional). **Join our Discord** opens the invite in your browser.
 
 **Uninstall:**
 - **Windows:** **Settings → Apps → Clash Rekt Bot → Uninstall**. Your settings and logs stay in the install folder until you delete it.
@@ -465,7 +465,7 @@ More videos on the [GET REKT YouTube channel](https://www.youtube.com/channel/UC
 
 ## License
 
-You can use the covered code for free for personal, noncommercial purposes, make private changes and submit contributions here. Resale, redistribution and rebranding require prior written permission. Please link to the [official releases](https://github.com/PriyanshuGeTRekT/Clashofclans-REKTBOT/releases) when sharing the bot.
+You can use the covered code for free for personal, noncommercial purposes, make private changes and submit contributions here. Resale, redistribution and rebranding require prior written permission. Please link to [clashrektbot.com](https://clashrektbot.com) when sharing the bot.
 
 See the [personal use license](source/LICENSE.txt) and [third-party notices](source/THIRD_PARTY_NOTICES.txt). The license covers only material the maintainer has the rights to license. GitHub's public viewing and forking rights remain unchanged. The window is made with [Slint](https://slint.dev), used under its royalty-free license.
 

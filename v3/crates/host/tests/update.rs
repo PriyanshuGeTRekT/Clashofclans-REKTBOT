@@ -195,6 +195,7 @@ fn checks() {
     let (url, pages) = serve();
     std::env::set_var("CRB_UPDATE_URL", format!("{url}/latest.json"));
     std::env::set_var("CRB_UPDATE_API", format!("{url}/releases"));
+    std::env::set_var("CRB_SITE", format!("{url}/site"));
     let (old, _) = build(&base, "3.0.0", "good", FILES);
     let t = Test { root: base.join("installed here"), base, url, pages };
     copy(&old, &t.root);
@@ -224,7 +225,7 @@ fn downloads(t: &Test) {
     assert!(hand(p.check(Channel::Stable).unwrap()));
     std::fs::remove_dir(t.root.join(".git")).unwrap();
     let r = p.check(Channel::Stable).unwrap().unwrap();
-    assert!(matches!(r.way, Way::Here(_)) && !r.quiet && r.notes == "better" && r.page.starts_with("https://github.com/"));
+    assert!(matches!(r.way, Way::Here(_)) && !r.quiet && r.notes == "better" && r.page.ends_with("/site/download"));
 
     println!("test a release without latest.json, and a preview");
     let name = package::file_name("3.0.1", package::platform());
@@ -243,7 +244,6 @@ fn downloads(t: &Test) {
     println!("test the website first, and GitHub when it has not got it or has a wrong one");
     t.offer("3.0.1", &zip, |_| {});
     let r = p.check(Channel::Stable).unwrap().unwrap();
-    std::env::set_var("CRB_SITE", format!("{}/site", t.url));
     let here = format!("/site/files/3.0.1/{name}");
     let kept = t.root.join(".crb/updates/downloads").join(&name);
     for (what, page) in [("good", Some((200, String::new(), std::fs::read(&zip).unwrap()))), ("wrong", Some((200, String::new(), vec![7; 5000]))), ("away", Some((302, "https://example.org/x.zip".into(), vec![]))), ("none", None)] {
@@ -262,7 +262,32 @@ fn downloads(t: &Test) {
             t.pages.lock().unwrap().insert(format!("/{name}"), g);
         }
     }
-    std::env::remove_var("CRB_SITE");
+    println!("test the facts: GitHub's word counts, the website's when GitHub gives no answer");
+    let facts = |version: &str, sha: &str| {
+        let e = json!({"name": name, "url": format!("{}{here}", t.url), "size": zip.metadata().unwrap().len(), "sha256": sha});
+        (200, String::new(), json!({"schema": 1, "version": version, "notes": "", "packages": {package::platform(): e}}).to_string().into_bytes())
+    };
+    let sha = package::sha256_file(&zip).unwrap();
+    t.pages.lock().unwrap().insert("/site/updates/stable".into(), facts("9.9.9", &"0".repeat(64)));
+    assert_eq!(p.check(Channel::Stable).unwrap().unwrap(), r, "a changed website is not believed");
+    let github: Vec<_> = {
+        let mut all = t.pages.lock().unwrap();
+        all.insert("/site/updates/stable".into(), facts("3.0.1", &sha));
+        all.insert(here.clone(), (200, String::new(), std::fs::read(&zip).unwrap()));
+        ["/latest.json", "/releases/latest"].map(|k| (k, all.insert(k.into(), (503, String::new(), vec![])))).into()
+    };
+    let _ = std::fs::remove_file(&kept);
+    let alone = p.check(Channel::Stable).unwrap().unwrap();
+    p.download(&alone, &mut |_, _| true).unwrap();
+    assert_eq!(package::sha256_file(&kept).unwrap(), sha);
+    {
+        let mut all = t.pages.lock().unwrap();
+        for (k, v) in github {
+            all.insert(k.into(), v.unwrap());
+        }
+        all.remove("/site/updates/stable");
+        all.remove(&here);
+    }
     let _ = std::fs::remove_file(&kept);
     let _ = std::fs::remove_dir_all(t.root.join(".crb/updates/staging-3.0.1"));
 

@@ -1,4 +1,5 @@
-//! Updates from the releases on GitHub. The app downloads a package, checks and unpacks it into `.crb/updates`, starts
+//! Updates from our website, with GitHub as the witness: as long as it answers, its version and checksum count, so that
+//! nobody who gets into the website can hand out a changed program. The app downloads a package, checks and unpacks it into `.crb/updates`, starts
 //! a copy of itself as the updater and closes. The updater swaps the files, opens the new version and waits until its
 //! window is up; when that does not happen, the old version comes back and opens instead.
 //!
@@ -97,6 +98,11 @@ fn write_json(path: &Path, v: &Value) -> std::io::Result<()> {
     paths::write_whole(path, serde_json::to_string_pretty(v)?.as_bytes())
 }
 
+/// Is this a latest.json?
+fn sound(v: &Value) -> bool {
+    v["schema"] == 1 && !text(&v["version"]).is_empty()
+}
+
 /// Package data from outside: without a sound checksum there is no package.
 fn package_of(v: &Value) -> Option<Package> {
     let sha256 = text(&v["sha256"]).to_lowercase();
@@ -131,13 +137,25 @@ impl Place {
     pub fn check(&self, channel: Channel) -> Result<Option<Release>, String> {
         let net = net::Net::new(&self.version);
         let latest = std::env::var("CRB_UPDATE_URL").unwrap_or_else(|_| format!("https://github.com/{REPO}/releases/latest/download/latest.json"));
-        let info = match channel {
+        let far = || match channel {
             // a release without this file, or with a broken one: ask the API
             Channel::Stable => match net.json(&latest)? {
-                Some(v) if v["schema"] == 1 && !text(&v["version"]).is_empty() => Some(v),
-                _ => self.from_api(&net, channel)?,
+                Some(v) if sound(&v) => Ok(Some(v)),
+                _ => self.from_api(&net, channel),
             },
-            Channel::Preview => self.from_api(&net, channel)?,
+            Channel::Preview => self.from_api(&net, channel),
+        };
+        let site = core3::site::address();
+        let near = || {
+            let name = if channel == Channel::Stable { "stable" } else { "preview" };
+            net.json(&format!("{}/updates/{name}", site.as_ref()?)).ok().flatten().filter(sound)
+        };
+        let info = match far() {
+            Ok(Some(v)) => Some(v),
+            other => match near() {
+                Some(v) => Some(v),
+                None => other?,
+            },
         };
         let Some(info) = info else { return Err("no release has been published yet".into()) };
         let version = text(&info["version"]).trim_start_matches(['v', 'V']).to_string();
@@ -157,7 +175,10 @@ impl Place {
         };
         let quiet = text(&state::part("updates").get("skip").cloned().unwrap_or_default()) == version
             || read_json(&self.file("bad_versions.json")).get(&version).is_some();
-        let page = Some(text(&info["page"])).filter(|p| p.starts_with("https://github.com/")).unwrap_or_else(|| format!("https://github.com/{REPO}/releases"));
+        let page = match site {
+            Some(s) => format!("{s}/download"),
+            None => Some(text(&info["page"])).filter(|p| p.starts_with("https://github.com/")).unwrap_or_else(|| format!("https://github.com/{REPO}/releases")),
+        };
         Ok(Some(Release { version, notes: text(&info["notes"]), page, way, quiet }))
     }
 
@@ -203,14 +224,14 @@ impl Place {
         std::fs::create_dir_all(self.file("downloads")).map_err(|e| says("no room for the update", e))?;
         if package::sha256_file(&zip).ok().as_ref() != Some(&p.sha256) {
             let part = zip.with_extension("part");
-            // from the website when there is one, else from GitHub: the checksum comes from GitHub in both cases
+            // from the website when there is one, else from where the facts point to
             let near = core3::site::address().map(|s| self.fetch(p, &format!("{s}/files/{}/{}", r.version, p.name), &part, progress));
             let done = match near {
                 Some(Ok(())) => Ok(()),
                 Some(Err(e)) if e == CANCELLED => Err(e),
                 other => {
                     if let Some(Err(e)) = other {
-                        self.note(&format!("the website did not have the update ({e}): taking it from GitHub"));
+                        self.note(&format!("the website did not have the update ({e}): trying {}", p.url.split('/').nth(2).unwrap_or_default()));
                     }
                     self.fetch(p, &p.url, &part, progress)
                 }
