@@ -47,6 +47,7 @@ Version 3 is written from scratch in Rust, window included. It does what version
 - **A native window.** The program draws it itself on Windows, macOS and Linux, without a browser inside. A drawn village shows what the bot is doing, and one line shows the whole night: every attack with its loot and stars, and what comes next. Five pages: Village, Jobs, Accounts, History and Settings. You see what most people need; the **Advanced** switch shows every option.
 - **A check that explains itself.** **Check everything** tests the emulator, the game, the screen size and the language, and says what to do.
 - **Wall upgrades rebuilt.** The bot checks that the menu is really open, looks again before every tap, and reads the price before it confirms.
+- **Your bots on [clashrektbot.com](https://clashrektbot.com).** Connect the bot to a free account and see your battles and loot there from any phone or computer. Starting, pausing and stopping it from anywhere is free while version 3 is new; later that part will cost $3 a month, after 14 free days. The bot itself stays free.
 
 All versions are in the [changelog](CHANGELOG.md).
 
@@ -76,7 +77,7 @@ Every file is on **[clashrektbot.com/download](https://clashrektbot.com/download
 | **No installer** (any system) | `ClashRektBot-<version>-<system>.zip` | Unzip anywhere, then run **`Start Clash Rekt Bot.bat`** (Windows), **`Start Clash Rekt Bot.command`** (macOS) or `./start-clash-rekt-bot.sh` (Linux). |
 | **From source** | `git clone` | See [Build from source](#build-from-source). |
 
-`ClashRektBot-<version>-update.zip` and `latest.json` are for the in-app updater; you don't need them. The Windows installer (`.exe`) is built separately and may appear a little later than the other files; the `.zip` works on Windows right away.
+`ClashRektBot-<version>-update.zip` and `latest.json` are for the in-app updater; you don't need them.
 
 > **Windows SmartScreen:** the installer isn't code-signed, so Windows may show *"Windows protected your PC"*.
 > Click **More info → Run anyway**.
@@ -129,16 +130,16 @@ The pictures show made-up numbers and account names.
 
 ## Tested setup
 
-These are the setups version 2 was tested on. **Version 3 was tested on saved screens, in simulated games and in two whole rounds of the live game, on the first setup below.** On macOS and Linux it is built, tested and started on GitHub's computers, but nobody has played with it there yet.
+**Version 3** was tested on about 1,000 saved screens, in simulated games and in the live game: two whole rounds on Windows with MEmu, and more than 70 farm attacks on a Mac (M2 Pro) with BlueStacks Air. Upgrades, walls, donations, clan jobs and the Builder Base were moved over from version 2 and tested on saved screens, so watch them the first time. On Linux it is built, tested and started on GitHub's computers only.
 
-Matching the first one is the surest way to get the same results.
+Matching one of these setups is the surest way to get the same results.
 
 | | Version / setting |
 |---|---|
 | **Emulator** | **MEmu 9.5.8.0** (Microvirt), Android **9** (64-bit, x86_64) |
 | **Emulator screen** | **1600 x 900**, **300 DPI**, ADB port **21503** |
 | **Clash of Clans** | **19.32.21** (December 2026) |
-| **Also tested (2.1.0)** | macOS 27 on Apple Silicon (M2 Pro) with **BlueStacks Air 5.21** (1600 x 900, 300 DPI, ADB 5555) and Clash of Clans **19.32.4** |
+| **On a Mac** | macOS 27 on Apple Silicon (M2 Pro) with **BlueStacks Air 5.21** (1600 x 900, 300 DPI, ADB 5555) |
 | **Computer** | Windows 11 Pro (build 26300) |
 
 **BlueStacks 5.21.660.2003** was tried too: the bot runs on it, but BlueStacks' virtual machine shut itself down every few minutes. Use MEmu for long runs.
@@ -425,8 +426,9 @@ The tests can teach the bot new pictures, so give them a copy: `cp -r ../runtime
 ### Shipping a version (maintainers)
 
 1. Set the version in `v3/Cargo.toml`, commit and push.
-2. Publish a GitHub release with the tag `v` and that version. A pre-release is not offered to running copies.
-3. The **Build the programs, installers and updates** workflow tests, builds and attaches everything except the Windows installer: `v3/tools/package.py folder` and `v3/package/ClashRektBot.iss` (Inno Setup) make that one.
+2. Push the tag `v` and that version, and make a **draft** release for it with its notes.
+3. Start the **Build the programs, installers and updates** workflow with that tag. It tests, builds and attaches everything.
+4. Publish the draft when all files are on it. A pre-release is not offered to running copies.
 
 ## More free tools by PriyanshuGeTRekT
 

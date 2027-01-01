@@ -6,7 +6,7 @@ Under *Fixed*, an entry usually names the problem that was fixed. The newest ver
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
-## [3.0.0-beta.1] - 2026-12-30
+## [3.0.0] - 2027-01-01
 
 The program is written new in Rust, and so is its window: no Python, no browser inside. Settings and accounts of version 2 come along.
 
@@ -508,7 +508,7 @@ Choosing upgrades and wall levels, waves, Town Hall counts and the narrow menu s
 - Installers for Windows, macOS and Linux.
 - More reliable: reconnects when the emulator drops, restarts a frozen emulator, Stop is instant and safe.
 
-[3.0.0-beta.1]: https://github.com/PriyanshuGeTRekT/Clashofclans-REKTBOT/releases/tag/v3.0.0-beta.1
+[3.0.0]: https://github.com/PriyanshuGeTRekT/Clashofclans-REKTBOT/releases/tag/v3.0.0
 [2.1.37]: https://github.com/PriyanshuGeTRekT/Clashofclans-REKTBOT/releases/tag/v2.1.37
 [2.1.36]: https://github.com/PriyanshuGeTRekT/Clashofclans-REKTBOT/releases/tag/v2.1.36
 [2.1.35]: https://github.com/PriyanshuGeTRekT/Clashofclans-REKTBOT/releases/tag/v2.1.35

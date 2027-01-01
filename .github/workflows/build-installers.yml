@@ -1,14 +1,13 @@
 name: Build the programs, installers and updates
 
-# Runs by itself when a release is published, or by hand: for an existing tag, or without one to build and test a branch.
+# Started by hand: for the tag of a release that is still a draft, or without one to build and test a branch. The draft is published
+# when all files are on it, so nobody is offered a version whose files are still missing.
 #   * programs: Clash Rekt Bot for every system, after all tests, each started once without its window;
 #   * packages: the updates for running copies (version 2 and 3) with latest.json, the Linux .deb and .tar.gz;
-#   * mac: the .dmg, started on both kinds of Mac.
-# The Windows installer is built with Inno Setup from v3/package/ClashRektBot.iss, because it also brings adb and tesseract.
+#   * mac: the .dmg, started on both kinds of Mac;
+#   * windows: the installer (Inno Setup), run over version 2. Its adb and tesseract are the ones 2.1.37 brought.
 # A beta (pre-release) is not offered to running copies: they only look at the newest full release.
 on:
-  release:
-    types: [published]
   workflow_dispatch:
     inputs:
       tag:
@@ -25,7 +24,7 @@ permissions:
   actions: read
 
 env:
-  TAG: ${{ inputs.tag || github.event.release.tag_name }}
+  TAG: ${{ inputs.tag }}
   GH_TOKEN: ${{ github.token }}
 
 jobs:
@@ -44,7 +43,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ inputs.tag || github.event.release.tag_name || github.ref }}
+          ref: ${{ inputs.tag || github.ref }}
       - name: Libraries for the window and the text reader
         run: |
           if [ "$RUNNER_OS" = Linux ]; then
@@ -78,7 +77,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ inputs.tag || github.event.release.tag_name || github.ref }}
+          ref: ${{ inputs.tag || github.ref }}
       - name: The tag must match the version
         if: env.TAG != ''
         run: |
@@ -119,7 +118,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ inputs.tag || github.event.release.tag_name || github.ref }}
+          ref: ${{ inputs.tag || github.ref }}
       - uses: actions/download-artifact@v4
         with:
           pattern: program-*
@@ -175,7 +174,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ inputs.tag || github.event.release.tag_name || github.ref }}
+          ref: ${{ inputs.tag || github.ref }}
       - uses: actions/download-artifact@v4
         with:
           pattern: program-*
@@ -208,9 +207,72 @@ jobs:
           name: packages-mac
           path: dist/
 
+  windows:
+    needs: [tests, programs]
+    if: ${{ !failure() && !cancelled() && !contains(needs.*.result, 'cancelled') }}
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: bash
+    env:
+      MSYS2_ARG_CONV_EXCL: '*'    # or Git Bash turns /DIR= and /DSrc= into paths
+    steps:
+      - run: git config --global core.autocrlf false
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag || github.ref }}
+      - uses: actions/download-artifact@v4
+        with:
+          name: program-windows-x86_64
+          path: programs
+          run-id: ${{ !inputs.tag && inputs.programs || github.run_id }}
+          github-token: ${{ github.token }}
+      - name: Version 2 as its users have it
+        run: |
+          set -e
+          gh release download v2.1.37 -R "$GITHUB_REPOSITORY" -p ClashRektBot-Setup-2.1.37.exe
+          echo "12cfe862cd25035447db5e968b615a97b651d9710eee739d7156ca73b0ec66c7  ClashRektBot-Setup-2.1.37.exe" | sha256sum -c
+          ./ClashRektBot-Setup-2.1.37.exe /VERYSILENT /SUPPRESSMSGBOXES /NORESTART '/DIR=C:\crb-old' '/MERGETASKS=!desktopicon'
+          mkdir -p C:/crb-old/runtime/profiles && echo '{"kept": true}' > C:/crb-old/runtime/profiles/test.json
+          test "$(tr -d '\r\n' < C:/crb-old/VERSION)" = 2.1.37
+      - name: The installer
+        run: |
+          set -e
+          VERSION="$(sed -n 's/^version = "\(.*\)"/\1/p' v3/Cargo.toml | head -1)"
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+          python v3/tools/package.py tools C:/crb-old/runtime/Tools tools
+          CRB_WINDOWS_TOOLS=tools python v3/tools/package.py folder programs folder windows-x86_64
+          ISCC="/c/Program Files (x86)/Inno Setup 6/ISCC.exe"
+          [ -x "$ISCC" ] || choco install innosetup -y --no-progress
+          mkdir dist
+          "$ISCC" /Qp "/DSrc=$(cygpath -w "$PWD/folder")" "/DOut=$(cygpath -w "$PWD/dist")" 'v3\package\ClashRektBot.iss'
+          ls -l dist
+      - name: Test - it goes over version 2, keeps the settings, starts and can be removed
+        run: |
+          set -e
+          "dist/ClashRektBot-Setup-$VERSION.exe" /VERYSILENT /SUPPRESSMSGBOXES /NORESTART '/MERGETASKS=!desktopicon'
+          test "$(tr -d '\r\n' < C:/crb-old/VERSION)" = "$VERSION"
+          test -f C:/crb-old/runtime/profiles/test.json
+          test ! -d C:/crb-old/source
+          C:/crb-old/runtime/Tools/adb/adb.exe version
+          C:/crb-old/runtime/Tools/tesseract/tesseract.exe --version
+          C:/crb-old/launcher/bin/windows-x86_64/ClashRektBot.exe --headless --web-port 8791 &
+          for i in $(seq 60); do curl -fs http://127.0.0.1:8791/ -o page.html && break; sleep 1; done
+          grep -q "Clash Rekt Bot" page.html
+          taskkill /F /IM ClashRektBot.exe
+          sleep 2
+          C:/crb-old/unins000.exe /VERYSILENT /SUPPRESSMSGBOXES /NORESTART
+          for i in $(seq 30); do [ -f C:/crb-old/launcher/bin/windows-x86_64/ClashRektBot.exe ] || break; sleep 1; done
+          test ! -f C:/crb-old/launcher/bin/windows-x86_64/ClashRektBot.exe
+          test -f C:/crb-old/runtime/profiles/test.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: packages-windows
+          path: dist/
+
   attach:
-    needs: [packages, mac, apple-silicon]
-    if: ${{ !failure() && !cancelled() && !contains(needs.*.result, 'cancelled') && (inputs.tag || github.event.release.tag_name) }}
+    needs: [packages, mac, apple-silicon, windows]
+    if: ${{ !failure() && !cancelled() && !contains(needs.*.result, 'cancelled') && (inputs.tag) }}
     runs-on: ubuntu-22.04
     env:
       GH_REPO: ${{ github.repository }}
