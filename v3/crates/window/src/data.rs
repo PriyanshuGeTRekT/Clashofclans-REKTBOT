@@ -1,6 +1,18 @@
 //! What the window knows, and how it puts it into words. Nothing in here draws.
 use serde_json::{json, Map, Value};
 
+/// The line of the night: places and heights from 0 to 1.
+pub struct Night {
+    /// (place, gold, elixir, stars, title, gold in words, elixir in words)
+    pub bars: Vec<(f32, f32, f32, i32, String, String, String)>,
+    /// (place, height, title, when)
+    pub soon: Vec<(f32, f32, String, String)>,
+    pub ticks: Vec<(f32, String)>,
+    pub width: f32,
+    pub now: f32,
+    pub clock: String,
+}
+
 #[derive(Default)]
 pub struct Data {
     /// what the bot is doing, sent by the program
@@ -119,10 +131,6 @@ impl Data {
 
     pub fn number(&self, v: &Value) -> String {
         v.as_f64().map_or("–".into(), |x| self.n(x))
-    }
-
-    fn shorted(&self, v: &Value) -> String {
-        v.as_f64().map_or("–".into(), |x| self.short(x))
     }
 
     pub fn now(&self) -> f64 {
@@ -370,8 +378,7 @@ impl Data {
             "problem" => self.said(&self.s["problem"]),
             "resting" => match self.s["until"].as_f64() {
                 Some(at) => {
-                    let when = chrono::DateTime::from_timestamp((at - self.skew) as i64, 0).map(|d| d.with_timezone(&chrono::Local).format("%H:%M").to_string());
-                    self.tf("Plays again at {0}.", &[&when.unwrap_or_default()])
+                    self.tf("Plays again at {0}.", &[&self.time(at)])
                 }
                 None => self.said(&self.s["doing"]),
             },
@@ -408,7 +415,12 @@ impl Data {
         self.tf("{0} stars on average", &[&self.n((sum / all.iter().sum::<f64>().max(1.0) * 10.0).round() / 10.0)])
     }
 
-    /// (stars, gold, elixir, dark elixir, about, how long ago)
+    /// 22:47
+    pub fn time(&self, at: f64) -> String {
+        chrono::DateTime::from_timestamp((at - self.skew) as i64, 0).map(|d| d.with_timezone(&chrono::Local).format("%H:%M").to_string()).unwrap_or_default()
+    }
+
+    /// (stars, gold, elixir, dark elixir, about, time)
     pub fn battle(&self, b: &Value) -> (i32, [String; 3], String, String) {
         let kind = match b["kind"].as_str() {
             Some("ranked") => self.t("Ranked battle"),
@@ -417,16 +429,99 @@ impl Data {
         };
         let th = b["townhall"].as_u64().map(|t| self.tf("Town Hall {0}", &[&t.to_string()])).unwrap_or_default();
         let about: Vec<String> = [th, kind, text(&b["account"])].into_iter().filter(|x| !x.is_empty()).collect();
-        (b["stars"].as_i64().unwrap_or(0) as i32, std::array::from_fn(|i| self.shorted(&b["won"][i])), about.join(" · "), self.ago(b["at"].as_f64().unwrap_or(0.0)))
+        (b["stars"].as_i64().unwrap_or(0) as i32, std::array::from_fn(|i| self.number(&b["won"][i])), about.join(" · "), self.time(b["at"].as_f64().unwrap_or(0.0)))
     }
 
-    /// What comes next: (icon, name, when)
-    pub fn next(&self) -> Vec<(String, String, String)> {
-        let mut all: Vec<(String, String, f64, bool)> = list(&self.j["jobs"]).filter(|j| j["master"].is_string() && self.job_on(j) && self.plays(j))
-            .filter_map(|j| Some((text(&j["icon"]), self.t(j["title"].as_str()?), self.s["next"][j["id"].as_str()?].as_f64()?, false))).collect();
-        all.extend(list(&self.s["builders"]).filter_map(|b| Some(("hammer".into(), self.t(b["name"].as_str()?), b["at"].as_f64()?, true))));
-        all.sort_by(|a, b| a.2.total_cmp(&b.2));
-        all.into_iter().take(7).map(|(i, n, at, ready)| (i, n, if ready { self.tf("ready {0}", &[&self.soon(at)]) } else { self.soon(at) })).collect()
+    /// What comes next: (name, when, the time)
+    pub fn next(&self) -> Vec<(String, String, f64)> {
+        let mut all: Vec<(String, f64, bool)> = list(&self.j["jobs"]).filter(|j| j["master"].is_string() && self.job_on(j) && self.plays(j))
+            .filter_map(|j| Some((self.t(j["title"].as_str()?), self.s["next"][j["id"].as_str()?].as_f64()?, false))).collect();
+        all.extend(list(&self.s["builders"]).filter_map(|b| Some((self.t(b["name"].as_str()?), b["at"].as_f64()?, true))));
+        all.sort_by(|a, b| a.1.total_cmp(&b.1));
+        all.into_iter().map(|(n, at, ready)| (n, if ready { self.tf("ready {0}", &[&self.soon(at)]) } else { self.soon(at) }, at)).collect()
+    }
+
+    /// The attacks on a line of time. `most`: so many minutes at most; `ahead`: room for what comes, as a part of them.
+    pub fn night(&self, most: f64, ahead: f64) -> Night {
+        let now = self.now();
+        let at = |b: &Value| b["at"].as_f64().unwrap_or(0.0);
+        let won = |b: &Value, i: usize| b["won"][i].as_f64().unwrap_or(0.0).max(0.0);
+        let all: Vec<&Value> = list(&self.s["battles"]).filter(|b| (0.0..most * 60.0).contains(&(now - at(b)))).collect();
+        let oldest = all.iter().map(|b| now - at(b)).fold(0.0, f64::max);
+        let past = if all.is_empty() { 7200.0 } else { (oldest + 300.0).clamp(2700.0, most * 60.0) };
+        let (from, total) = (now - past, past * (1.0 + ahead));
+        let place = |t: f64| ((t - from) / total) as f32;
+        let top = all.iter().map(|b| won(b, 0) + won(b, 1)).fold(300_000.0, f64::max);
+        let bars = all.iter().rev().map(|b| {
+            let (stars, [gold, elixir, _], about, time) = self.battle(b);
+            (place(at(b)), (won(b, 0) / top) as f32, (won(b, 1) / top) as f32, stars, if about.is_empty() { time } else { format!("{time}, {about}") }, gold, elixir)
+        }).collect();
+        let soon = self.next().into_iter().filter(|n| ahead > 0.1 && n.2 < from + total * 0.995).take(3).enumerate()
+            .map(|(i, (title, when, t))| { let x = place(t).max(place(now) + 0.02); (x, [0.76, 0.5, 0.25][i], title, when) }).collect();
+        // full hours of the clock on the wall
+        let step = [1800.0, 3600.0, 7200.0, 10800.0, 21600.0].into_iter().find(|s| total / s <= 7.0).unwrap_or(43200.0);
+        let off = chrono::Local::now().offset().local_minus_utc() as f64 - self.skew;
+        let first = ((from + off) / step).ceil() as i64;
+        let ticks = (first..first + 9).map(|i| i as f64 * step - off).map(|t| (place(t), self.time(t))).filter(|t| (0.03..0.97).contains(&t.0)).collect();
+        Night { bars, soon, ticks, width: (126.0 / total) as f32, now: place(now), clock: self.time(now) }
+    }
+
+    /// The headline in large letters, and what stands in brackets behind it.
+    pub fn headline_parts(&self) -> (String, String) {
+        let all = self.headline();
+        match all.char_indices().find(|c| matches!(c.1, '(' | '（')) {
+            Some((i, c)) if i > 3 && all.ends_with([')', '）']) => {
+                let inside = all[i + c.len_utf8()..].trim_end_matches([')', '）']);
+                (all[..i].trim().to_string(), inside.to_string())
+            }
+            _ => (all, String::new()),
+        }
+    }
+
+    /// The picture of the village that fits to what the bot does.
+    pub fn scene(&self) -> &'static str {
+        let doing = self.s["doing"]["text"].as_str().unwrap_or_default();
+        let has = |words: &[&str]| words.iter().any(|w| doing.contains(w));
+        if self.phase() != "running" {
+            "rest"
+        } else if has(&["Searching", "Looking for a base"]) {
+            "search"
+        } else if has(&["Attacking", "Fighting", "Raiding", "battle", "to attack"]) {
+            "attack"
+        } else if has(&["pgrad", "Forge"]) {
+            "build"
+        } else {
+            "rest"
+        }
+    }
+
+    /// When the accounts play: for each one what to say about it, and its turns as (place, width, now).
+    pub fn turns(&self) -> Vec<(String, Vec<(f32, f32, bool)>)> {
+        let all: Vec<(&str, bool)> = list(&self.s["accounts"]).map(|a| (a["name"].as_str().unwrap_or_default(), a["enabled"] == true)).collect();
+        let on: Vec<usize> = (0..all.len()).filter(|i| all[*i].1).collect();
+        let minutes = self.num("VILLAGE_SWITCH_MINUTES").max(1.0);
+        let mut out = vec![(String::new(), vec![]); all.len()];
+        if on.is_empty() || !self.on("MULTI_VILLAGE_ENABLED") {
+            return out;
+        }
+        let playing = self.s["account"].as_str().filter(|_| self.active()).and_then(|a| on.iter().position(|i| all[*i].0 == a));
+        // full storages end a turn: then nobody knows when
+        let left = self.s["turn"].as_f64().filter(|_| playing.is_some() && !self.on("SWITCH_ON_LOOT_FULL")).map(|t| ((t - self.now()) / 60.0).clamp(0.0, minutes));
+        let slots = (on.len() * 4).clamp(8, 24);
+        let (mut at, whole) = (0.0, minutes * slots as f64);
+        for n in 0..=slots {
+            let who = on[(playing.unwrap_or(0) + n) % on.len()];
+            let long = if n == 0 { left.unwrap_or(minutes).max(minutes * 0.12) } else { minutes };
+            let now = n == 0 && playing.is_some();
+            if out[who].1.is_empty() {
+                out[who].0 = if now { self.t("Playing") } else if left.is_some() { self.soon(self.now() + at * 60.0) } else { String::new() };
+            }
+            if at < whole {
+                out[who].1.push(((at / whole) as f32, (long.min(whole - at) / whole) as f32, now));
+            }
+            at += long;
+        }
+        out
     }
 
     pub fn facts(&self) -> Vec<(String, String)> {
@@ -514,6 +609,53 @@ mod tests {
 
     fn data(lang: &str) -> Data {
         Data { s: json!({ "prefs": { "language": lang } }), ..Default::default() }
+    }
+
+    #[test]
+    fn the_line_of_the_night() {
+        let mut d = data("en");
+        let empty = d.night(126.0, 0.57);
+        assert!(empty.bars.is_empty() && empty.soon.is_empty() && empty.ticks.len() >= 3 && (0.6..0.7).contains(&empty.now));
+        let b = |min: f64, gold: i64, stars: i32| json!({ "at": now() - min * 60.0, "won": [gold, gold, 0], "stars": stars });
+        d.s["battles"] = json!([b(1.0, 500_000, 1), b(60.0, 1_000_000, 3), b(500.0, 9_000_000, 2)]);
+        let n = d.night(126.0, 0.57);
+        // the oldest is out of sight and does not decide how high the others are
+        assert_eq!(n.bars.iter().map(|b| (b.1, b.2, b.3)).collect::<Vec<_>>(), [(0.5, 0.5, 3), (0.25, 0.25, 1)]);
+        assert!(n.bars[0].0 < n.bars[1].0 && n.bars[1].0 < n.now);
+        let whole = d.night(720.0, 0.012);
+        assert!(whole.bars.len() == 3 && whole.now > 0.98 && whole.ticks.windows(2).all(|t| t[0].0 < t[1].0));
+    }
+
+    #[test]
+    fn whose_turn_it_is() {
+        let mut d = data("en");
+        d.s["accounts"] = json!([{ "name": "a", "enabled": true }, { "name": "b", "enabled": false }, { "name": "c", "enabled": true }]);
+        assert!(d.turns().iter().all(|t| t.0.is_empty() && t.1.is_empty()), "they don't take turns");
+        d.v = Map::from_iter([("MULTI_VILLAGE_ENABLED".into(), json!(true)), ("VILLAGE_SWITCH_MINUTES".into(), json!(30))]);
+        let t = d.turns();
+        assert!(t[0].1[0].0 == 0.0 && !t[0].1[0].2 && t[1].1.is_empty() && t[2].1[0].0 > 0.0);
+        // c plays, for ten more minutes
+        (d.s["phase"], d.s["account"], d.s["turn"]) = (json!("running"), json!("c"), json!(now() + 600.0));
+        let t = d.turns();
+        assert_eq!((t[2].0.as_str(), t[2].1[0].2), ("Playing", true));
+        assert!(t[0].0.starts_with("in 10"), "{}", t[0].0);
+        assert!(t.iter().flat_map(|t| &t.1).all(|t| t.0 + t.1 < 1.001));
+        // with "switch when storages are full" nobody knows when
+        d.v.insert("SWITCH_ON_LOOT_FULL".into(), json!(true));
+        assert_eq!(d.turns()[0].0, "");
+    }
+
+    #[test]
+    fn what_stands_over_the_village() {
+        let mut d = data("en");
+        assert_eq!(d.scene(), "rest");
+        d.s["phase"] = json!("running");
+        for (doing, args, scene, parts) in [("Searching for a base ({0} skipped)", json!([14]), "search", ("Searching for a base", "14 skipped")), ("Attacking a base", json!([]), "attack", ("Attacking a base", "")),
+            ("Upgrading walls", json!([]), "build", ("Upgrading walls", "")), ("Looking after the village", json!([]), "rest", ("Looking after the village", ""))] {
+            d.s["doing"] = json!({ "text": doing, "args": args });
+            assert_eq!(d.scene(), scene);
+            assert_eq!(d.headline_parts(), (parts.0.to_string(), parts.1.to_string()));
+        }
     }
 
     #[test]

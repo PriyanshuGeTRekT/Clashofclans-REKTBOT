@@ -12,9 +12,9 @@ type List<T> = Rc<VecModel<T>>;
 /// The lists of the window. They stay the same objects, so that a change of one line touches this line only.
 #[derive(Default)]
 pub struct Models {
-    pages: List<Page>, notices: List<Notice>, latest: List<Battle>, next: List<Due>, facts: List<Fact>,
-    groups: List<JobGroup>, jobs: RefCell<Vec<(String, List<Job>)>>, focus: List<Choice>, options: List<Row>, plans: List<Plan>, needs: List<SharedString>,
-    account_options: List<Row>, accounts: List<Account>, battles: List<Battle>, pub log: List<LogLine>,
+    pages: List<Page>, notices: List<Notice>, bars: List<Bar>, soon: List<Soon>, ticks: List<Tick>, facts: List<Fact>,
+    groups: List<JobGroup>, jobs: RefCell<Vec<(String, List<Job>)>>, options: List<Row>, plans: List<Plan>, needs: List<SharedString>,
+    account_options: List<Row>, accounts: List<Account>, turns: RefCell<Vec<List<Turn>>>, battles: List<Battle>, pub log: List<LogLine>,
     emulator: List<Row>, farm: List<Row>, looks: List<Row>, phone: List<Row>, site: List<Row>, about: List<Row>, found: List<Found>, checks: List<Check>,
     welcome: List<Row>, welcome_jobs: List<Job>, dialog_facts: List<Fact>, tiles: List<TileGroup>, tile_lists: RefCell<Vec<(String, List<Tile>)>>,
 }
@@ -51,11 +51,11 @@ impl Models {
         }
         a.set_pages(m(&self.pages));
         a.set_notices(m(&self.notices));
-        a.set_latest(m(&self.latest));
-        a.set_next(m(&self.next));
+        a.set_bars(m(&self.bars));
+        a.set_soon(m(&self.soon));
+        a.set_ticks(m(&self.ticks));
         a.set_facts(m(&self.facts));
         a.set_groups(m(&self.groups));
-        a.set_focus(m(&self.focus));
         a.set_options_of_job(m(&self.options));
         a.set_plans(m(&self.plans));
         a.set_needs(m(&self.needs));
@@ -119,6 +119,12 @@ fn row(d: &Data, k: &str, master: &str) -> Option<Row> {
         r.kind = "number".into();
         r.text = d.number(&v).into();
         r.small = set["max"].as_f64().is_some_and(|m| m < 100_000.0);
+        let (lo, hi, _) = act::ends(key, &set);
+        if let Some(v) = v.as_f64().filter(|_| hi > lo && !key.ends_with("PORT")) {
+            r.slide = true;
+            (r.lo, r.hi) = (lo as f32, hi.max(v) as f32);
+            r.at = ((v - lo) / (hi.max(v) - lo)) as f32;
+        }
     } else {
         let text = v.as_str().map_or_else(|| if v.is_null() { String::new() } else { v.to_string() }, String::from);
         r.kind = if ["TOKEN", "PASSWORD", "WEBHOOK"].iter().any(|w| key.contains(w)) { "secret" } else { "text" }.into();
@@ -243,8 +249,8 @@ fn notices(d: &Data, h: &Here) -> Vec<Notice> {
 
 fn battles(d: &Data, most: usize) -> Vec<Battle> {
     list(&d.s["battles"]).take(most).map(|b| {
-        let (stars, [gold, elixir, dark], about, ago) = d.battle(b);
-        Battle { stars, gold: gold.into(), elixir: elixir.into(), dark: dark.into(), about: about.into(), ago: ago.into() }
+        let (stars, [gold, elixir, dark], about, time) = d.battle(b);
+        Battle { stars, gold: gold.into(), elixir: elixir.into(), dark: dark.into(), about: about.into(), time: time.into() }
     }).collect()
 }
 
@@ -273,8 +279,10 @@ impl View {
             ui.set_scale(p["scale"].as_f64().unwrap_or(1.0) as f32);
             ui.set_rtl(d.rtl());
             self.ui.set_font(crate::font(d.lang()).into());
-            let village: &[u8] = [&include_bytes!("../ui/art/village-light.svg")[..], &include_bytes!("../ui/art/village-dark.svg")[..], &include_bytes!("../ui/art/village-contrast.svg")[..]][theme as usize];
-            self.ui.global::<App>().set_village(slint::Image::load_from_svg_data(village).unwrap_or_default());
+            let (big, size, line) = crate::big(d.lang());
+            ui.set_big(big.into());
+            ui.set_big_size(size);
+            ui.set_big_line(line);
         }
         // outside of the borrow: the texts are asked for again at once
         let ui = self.ui.global::<Ui>();
@@ -287,6 +295,7 @@ impl View {
     pub(crate) fn room(&self) {
         let a = self.ui.global::<App>();
         a.set_room(self.ui.get_room());
+        self.scene(false);
         {
             let mut h = self.h.borrow_mut();
             if h.job.is_none() && a.get_wide() {
@@ -323,7 +332,7 @@ impl View {
 
     pub(crate) fn live(&self) {
         let a = self.ui.global::<App>();
-        if self.h.borrow().page != "home" || !self.shown.get() || !self.d.borrow().active() {
+        if self.h.borrow().page != "home" || !self.h.borrow().live || !self.shown.get() || !self.d.borrow().active() {
             return;
         }
         if let Some(p) = self.program.live() {
@@ -345,18 +354,39 @@ impl View {
         a.set_stopping(phase == "stopping");
         a.set_phase_text(d.phase_text().into());
         let update = &d.s["update"];
-        sync(&m.pages, [("home", "home", "Home"), ("jobs", "list", "Jobs"), ("accounts", "people", "Accounts"), ("activity", "pulse", "Activity"), ("settings", "gear", "Settings")]
+        sync(&m.pages, [("home", "home", "Village"), ("jobs", "list", "Jobs"), ("accounts", "people", "Accounts"), ("activity", "pulse", "History"), ("settings", "gear", "Settings")]
             .map(|(id, icon, title)| Page { id: id.into(), icon: icon.into(), title: d.t(title).into(), dot: id == "home" && phase == "problem" || id == "settings" && update["version"].is_string() }).to_vec());
+        // do the names of the pages have room?
+        let wide = |c: char| if c > '\u{2e80}' { 17.5 } else { 9.3 };
+        let small = a.get_room() <= 760.0;
+        let need: f32 = m.pages.iter().map(|p| p.title.chars().map(wide).sum::<f32>() + if small { 23.0 } else { 34.0 }).sum();
+        a.set_words(need + if small { 62.0 } else { 220.0 } < a.get_room());
         a.set_phase(phase.as_str().into());
+        a.set_headline(d.headline_parts().0.into());
+        a.set_site(s(&d.s["site"]["state"]));
+        a.set_show_live(h.live);
+        if !matches!(h.page.as_str(), "home" | "welcome") {
+            a.set_scene0(Default::default());
+            a.set_scene1(Default::default());
+            self.scene.take();
+        } else {
+            self.scene(true);
+        }
         match h.page.as_str() {
             "home" => self.home(d, h),
             "jobs" => self.jobs(d, h),
             "accounts" => {
                 let keys = strs(&d.j["accounts"]);
                 sync(&m.account_options, first(rows(d, keys.iter().map(|k| k.as_str()).filter(|k| *k != "START_PROFILE" || d.adv()), "")));
-                sync(&m.accounts, list(&d.s["accounts"]).map(|x| Account {
-                    name: s(&x["name"]), on: x["enabled"] == true, playing: d.active() && x["name"] == d.s["account"],
-                    about: if data::truthy(&x["own"]) { d.tf("{0} settings of its own", &[&d.number(&x["own"])]) } else { d.t("Uses the main settings") }.into(),
+                let turns = d.turns();
+                m.turns.borrow_mut().resize_with(turns.len(), Default::default);
+                sync(&m.accounts, list(&d.s["accounts"]).zip(turns).zip(m.turns.borrow().iter()).map(|((x, (when, turns)), kept)| {
+                    sync(kept, turns.into_iter().map(|(x, width, now)| Turn { x, width, now }).collect());
+                    let own = if data::truthy(&x["own"]) { d.tf("{0} settings of its own", &[&d.number(&x["own"])]) } else { String::new() };
+                    Account {
+                        name: s(&x["name"]), on: x["enabled"] == true, playing: d.active() && x["name"] == d.s["account"], turns: kept.clone().into(),
+                        when: [when.as_str(), &own].into_iter().filter(|w| !w.is_empty()).collect::<Vec<_>>().join(" · ").into(), about: d.t("Uses the main settings").into(),
+                    }
                 }).collect());
             }
             "activity" => {
@@ -364,6 +394,8 @@ impl View {
                 a.set_look(h.look.as_str().into());
                 a.set_filter(d.options("filter").into_iter().find(|o| o.0 == h.filter.as_str()).map(|o| o.1).unwrap_or_default().into());
                 sync(&m.battles, if h.tab == "battles" { battles(d, 200) } else { vec![] });
+                sync(&m.facts, d.facts().into_iter().map(|(t, v)| Fact { title: t.into(), value: v.into() }).collect());
+                self.night(d, 12.0 * 60.0, 0.012);
             }
             "settings" => self.settings(d, h),
             _ => {
@@ -383,15 +415,17 @@ impl View {
         let (a, m, st) = (self.ui.global::<App>(), &self.models, &d.s["stats"]);
         if !d.active() {
             a.set_has_live(false);
-        } else if !a.get_has_live() && data::truthy(&d.s["frame"]) {
+        } else if h.live && !a.get_has_live() && data::truthy(&d.s["frame"]) {
             if let Some(p) = self.program.live() {
                 a.set_live(image(p));
                 a.set_has_live(true);
             }
         }
         sync(&m.notices, notices(d, h));
-        a.set_headline(d.headline().into());
-        a.set_subline(d.subline().into());
+        let (head, more) = d.headline_parts();
+        let long: usize = head.chars().map(|c| if c > '\u{2e80}' { 2 } else { 1 }).sum();
+        a.set_say_size(match long { 0..=17 => 1.0, 18..=28 => 0.84, 29..=42 => 0.72, _ => 0.58 });
+        a.set_subline([more, d.subline()].into_iter().filter(|x| !x.is_empty()).collect::<Vec<_>>().join(", ").into());
         a.set_clock(if d.active() { d.clock() } else { String::new() }.into());
         a.set_gold(d.number(&st["gold"]).into());
         a.set_gold_hour(d.an_hour("gold").into());
@@ -399,18 +433,23 @@ impl View {
         a.set_elixir_hour(d.an_hour("elixir").into());
         a.set_dark(d.number(&st["dark"]).into());
         a.set_dark_hour(d.an_hour("dark").into());
-        a.set_attacks(d.number(&st["attacks"]).into());
-        a.set_stars_average(d.stars_average().into());
-        sync(&m.latest, battles(d, 6));
-        a.set_more_battles(list(&d.s["battles"]).count() > 6);
-        sync(&m.next, d.next().into_iter().map(|(icon, title, at)| Due { icon: icon.into(), title: title.into(), at: at.into() }).collect());
-        sync(&m.facts, d.facts().into_iter().map(|(t, v)| Fact { title: t.into(), value: v.into() }).collect());
+        self.night(d, 126.0, 0.57);
+    }
+
+    fn night(&self, d: &Data, most: f64, ahead: f64) {
+        let (a, m, n) = (self.ui.global::<App>(), &self.models, d.night(most, ahead));
+        sync(&m.bars, n.bars.into_iter().map(|(x, gold, elixir, stars, title, g, e)| Bar { x, gold, elixir, stars, title: title.into(), gold_text: g.into(), elixir_text: e.into() }).collect());
+        sync(&m.soon, n.soon.into_iter().map(|(x, height, title, at)| Soon { x, height, title: title.into(), at: at.into() }).collect());
+        sync(&m.ticks, n.ticks.into_iter().map(|(x, t)| Tick { x, text: t.into() }).collect());
+        a.set_bar_width(n.width);
+        a.set_now_at(n.now);
+        a.set_now_text(n.clock.into());
     }
 
     fn jobs(&self, d: &Data, h: &Here) {
         let (a, m) = (self.ui.global::<App>(), &self.models);
         let focus = d.focus();
-        sync(&m.focus, list(&d.j["focus"]).map(|f| Choice { id: s(&f[0]), title: d.t(f[1].as_str().unwrap_or_default()).into(), on: f[0] == focus.as_str() }).collect());
+        a.set_focus(list(&d.j["focus"]).find(|f| f[0] == focus.as_str()).map(|f| d.t(f[1].as_str().unwrap_or_default())).unwrap_or_default().into());
         a.set_focus_note(if focus == "all" { String::new() } else {
             let about = list(&d.j["focus"]).find(|f| f[0] == focus.as_str()).and_then(|f| f[2].as_str()).unwrap_or_default();
             format!("{} {}", d.t(about), d.t("The faded jobs wait until you choose Everything again."))

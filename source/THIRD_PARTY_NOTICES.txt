@@ -14,7 +14,9 @@ illustrative. A credit by itself is not permission to redistribute code.
 - The project uses third-party libraries listed in requirements.txt and
   tools such as Android platform tools and uiautomator2. Their own license
   files and notices apply. The website's Inter font license is included
-  alongside its font files.
+  alongside its font files. The window of version 3 uses Rubik, Inter and a cut
+  of Londrina Solid, all under the SIL Open Font License 1.1; the licenses are
+  in v3/package and in the launcher folder of the program.
 - Game images, names and trademarks belong to their respective owners.
   Clash of Clans is a trademark of Supercell Oy. This project is not
   affiliated with, endorsed by or connected to Supercell.

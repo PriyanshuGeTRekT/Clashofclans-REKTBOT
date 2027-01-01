@@ -20,6 +20,36 @@ fn looks() {
     pages(&Look { theme: "dark", scale: 1.5, size: (1180, 800), phase: "running", ..Default::default() }, "large");
 }
 
+/// What opens on a page: the live picture, the log, the first start, a question.
+#[test]
+fn parts() {
+    for (name, size) in [("wide", (1180, 760)), ("narrow", (700, 760)), ("low", (1000, 520)), ("least", (560, 480)), ("huge", (2200, 1300))] {
+        let t = open(&Look { phase: "running", accounts: true, size, ..Default::default() });
+        t.save(&format!("part-{name}-home"));
+        t.act("live", "");
+        t.wait(1100);
+        t.save(&format!("part-{name}-live"));
+        t.act("go", "activity");
+        t.act("tab", "log");
+        t.settle();
+        t.save(&format!("part-{name}-log"));
+        t.act("go", "settings");
+        t.save(&format!("part-{name}-settings"));
+        t.act("go", "accounts");
+        t.act("forget", "");
+        t.settle();
+        t.save(&format!("part-{name}-question"));
+    }
+    for (i, theme) in ["dark", "light", "contrast"].iter().enumerate() {
+        let t = open(&Look { theme, welcome: true, size: [(1180, 760), (760, 700), (1180, 760)][i], ..Default::default() });
+        for step in 0..3 {
+            t.save(&format!("part-welcome-{theme}-{step}"));
+            t.act("step", "1");
+            t.settle();
+        }
+    }
+}
+
 #[test]
 fn languages() {
     for lang in ["ar", "fa", "de", "hi", "ja", "ko", "ru", "th", "tw", "vi", "zh"] {

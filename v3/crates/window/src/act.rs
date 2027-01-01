@@ -87,6 +87,21 @@ impl Pick {
     }
 }
 
+/// Where the slider of a number begins and ends, and its steps. No end above the beginning: there is no slider.
+/// A higher number can always be typed.
+pub(crate) fn ends(key: &str, set: &Value) -> (f64, f64, f64) {
+    let f = |k: &str| set[k].as_f64();
+    let (lo, step) = (f("min").unwrap_or(0.0), f("step").filter(|s| *s > 0.0).unwrap_or(1.0));
+    match key {
+        "ATTACK_MIN_GOLD" | "ATTACK_MIN_ELIXIR" => (lo, 2_000_000.0, 50_000.0),
+        "ATTACK_MIN_DARK" => (lo, 20_000.0, 500.0),
+        _ => {
+            let hi = f("max").unwrap_or(lo);
+            (lo, if key != "VILLAGE_COUNT" && (10.0..=180.0).contains(&((hi - lo) / step)) { hi } else { lo }, step)
+        }
+    }
+}
+
 const PAGES: [&str; 5] = ["home", "jobs", "accounts", "activity", "settings"];
 const SIZES: [f64; 5] = [0.9, 1.0, 1.15, 1.3, 1.5];
 
@@ -161,6 +176,13 @@ impl View {
                     }
                     v.show();
                 });
+            }
+            "live" => {
+                {
+                    let mut h = self.h.borrow_mut();
+                    h.live = !h.live;
+                }
+                self.tell();
             }
             "pick" => return self.pick(arg),
             "tile" => {
@@ -440,6 +462,7 @@ impl View {
                 self.ui.invoke_rest();
                 self.scope(v.as_str().filter(|a| !a.is_empty()).map(String::from));
             }
+            "focus" => self.act("focus", v.as_str().unwrap_or("all")),
             "filter" => {
                 self.h.borrow_mut().filter = v.as_str().unwrap_or("all").into();
                 self.log_again();
@@ -457,11 +480,31 @@ impl View {
         {
             let mut d = self.d.borrow_mut();
             let set = d.setting(key);
-            let size = set["step"].as_f64().filter(|s| *s > 0.0).unwrap_or(1.0);
+            let size = ends(key, &set).2;
             let v = clamp(&set, ((d.num(key) / size).round() + by) * size);
             d.v.insert(key.into(), v.clone());
             self.h.borrow_mut().steps.insert(key.into(), v);
         }
+        self.saved_soon();
+    }
+
+    /// The same for a number that is dragged.
+    pub(crate) fn slide(&self, key: &str, to: f64) {
+        {
+            let mut d = self.d.borrow_mut();
+            let set = d.setting(key);
+            let (lo, _, size) = ends(key, &set);
+            let v = clamp(&set, lo + ((to - lo) / size).round() * size);
+            if v.as_f64() == Some(d.num(key)) {
+                return;
+            }
+            d.v.insert(key.into(), v.clone());
+            self.h.borrow_mut().steps.insert(key.into(), v);
+        }
+        self.saved_soon();
+    }
+
+    fn saved_soon(&self) {
         self.show();
         let me = self.me.clone();
         self.stepping.start(TimerMode::SingleShot, Duration::from_millis(600), move || if let Some(v) = me.upgrade() { v.flush() });

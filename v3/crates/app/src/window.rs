@@ -99,6 +99,11 @@ impl Program for Behind {
         Some(rgba(&Img::decode_with_alpha(&files::get(&format!("pic/{path}"))?.data)?))
     }
 
+    fn scene(&self, name: &str, w: u32, h: u32, flip: bool) -> Option<Vec<u8>> {
+        let whole = Img::load(&paths::app(&format!("assets/scenes/{name}.jpg")))?;
+        Some(imgproc::cover(&whole, w as usize, h as usize, 0.62, flip).rgb_bytes())
+    }
+
     fn live(&self) -> Option<Picture> {
         self.app.live_image().map(|i| rgba(&i))
     }
@@ -262,7 +267,7 @@ fn handle(ask: Ask) {
 /// Run the window until the program ends. `quiet`: begin in the tray. An error: this computer cannot show one.
 pub fn run(app: &Arc<App>, quiet: bool, ready: impl FnOnce(Door)) -> Result<(), String> {
     slint::BackendSelector::new().backend_name("winit".into()).renderer_name("software".into()).select().map_err(|e| e.to_string())?;
-    window::fonts(["Inter-Regular.ttf", "Inter-Bold.ttf"].iter().filter_map(|f| std::fs::read(paths::app(&format!("assets/{f}"))).ok()));
+    window::fonts(window::FONTS.iter().filter_map(|f| std::fs::read(paths::app(&format!("assets/{f}"))).ok()));
     let icon = tray(app);
     let show = !quiet || icon.is_none();
     GUI.with(|g| *g.borrow_mut() = Some(Gui { app: app.clone(), open: None, tray: icon, last: None }));

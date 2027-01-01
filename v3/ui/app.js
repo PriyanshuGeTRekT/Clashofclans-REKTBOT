@@ -159,7 +159,7 @@ pages.jobs = () => {
   if (U.job === null && wide()) U.job = 'attack';
   const match = j => !q || [j.title, j.about, ...[j.master, ...j.simple, ...j.more.flatMap(m => m[1])].filter(k => k && k[0] !== '@').map(k => setting(k).title)].some(x => (x + ' ' + t(x)).toLowerCase().includes(q));
   const cur = J.jobs.find(j => j.id === U.job);
-  return `<div class="head"><div><h1>${T('Jobs')}</h1><p class="soft">${T('Switch on what the bot should do.')}</p></div>${S.accounts.length ? `<select id="account" aria-label="${T('Settings for')}"><option value="">${T('All accounts')}</option>${S.accounts.map(a => `<option ${a.name === U.account ? 'selected' : ''} value="${esc(a.name)}">${esc(a.name)}</option>`).join('')}</select>` : ''}
+  return `<div class="head"><div><h1>${T('Jobs')}</h1></div>${S.accounts.length ? `<select id="account" aria-label="${T('Settings for')}"><option value="">${T('All accounts')}</option>${S.accounts.map(a => `<option ${a.name === U.account ? 'selected' : ''} value="${esc(a.name)}">${esc(a.name)}</option>`).join('')}</select>` : ''}
     ${adv() ? `<input class="field" id="find" style="max-width:14rem" type="search" placeholder="${T('Search')}" aria-label="${T('Search')}" value="${esc(U.find)}">` : ''}</div>
   <div class="focus" role="radiogroup" aria-label="${T('What to play')}">${J.focus.map(([k, name, about]) => `<button class="chip" role="radio" aria-checked="${k === f}" data-do="focus" data-v="${k}" title="${T(about)}">${T(name)}</button>`).join('')}</div>
   ${f === 'all' ? '' : `<p class="note">${icon('warn')}<span>${T(J.focus.find(x => x[0] === f)[2])} ${T('The faded jobs wait until you choose Everything again.')}</span></p>`}
@@ -180,7 +180,7 @@ function sub() {
   return t(PHASE[S.phase][1]);
 }
 const elapsed = () => { const s = S.stats; return Math.max(0, (s.paused_since || now()) - s.started - s.paused_total); };
-const gain = (res, v) => { const h = Math.max(elapsed() / 3600, 1 / 60); return `<div><dt>${RES[res]}${T({ gold: 'Gold', elixir: 'Elixir', dark: 'Dark elixir' }[res])}</dt><dd class="num">${n(v)}</dd><small class="num">${v ? T('{0} an hour', short(Math.round(v / h))) : '&nbsp;'}</small></div>`; };
+const gain = (res, v) => { const h = Math.max(elapsed() / 3600, 1 / 60); const name = T({ gold: 'Gold', elixir: 'Elixir', dark: 'Dark elixir' }[res]); return `<div><dt aria-label="${name}">${RES[res]}</dt><dd class="num">${n(v)}</dd><small class="num">${v ? T('{0} an hour', short(Math.round(v / h))) : name}</small></div>`; };
 const stars = k => `<span class="stars" role="img" aria-label="${T('{0} stars', k)}">${[1, 2, 3].map(i => RES.star.replace('<svg', `<svg class="${i <= k ? 'got' : ''}"`)).join('')}</span>`;
 const loot = l => `<span class="loot num">${['gold', 'elixir', 'dark'].map((r, i) => `<span>${RES[r]}${short(l[i])}</span>`).join('')}</span>`;
 const battle = b => `<li>${stars(b.stars)}<div>${loot(b.won)}<span class="soft small">${esc([b.townhall ? t('Town Hall {0}', b.townhall) : '', b.kind === 'ranked' ? t('Ranked battle') : b.kind === 'war' ? t('War attack') : '', b.account].filter(Boolean).join(' · '))}</span></div><span class="end small">${esc(ago(b.at))}</span></li>`;
@@ -190,22 +190,34 @@ function buttons() {
   if (S.phase === 'stopping') return b('stop', 'stop', 'Stop').replace('<button', '<button disabled');
   return (S.phase === 'paused' ? b('resume', 'play', 'Continue', 'main') : b('pause', 'pause', 'Pause')) + b('stop', 'stop', 'Stop');
 }
-function next() {
-  const l = J.jobs.filter(j => j.master && on(j) && plays(j) && S.next[j.id] !== undefined).map(j => [j.icon, j.title, S.next[j.id]]).concat((S.builders || []).map(b => ['hammer', b.name, b.at, true])).sort((a, b) => a[2] - b[2]).slice(0, 7);
-  return l.length ? `<ul class="list">${l.map(([i, name, at, done]) => `<li>${icon(i, 'soft')}<b>${T(name)}</b><span class="end small num">${esc(done ? t('ready {0}', soon(at)) : soon(at))}</span></li>`).join('')}</ul>` : `<p class="empty">${T('Jobs you switch on show here with the time they are due.')}</p>`;
+const nextJobs = () => J.jobs.filter(j => j.master && on(j) && plays(j) && S.next[j.id] !== undefined).map(j => [j.title, S.next[j.id]]).concat((S.builders || []).map(b => [b.name, b.at, true])).sort((a, b) => a[1] - b[1]);
+// The attacks on a line of time, and behind the yellow line what comes next. The same as in the window.
+function night(most, ahead) {
+  const at = now(), won = (b, i) => Math.max(0, +b.won[i] || 0), all = S.battles.filter(b => at - b.at >= 0 && at - b.at < most * 60);
+  const past = all.length ? Math.min(most * 60, Math.max(2700, Math.max(...all.map(b => at - b.at)) + 300)) : 7200, from = at - past, total = past * (1 + ahead);
+  const x = s => ((s - from) / total * 100).toFixed(2), put = s => `inset-inline-start:${x(s)}%`, top = Math.max(3e5, ...all.map(b => won(b, 0) + won(b, 1)));
+  const clock = s => new Date(s * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false });
+  const step = [1800, 3600, 7200, 10800, 21600].find(s => total / s <= (root.classList.contains('small') ? 4 : 7)) || 43200, off = -new Date().getTimezoneOffset() * 60;
+  let hours = ''; for (let s = Math.ceil((from + off) / step) * step - off; s < from + total * .97; s += step) if (s > from + total * .03) hours += `<span class="hour" style="${put(s)}">${clock(s)}</span>`;
+  const soonest = ahead > .1 ? nextJobs().filter(n => n[1] < from + total * .995).slice(0, root.classList.contains('small') ? 2 : 3) : [];
+  if (!all.length && !soonest.length) return `<p class="empty">${T('No battles yet. Every attack shows here with its stars and loot.')}</p>`;
+  return `<div class="night" style="--w:${(12600 / total).toFixed(2)}%">${hours}${all.map(b => `<div class="bar1 ${b.stars ? '' : 'none'}" style="${put(b.at)}" role="img" title="${esc(`${clock(b.at)}  ${b.stars}/3  ${n(won(b, 0))}  ${n(won(b, 1))}`)}" aria-label="${esc(`${clock(b.at)}, ${t('{0} stars', b.stars)}`)}">${b.stars === 3 ? RES.star : ''}<i style="height:${won(b, 1) / top * 100}%"></i><i style="height:${won(b, 0) / top * 100}%"></i></div>`).join('')}
+    <div class="now" style="${put(at)}">${ahead > .1 ? `<b class="num">${clock(at)}</b>` : ''}</div>${soonest.map(([name, s, done], i) => { const p = Math.max(s, at + total * .02); return `<div class="soon" style="${put(p)};height:${[76, 50, 25][i]}%;max-width:${100 - x(p)}%"><b>${T(name)}</b><span>${esc(done ? t('ready {0}', soon(s)) : soon(s))}</span></div>`; }).join('')}</div>`;
 }
-pages.home = () => {
-  const a = active(), st = S.stats, more = adv() && S.stats.attacks;
-  return `${notices()}
-  <section class="hero ${a ? 'on' : ''}"><div class="say"><span class="pill ${S.phase}"><i></i>${T({ stopped: 'Not running', starting: 'Starting', running: 'Running', paused: 'Paused', resting: 'Resting', stopping: 'Stopping', problem: 'Stopped by a problem' }[S.phase])}${a ? ` · <span id="clock" class="num">${clock(elapsed())}</span>` : ''}</span>
-    <h1 id="headline">${esc(head())}</h1><p id="subline">${esc(sub())}</p><div class="row1">${buttons()}</div></div>
-    ${a && S.frame ? `<div class="live"><img id="live" alt="${T('What the bot sees')}" src="live.jpg?${S.frame}"></div>` : village()}</section>
-  <dl class="panel gains" id="gains">${gains()}</dl>
-  <div class="two"><section class="panel"><header><h2>${T('Latest battles')}</h2>${S.battles.length > 6 ? `<button class="link" data-do="go" data-v="activity">${T('All battles')}</button>` : ''}</header><div id="battles">${battles(6)}</div></section>
-  <section class="panel"><header><h2>${T('Next up')}</h2><button class="link" data-do="go" data-v="jobs">${T('Change jobs')}</button></header><div id="next">${next()}</div></section></div>
-  ${more ? `<section class="panel"><header><h2>${T('This session')}</h2></header><ul class="list">${facts().map(([k, v]) => `<li><span>${T(k)}</span><b class="end num" style="color:var(--ink)">${esc(v)}</b></li>`).join('')}</ul></section>` : ''}`;
+const scene = () => {
+  const d = S.doing?.text || '', s = S.phase !== 'running' ? 'rest' : /Searching/.test(d) ? 'search' : /Attacking|Fighting|Raiding|battle|to attack/.test(d) ? 'attack' : /pgrad|Forge/.test(d) ? 'build' : 'rest';
+  return `background-image:url(pic/assets/scenes/${s}-${root.dataset.theme === 'light' ? 'day' : 'night'}.jpg)`;
 };
-const gains = () => `${gain('gold', S.stats.gold)}${gain('elixir', S.stats.elixir)}${gain('dark', S.stats.dark)}<div><dt>${icon('swords')}${T('Attacks')}</dt><dd class="num">${n(S.stats.attacks)}</dd><small>${S.stats.attacks ? T('{0} stars on average', (S.stats.stars.reduce((a, x, i) => a + x * i, 0) / Math.max(1, S.stats.stars.reduce((a, x) => a + x, 0))).toLocaleString(lang(), { maximumFractionDigits: 1 })) : '&nbsp;'}</small></div>`;
+const long = () => head().length > 17 ? 'long' : '';
+pages.home = () => {
+  const a = active();
+  return `<section class="hero" id="hero" style="${scene()}"><div class="say"><h1 id="headline" class="${long()}">${esc(head())}</h1><p><span id="subline">${esc(sub() || t({ paused: 'Paused', resting: 'Resting' }[S.phase] || (a ? 'Running' : '')))}</span>${a ? ` &nbsp; <span id="clock" class="num">${clock(elapsed())}</span>` : ''}</p>
+    <div class="row1">${buttons()}${a ? `<button class="btn big" data-do="live" aria-pressed="${!!U.live}" aria-label="${T('What the bot sees')}">${icon('screen')}</button>` : ''}</div></div>
+    ${a && U.live && S.frame ? `<div class="live"><img id="live" alt="${T('What the bot sees')}" src="live.jpg?${S.frame}"></div>` : ''}</section>
+  <div>${notices()}</div>
+  <div class="band"><dl class="gains" id="gains">${gains()}</dl><div id="night">${night(126, .57)}</div></div>`;
+};
+const gains = () => gain('gold', S.stats.gold) + gain('elixir', S.stats.elixir) + gain('dark', S.stats.dark);
 const battles = k => S.battles.length ? `<ul class="list">${S.battles.slice(0, k).map(battle).join('')}</ul>` : `<p class="empty">${T('No battles yet. Every attack shows here with its stars and loot.')}</p>`;
 const facts = () => { const s = S.stats, th = Object.entries(s.townhalls || {}).filter(([k]) => +k).sort((a, b) => b[1] - a[1]).slice(0, 4).map(([k, v]) => `${t('Town Hall {0}', k)}: ${v}`).join(', ');
   return [['Stars per attack', [0, 1, 2, 3].map(i => `${i}★ ${s.stars[i]}`).join('   ')], ['Town Halls attacked', th], ['Walls upgraded', n(s.walls)], ['Troops donated', n(s.troops_donated)], ['Spells donated', n(s.spells_donated)], ['Requests answered', n(s.requests_answered)], ['Builder Base battles', n(s.builder?.attacks)], ['Clan Games', S.clangames ? [S.clangames.challenge || S.clangames.state, S.clangames.points ? t('{0} points', n(S.clangames.points)) : ''].filter(Boolean).join(', ') : '']].filter(x => x[1] && x[1] !== '0'); };
@@ -220,28 +232,27 @@ function notices() {
 function live(d) {
   if (U.page === 'home') {
     if (d.phase || d.problem || d.update || 'question' in d || 'community' in d || !$('#gains')) return show();
-    if (d.doing || d.account !== undefined) { $('#headline').textContent = head(); $('#subline').textContent = sub(); }
+    if (d.doing || d.account !== undefined) { $('#headline').textContent = head(); $('#headline').className = long(); $('#subline').textContent = sub() || t('Running'); $('#hero').style = scene(); }
     if (d.stats) $('#gains').innerHTML = gains();
-    if (d.battles) $('#battles').innerHTML = battles(6);
-    if (d.next || d.builders) $('#next').innerHTML = next();
+    if (d.battles || d.next || d.builders) $('#night').innerHTML = night(126, .57);
   } else if (U.page === 'activity' && U.tab === 'battles' && d.battles || U.page === 'accounts' && (d.accounts || d.account !== undefined) || U.page === 'settings' && (d.update || d.phase || 'site' in d)) show();
 }
-function frame() { if (U.page !== 'home' || document.hidden) return; const i = $('#live'); if (i) i.src = 'live.jpg?' + S.frame; else if (active()) show(); }
+function frame() { if (U.page !== 'home' || document.hidden) return; const i = $('#live'); if (i) i.src = 'live.jpg?' + S.frame; else if (active() && U.live) show(); }
 // one tick a second, and only while the clock can be seen
 let ticking;
 function tick() {
   clearInterval(ticking);
   if (document.hidden || !S || !active() || S.phase === 'paused') return;
   let k = 0;
-  ticking = setInterval(() => { const c = $('#clock'); if (c) c.textContent = clock(elapsed()); if (++k % 30 === 0 && $('#next')) { $('#next').innerHTML = next(); $('#battles').innerHTML = battles(6); } }, 1000);
+  ticking = setInterval(() => { const c = $('#clock'); if (c) c.textContent = clock(elapsed()); if (++k % 30 === 0 && U.page === 'home' && $('#night')) $('#night').innerHTML = night(126, .57); }, 1000);
 }
 document.addEventListener('visibilitychange', () => { if (S) { tell(); if (!document.hidden) show(); tick(); } });
-const tell = () => ask('visible', { id: ME, on: !document.hidden, live: U.page === 'home' }).catch(() => {});
+const tell = () => ask('visible', { id: ME, on: !document.hidden, live: U.page === 'home' && !!U.live }).catch(() => {});
 
 // ------------------------------------------------------------------ accounts
 pages.accounts = () => `<div class="head"><div><h1>${T('Accounts')}</h1><p class="soft">${T('Play several villages one after another.')}</p></div></div>
   <section class="panel opts">${J.accounts.map(k => k !== 'START_PROFILE' || adv() ? row(k) : '').join('').replace('class="opt', 'style="border:0" class="opt')}</section>
-  <section class="panel"><header style="padding-bottom:.8rem"><h2>${T('Your accounts')}</h2>${S.accounts.length ? `<button class="btn quiet bad" data-do="forget">${T('Forget all')}</button>` : ''}</header>${S.accounts.length ? S.accounts.map((a, i) => `<div class="acc"><input type="checkbox" role="switch" class="sw" data-do="play" data-v="${i}" aria-label="${T('Play this account')}" ${a.enabled ? 'checked' : ''}><div><b>${esc(a.name)}</b>${a.name === S.account && active() ? ` <span class="pill running"><i></i>${T('Playing')}</span>` : ''}<p class="soft small">${a.own ? T('{0} settings of its own', a.own) : T('Uses the main settings')}</p></div>
+  <section class="panel"><header style="padding-bottom:.8rem"><h2>${T('Your accounts')}</h2>${S.accounts.length ? `<button class="btn quiet bad" data-do="forget">${T('Forget all')}</button>` : ''}</header>${S.accounts.length ? S.accounts.map((a, i) => `<div class="acc"><input type="checkbox" role="switch" class="sw" data-do="play" data-v="${i}" aria-label="${T('Play this account')}" ${a.enabled ? 'checked' : ''}><div><b>${esc(a.name)}</b>${a.name === S.account && active() ? ` <span class="playing">${T('Playing')}</span>` : ''}<p class="soft small">${a.own ? T('{0} settings of its own', a.own) : T('Uses the main settings')}</p></div>
     <div class="row1"><button class="btn quiet" data-do="up" data-v="${i}" aria-label="${T('Move up')}" ${i ? '' : 'disabled'}>${icon('up')}</button><button class="btn quiet" data-do="down" data-v="${i}" aria-label="${T('Move down')}" ${i < S.accounts.length - 1 ? '' : 'disabled'}>${icon('down')}</button><button class="btn" data-do="ownset" data-v="${esc(a.name)}">${T('Its settings')}</button><button class="btn quiet" data-do="rename" data-v="${esc(a.name)}">${T('Rename')}</button></div></div>`).join('') : `<p class="empty">${T('Switch this on, set how many accounts you have and press Start. The bot learns them from the Supercell ID list in the game.')}</p>`}</section>`;
 
 // ------------------------------------------------------------------ activity
@@ -249,9 +260,9 @@ const IMPORTANT = /error|fail|stuck|recover|crash|lost|not found|problem|warn/i,
 const seen = l => (U.filter === 'all' || U.filter === 'attacks' && /\[(BATTLE|ATTACK|SEARCH|DEPLOY|CARD)/.test(l) || U.filter === 'problems' && IMPORTANT.test(l) || U.filter === 'important' && (IMPORTANT.test(l) || GOOD.test(l))) && (!U.look || l.toLowerCase().includes(U.look.toLowerCase()));
 const line = l => { const m = /^(\d\d:\d\d:\d\d) (.*)$/s.exec(l); return `<div class="${IMPORTANT.test(l) ? 'bad' : GOOD.test(l) ? 'good' : ''}">${m ? `<span class="tm">${m[1]}</span> ${esc(m[2])}` : esc(l)}</div>`; };
 function addLog(l) { const b = $('#log'); if (!b || !seen(l)) return; const end = b.scrollHeight - b.scrollTop - b.clientHeight < 40; b.insertAdjacentHTML('beforeend', line(l)); if (b.childElementCount > 1500) b.firstElementChild.remove(); if (end) b.scrollTop = b.scrollHeight; }
-pages.activity = () => `<div class="head"><div><h1>${T('Activity')}</h1></div><div class="focus">${[['battles', 'Battles'], ['log', 'Log']].map(([k, s]) => `<button class="chip" aria-pressed="${U.tab === k}" data-do="tab" data-v="${k}">${T(s)}</button>`).join('')}</div></div>
-  ${U.tab === 'battles' ? `<section class="panel">${battles(200)}</section>` : `<div class="row1"><select id="filter" aria-label="${T('Show')}">${[['all', 'Everything'], ['important', 'Important only'], ['attacks', 'Attacks'], ['problems', 'Problems only']].map(([k, s]) => `<option value="${k}" ${k === U.filter ? 'selected' : ''}>${T(s)}</option>`).join('')}</select><input class="field" style="flex:1 1 12rem;width:auto" id="look" type="search" placeholder="${T('Search the log…')}" aria-label="${T('Search the log…')}" value="${esc(U.look)}"><button class="btn" data-do="copylog">${icon('copy')}${T('Copy')}</button></div>
-  <section class="panel"><div class="log" id="log" tabindex="0" aria-label="${T('Log')}">${LOG.filter(seen).slice(-1500).map(line).join('') || `<span class="soft">${T('Nothing here yet.')}</span>`}</div></section>`}`;
+pages.activity = () => `<div class="head"><div><h1>${T('History')}</h1></div><div class="focus">${[['battles', 'Battles'], ['log', 'Log']].map(([k, s]) => `<button class="chip" aria-pressed="${U.tab === k}" data-do="tab" data-v="${k}">${T(s)}</button>`).join('')}</div></div>
+  ${U.tab === 'battles' ? `<div>${S.battles.length ? night(720, .012) : ''}${battles(200)}${S.stats.attacks ? `<h2 style="padding-top:1.4rem">${T('This session')}</h2><ul class="list">${facts().map(([k, v]) => `<li><span>${T(k)}</span><b class="end num" style="color:var(--ink);white-space:normal">${esc(v)}</b></li>`).join('')}</ul>` : ''}</div>` : `<div class="row1"><select id="filter" aria-label="${T('Show')}">${[['all', 'Everything'], ['important', 'Important only'], ['attacks', 'Attacks'], ['problems', 'Problems only']].map(([k, s]) => `<option value="${k}" ${k === U.filter ? 'selected' : ''}>${T(s)}</option>`).join('')}</select><input class="field" style="flex:1 1 12rem;width:auto" id="look" type="search" placeholder="${T('Search the log…')}" aria-label="${T('Search the log…')}" value="${esc(U.look)}"><button class="btn" data-do="copylog">${icon('copy')}${T('Copy')}</button></div>
+  <section><div class="log" id="log" tabindex="0" aria-label="${T('Log')}">${LOG.filter(seen).slice(-1500).map(line).join('') || `<span class="soft">${T('Nothing here yet.')}</span>`}</div></section>`}`;
 
 // ------------------------------------------------------------------ settings
 const LANGS = () => S.languages || [['en', 'English']];
@@ -261,14 +272,14 @@ const psw = k => `<input type="checkbox" role="switch" class="sw" id="p-${k}" da
 const checkList = () => `<ul class="list checks">${(U.checks || S.checks || []).map(c => `<li class="${c.ok === true ? 'good' : c.ok === false ? 'bad' : ''}">${icon(c.ok === true ? 'check' : c.ok === false ? 'cross' : 'dots')}<div><b>${T(c.name)}</b>${c.text ? `<p class="soft small">${T(c.text, ...(c.args || []))}</p>` : ''}</div>${c.fix && c.ok === false ? `<button class="btn end" data-do="fix" data-v="${c.fix}">${T('Fix it')}</button>` : ''}</li>`).join('')}</ul>`;
 const emulatorPanel = () => `<div class="opts">${row('EMULATOR_SELECTION').replace('class="opt', 'style="border:0" class="opt')}${adv() || val('EMULATOR_SELECTION') === 'other' ? row('EMULATOR_IP') + row('EMULATOR_PORT') : ''}</div>
   ${U.found ? `<ul class="list">${U.found.map(d => `<li>${icon('screen', 'soft')}<div><b>${esc(d.name)}</b><p class="soft small">${esc(d.address)}</p></div><button class="btn end" data-do="use" data-v="${esc(JSON.stringify(d))}">${T('Use this one')}</button></li>`).join('') || `<li class="soft">${T('No running emulator was found. Start yours and try again.')}</li>`}</ul>` : ''}
-  <div class="moreline row1"><button class="btn main" data-do="check">${T('Check everything')}</button><button class="btn" data-do="find">${T('Find running emulators')}</button></div>${U.checks || S.checks?.length ? checkList() : ''}`;
+  <div class="moreline row1"><button class="btn" data-do="check">${T('Check everything')}</button><button class="btn" data-do="find">${T('Find running emulators')}</button></div>${U.checks || S.checks?.length ? checkList() : ''}`;
 // the website: null while there is none
 const siteSwitch = (id, title, help) => `<div class="opt sws"><div><label for="site-${id}">${T(title)}</label><p>${T(help)}</p></div><div class="ctl"><input type="checkbox" role="switch" class="sw" id="site-${id}" data-site="${id}" ${S.site[id] ? 'checked' : ''}></div></div>`;
 const sitePanel = () => {
   const s = S.site; if (!s) return '';
   const on = s.state === 'on' || s.state === 'silent', page = `<button class="btn ${s.state === 'waiting' ? 'main' : ''}" data-do="open" data-v="site">${T('Open the website')}</button>`;
   const line = (title, text, button) => `<div class="opt" style="border:0"><div><b>${title}</b><p>${text}</p></div><div class="ctl">${button}</div></div>`;
-  return `<section class="panel"><header><h2>${T('Control it from anywhere')}</h2></header><div class="opts">${s.note ? `<p style="padding-inline:1.2rem;color:var(--bad)">${T(s.note)}</p>` : ''}${
+  return `<section class="panel"><header><h2>${T('Control it from anywhere')}</h2></header><div class="opts">${s.note ? `<p style="color:var(--bad)">${T(s.note)}</p>` : ''}${
     s.state === 'waiting' ? `<div class="opt wide" style="border:0"><div><p>${T('Sign in on the website and type this code there. It is good for 15 minutes. Enter it only in your own account: whoever has the code can control this bot.')}</p></div><b style="font-size:2.4rem;letter-spacing:.2rem;user-select:text" dir="ltr">${esc(s.code)}</b><div class="row1">${page}<button class="btn quiet" data-do="site" data-v="leave">${T('Cancel')}</button></div></div>`
     : s.state === 'on' ? line(T('Connected to the website'), s.account ? T('Account: {0}', s.account) : '', page)
     : s.state === 'silent' ? line(T('The website does not answer'), T('The bot goes on and tries it again by itself.'), page)
@@ -276,7 +287,7 @@ const sitePanel = () => {
     on ? siteSwitch('control', 'Control from the website', 'Off: the bot can only be watched there.') + (s.control ? siteSwitch('spend', 'Also jobs that spend something', 'Upgrades, war attacks and the like can then be switched on from the website too. Switching off always works.') : '') + `<div class="moreline"><button class="btn quiet" data-do="site" data-v="leave">${T('Disconnect')}</button></div>` : ''}</div></section>`;
 };
 pages.settings = () => `<div class="head"><div><h1>${T('Settings')}</h1></div></div>
-  <section class="panel"><header><h2>${T('Emulator')}</h2></header>${emulatorPanel()}${adv() ? `<div class="opts"><h3>${T('More bots at once')}</h3>${row('SMART_FARM_INSTANCES')}${row('SMART_FARM_HEADLESS')}</div>` : ''}</section>
+  <div class="cols"><section class="panel"><header><h2>${T('Game')}</h2></header>${emulatorPanel()}${adv() ? `<div class="opts"><h3>${T('More bots at once')}</h3>${row('SMART_FARM_INSTANCES')}${row('SMART_FARM_HEADLESS')}</div>` : ''}</section>
   <section class="panel"><header><h2>${T('Look and language')}</h2></header><div class="opts">
    ${pref('advanced', 'Advanced', 'Shows every option. Without it you see what most people need.', psw('advanced'), 1).replace('class="opt', 'style="border:0" class="opt')}
    ${pref('language', 'Language', 'The game itself must stay in English: the bot reads its buttons.', psel('language', LANGS()))}
@@ -290,7 +301,7 @@ pages.settings = () => `<div class="head"><div><h1>${T('Settings')}</h1></div></
    <div class="opt" style="border:0"><div><b>Clash Rekt Bot ${esc(S.version)}</b><p>${esc(S.update?.version ? t('Version {0} is ready', S.update.version) : S.update?.checked ? t('You have the newest version.') : '')}</p></div><div class="ctl"><button class="btn" data-do="${S.update?.version ? 'update' : 'lookup'}">${S.update?.version ? T('Update now') : T('Look for updates')}</button></div></div>
    <div class="opt sws"><div><label for="daily">${T('Look for updates every day')}</label><p>${T('A new version is only installed when you say so.')}</p></div><div class="ctl"><input type="checkbox" role="switch" class="sw" id="daily" ${UPD.daily ? 'checked' : ''}></div></div>
    ${adv() ? `<div class="opt sws"><div><label for="community">${T('Share community statistics')}</label><p>${T('The number of attacks, the loot and whether the bot is running, with a random ID. No names and no pictures.')}</p></div><div class="ctl"><input type="checkbox" role="switch" class="sw" id="community" ${S.community ? 'checked' : ''}></div></div>` : ''}
-   <div class="moreline row1"><button class="btn" data-do="open" data-v="help">${icon('book')}${T('Help')}</button><button class="btn" data-do="open" data-v="discord">${T('Discord')}</button><button class="btn" data-do="open" data-v="github">GitHub</button>${adv() ? `${UPD.undo ? `<button class="btn" data-do="undo">${T('Back to version {0}', UPD.undo)}</button>` : ''}<button class="btn" data-do="open" data-v="replay">${T('Session replay')}</button><button class="btn" data-do="forgetzoom">${T('Measure the scenery again')}</button><button class="btn" data-do="recovery" ${active() ? '' : 'disabled'}>${T('Run recovery')}</button>` : ''}</div></div></section>`;
+   <div class="moreline row1"><button class="btn" data-do="open" data-v="help">${icon('book')}${T('Help')}</button><button class="btn" data-do="open" data-v="discord">${T('Discord')}</button><button class="btn" data-do="open" data-v="github">GitHub</button>${adv() ? `${UPD.undo ? `<button class="btn" data-do="undo">${T('Back to version {0}', UPD.undo)}</button>` : ''}<button class="btn" data-do="open" data-v="replay">${T('Session replay')}</button><button class="btn" data-do="forgetzoom">${T('Measure the scenery again')}</button><button class="btn" data-do="recovery" ${active() ? '' : 'disabled'}>${T('Run recovery')}</button>` : ''}</div></div></section></div>`;
 
 // ------------------------------------------------------------------ first start
 pages.welcome = () => {
@@ -299,20 +310,20 @@ pages.welcome = () => {
     () => `<h1>${T('Your emulator')}</h1><p class="soft">${T('Open it with Clash of Clans inside, then let the bot look at it.')}</p>${emulatorPanel()}`,
     () => `<h1>${T('What should it do?')}</h1><p class="soft">${T('You can change all of this later under Jobs. Nothing is spent unless you switch it on.')}</p><div class="panel" style="box-shadow:none;border-color:var(--line)">${['attack', 'collect', 'events', 'donate', 'builderbase', 'breaks'].map(id => jobRow(J.jobs.find(j => j.id === id))).join('')}</div>`,
   ];
-  return `<section class="panel welcome">${U.step ? '' : `<div class="art">${village()}</div>`}<div class="pad"><div class="steps">${step.map((_, i) => `<i class="${i <= U.step ? 'on' : ''}"></i>`).join('')}</div>${step[U.step]()}<div class="row1" style="justify-content:flex-end">${U.step ? `<button class="btn quiet" data-do="step" data-v="-1">${T('Back')}</button>` : ''}<button class="btn main" data-do="step" data-v="1">${T(U.step === 2 ? 'Done' : 'Next')}</button></div></div></section>`;
+  return `${U.step ? '' : `<div class="art" style="${scene()}"></div>`}<section class="welcome"><div class="pad"><div class="steps">${step.map((_, i) => `<i class="${i <= U.step ? 'on' : ''}"></i>`).join('')}</div>${step[U.step]()}<div class="row1" style="justify-content:flex-end">${U.step ? `<button class="btn quiet" data-do="step" data-v="-1">${T('Back')}</button>` : ''}<button class="btn main" data-do="step" data-v="1">${T(U.step === 2 ? 'Done' : 'Next')}</button></div></div></section>`;
 };
 
 // ------------------------------------------------------------------ frame of the page
-const NAV = [['home', 'home', 'Home'], ['jobs', 'list', 'Jobs'], ['accounts', 'people', 'Accounts'], ['activity', 'pulse', 'Activity'], ['settings', 'gear', 'Settings']];
+const NAV = [['home', 'home', 'Village'], ['jobs', 'list', 'Jobs'], ['accounts', 'people', 'Accounts'], ['activity', 'pulse', 'History'], ['settings', 'gear', 'Settings']];
 function nav() {
   $('#nav').hidden = U.page === 'welcome'; root.classList.toggle('first', U.page === 'welcome');
-  $('#nav').innerHTML = `<div class="brand"><img src="logo.svg" alt="">Clash Rekt Bot</div>${NAV.map(([k, i, s]) => `<button class="nav" data-do="go" data-v="${k}" ${U.page === k ? 'aria-current="page"' : ''}>${icon(i)}<span>${T(s)}</span>${k === 'home' && S.phase === 'problem' || k === 'settings' && S.update?.version ? '<i class="dot"></i>' : ''}</button>`).join('')}<div class="grow"></div>
-  <div class="navend"><label class="row1" style="justify-content:space-between"><b class="soft">${T('Advanced')}</b><input type="checkbox" role="switch" class="sw" data-p="advanced" ${adv() ? 'checked' : ''}></label>${U.page !== 'home' && active() ? `<div class="pill ${S.phase}"><i></i>${T({ running: 'Running', paused: 'Paused', resting: 'Resting' }[S.phase] || 'Starting')}</div><button class="btn" data-do="stop">${icon('stop')}${T('Stop')}</button>` : ''}</div>`;
+  $('#nav').innerHTML = `<div class="brand"><img src="logo.svg" alt="Clash Rekt Bot"></div>${NAV.map(([k, i, s]) => `<button class="nav" data-do="go" data-v="${k}" ${U.page === k ? 'aria-current="page"' : ''}>${icon(i)}<span>${T(s)}</span>${k === 'home' && S.phase === 'problem' || k === 'settings' && S.update?.version ? '<i class="dot"></i>' : ''}</button>`).join('')}<div class="grow"></div>
+  <div class="navend">${U.page !== 'home' ? `<button class="btn" data-do="${active() ? 'stop' : 'start'}">${icon(active() ? 'stop' : 'play')}${T(active() ? 'Stop' : 'Start')}</button>` : ''}</div>`;
 }
 function show() {
   if (!S || !J) return;
   const p = $('#page'), top = p.scrollTop, f = document.activeElement, key = f && p.contains(f) ? f.id : '', at = key && f.selectionStart;
-  p.innerHTML = `<div class="in still">${pages[U.page]()}</div>`;
+  p.innerHTML = `<div class="in still ${U.page === 'home' ? 'home' : ''}">${pages[U.page]()}</div>`;
   p.scrollTop = top;
   if (key) { const e = document.getElementById(key); if (e) { e.focus({ preventScroll: true }); if (typeof at === 'number') try { e.setSelectionRange(at, at); } catch { } } }
   const log = $('#log'); if (log) log.scrollTop = log.scrollHeight;
@@ -371,6 +382,7 @@ async function copy(s) {
   const ok = document.execCommand('copy'); a.remove(); if (!ok) throw Error('The browser did not allow it. Mark the lines and press Ctrl+C.');
 }
 const DO = {
+  live: () => { U.live = !U.live; tell(); show(); },
   go: v => go(v), start: () => { S.phase = 'starting'; nav(); show(); ask('start').catch(e => { S.phase = 'stopped'; nav(); show(); fail(e); }); }, stop: () => run('stop'), pause: () => run('pause'), resume: () => run('resume'), recovery: () => run('recovery'),
   close: () => closing?.(), advanced: () => setPref('advanced', true), tab: v => { U.tab = v; show(); },
   job: v => { U.job = v || (wide() ? null : ''); if (v === '') U.job = ''; show(); if (!wide()) $('#page').scrollTop = 0; },

@@ -395,6 +395,7 @@ impl App {
         s.insert("doing".into(), Value::Null);
         s.insert("until".into(), Value::Null);
         s.insert("account".into(), Value::Null);
+        s.insert("turn".into(), Value::Null);
         s.insert("next".into(), json!({}));
         s.insert("builders".into(), json!([]));
         s.insert("clangames".into(), Value::Null);
@@ -403,6 +404,7 @@ impl App {
             let (text, args) = b.doing_now();
             s.insert("doing".into(), json!({ "text": text, "args": args }));
             s.insert("account".into(), b.account().into());
+            s.insert("turn".into(), Some(b.next_time("turn")).filter(|t| *t > 0.0).into());
             if phase == Phase::Running {
                 let rest = b.resting();
                 if self.ctl.is_paused() {

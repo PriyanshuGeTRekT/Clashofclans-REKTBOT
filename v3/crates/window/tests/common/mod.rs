@@ -44,6 +44,11 @@ impl Program for Fake {
         Some((rgba, i.w as u32, i.h as u32))
     }
 
+    fn scene(&self, name: &str, w: u32, h: u32, flip: bool) -> Option<Vec<u8>> {
+        let whole = Img::load(&app_dir().join(format!("assets/scenes/{name}.jpg")))?;
+        Some(imgproc::cover(&whole, w as usize, h as usize, 0.62, flip).rgb_bytes())
+    }
+
     fn live(&self) -> Option<Picture> {
         // a made-up picture: a green field with a grid
         let (w, h) = (800, 450);
@@ -126,7 +131,9 @@ pub fn hello(l: &Look) -> Value {
     let b = |stars: i32, won: [i64; 3], th: i32, min: f64, kind: &str| json!({ "stars": stars, "won": won, "townhall": th, "at": now - min * 60.0, "kind": kind });
     let accounts = if l.accounts { json!([{ "name": "Main", "enabled": true, "own": 0 }, { "name": "Second", "enabled": true, "own": 4 }, { "name": "Mini", "enabled": false, "own": 0 }]) } else { json!([]) };
     let battles = if on { json!([b(2, [812300, 790100, 6120], 16, 2.0, "farm"), b(1, [540200, 611900, 3900], 15, 6.0, "farm"), b(3, [1204500, 1180300, 9400], 14, 11.0, "ranked"),
-        b(1, [498000, 520700, 2100], 15, 15.0, "farm"), b(0, [120500, 98000, 400], 17, 20.0, "war"), b(2, [903100, 870000, 7300], 16, 24.0, "farm"), b(2, [903100, 870000, 7300], 16, 84.0, "farm")]) } else { json!([]) };
+        b(1, [498000, 520700, 2100], 15, 15.0, "farm"), b(0, [120500, 98000, 400], 17, 20.0, "war"), b(2, [903100, 870000, 7300], 16, 24.0, "farm"), b(3, [1010400, 955200, 8100], 15, 31.0, "farm"),
+        b(1, [455000, 610300, 2900], 15, 37.0, "farm"), b(2, [760800, 702100, 5200], 16, 43.0, "farm"), b(2, [690300, 812400, 4700], 14, 50.0, "farm"), b(3, [1120000, 990500, 8800], 16, 57.0, "farm"), b(0, [88000, 140200, 0], 17, 63.0, "farm"),
+        b(2, [840200, 793000, 6600], 15, 70.0, "farm"), b(1, [520100, 433800, 3100], 16, 77.0, "farm"), b(2, [903100, 870000, 7300], 16, 84.0, "farm"), b(3, [980500, 1043000, 9100], 15, 92.0, "farm")]) } else { json!([]) };
     let stats = if on { json!({ "started": now - 7480.0, "paused_since": null, "paused_total": 0, "attacks": 38, "gold": 21840300, "elixir": 23110850, "dark": 201400, "stars": [2, 21, 11, 4],
         "townhalls": { "15": 14, "16": 9, "14": 8 }, "walls": 11, "troops_donated": 24, "spells_donated": 3, "requests_answered": 6, "builder": { "attacks": 3 } }) }
         else { json!({ "started": now, "paused_since": null, "paused_total": 0, "attacks": 0, "gold": 0, "elixir": 0, "dark": 0, "stars": [0, 0, 0, 0], "townhalls": {}, "walls": 0, "builder": { "attacks": 0 } }) };
@@ -135,7 +142,7 @@ pub fn hello(l: &Look) -> Value {
     let languages: Vec<Value> = std::iter::once(json!(["en", "English"])).chain([("ar", "العربية"), ("de", "Deutsch"), ("fa", "فارسی"), ("hi", "हिन्दी"), ("ja", "日本語"), ("ko", "한국어"), ("ru", "Русский"), ("th", "ไทย"), ("tw", "繁體中文"), ("vi", "Tiếng Việt"), ("zh", "简体中文")].map(|(a, b)| json!([a, b]))).collect();
     json!({
         "state": {
-            "version": "3.0.0", "phase": l.phase, "doing": { "text": "Attacking a base", "args": [] }, "until": now + 900.0, "account": if l.accounts { json!("Main") } else { Value::Null }, "frame": (on && !l.guide) as i32,
+            "version": "3.0.0", "phase": l.phase, "doing": { "text": "Attacking a base", "args": [] }, "until": now + 900.0, "turn": now + 1500.0, "account": if l.accounts { json!("Main") } else { Value::Null }, "frame": (on && !l.guide) as i32,
             "next": { "collect": now + 260.0, "buildings": now + 1100.0, "builderbase": now + 2900.0, "donate": now + 20.0 }, "builders": [], "clangames": null, "stats": stats, "battles": battles,
             "problem": if l.phase == "problem" { json!({ "text": "The emulator does not answer", "args": [], "help": "Open it, wait until Android has started and press Start again." }) } else { Value::Null },
             "question": null, "accounts": accounts, "scripts": ["PHMOD-DragLoon"], "update": if l.advanced { json!({ "version": "3.0.1" }) } else { json!({ "checked": true }) }, "community": true, "languages": languages, "web": "http://192.168.1.20:8787/",
@@ -152,7 +159,7 @@ pub fn open(l: &Look) -> Test {
     thread_local!(static W: Rc<MinimalSoftwareWindow> = {
         let w = MinimalSoftwareWindow::new(RepaintBufferType::NewBuffer);
         slint::platform::set_platform(Box::new(Memory(w.clone()))).unwrap();
-        window::fonts(["Inter-Regular.ttf", "Inter-Bold.ttf"].iter().filter_map(|f| std::fs::read(app_dir().join("assets").join(f)).ok()));
+        window::fonts(window::FONTS.iter().filter_map(|f| std::fs::read(app_dir().join("assets").join(f)).ok()));
         w
     });
     let w = W.with(|w| w.clone());
@@ -204,6 +211,12 @@ impl Test {
         self.w.window().dispatch_event(WindowEvent::KeyPressed { text: c.clone() });
         self.key(text);
         self.w.window().dispatch_event(WindowEvent::KeyReleased { text: c });
+    }
+
+    /// What a button does.
+    pub fn act(&self, what: &str, arg: &str) {
+        slint::ComponentHandle::global::<window::made::App>(&self.v.ui).invoke_act(what.into(), arg.into());
+        self.settle();
     }
 
     pub fn write(&self, text: &str) {

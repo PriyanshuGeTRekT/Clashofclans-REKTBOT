@@ -17,3 +17,4 @@ slint-build = "1.19"
 
 [dev-dependencies]
 core3 = { path = "../core" }
+imgproc = { path = "../imgproc" }

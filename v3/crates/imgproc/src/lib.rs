@@ -165,6 +165,14 @@ impl Img {
         Img::decode(&std::fs::read(path).ok()?)
     }
 
+    /// Red, green and blue of every dot.
+    pub fn rgb_bytes(&self) -> Vec<u8> {
+        match self.c {
+            1 => self.d.iter().flat_map(|v| [*v; 3]).collect(),
+            n => self.d.chunks_exact(n).flat_map(|p| [p[2], p[1], p[0]]).collect(),
+        }
+    }
+
     fn rgb(&self) -> (Vec<u8>, image::ExtendedColorType) {
         let mut d = self.d.clone();
         match self.c {
@@ -252,4 +260,26 @@ impl Map {
 /// Python's round(): halves go to the even number. OpenCV's cvRound does the same.
 pub fn round_even(v: f64) -> i64 {
     v.round_ties_even() as i64
+}
+
+/// The picture scaled and cut so that it fills `w` x `h`. `down`: which part of the height stays when it is too
+/// high (0 the top, 1 the bottom). `flip`: mirrored.
+pub fn cover(img: &Img, w: usize, h: usize, down: f64, flip: bool) -> Img {
+    let (w, h) = (w.max(1), h.max(1));
+    let by = (w as f64 / img.w as f64).max(h as f64 / img.h as f64);
+    let (cw, ch) = (((w as f64 / by).round() as usize).clamp(1, img.w), ((h as f64 / by).round() as usize).clamp(1, img.h));
+    let (x, y) = ((img.w - cw) / 2, ((img.h - ch) as f64 * down) as usize);
+    let part = img.crop((x as i32, y as i32, (x + cw) as i32, (y + ch) as i32));
+    let mut out = resize(&part, w, h, if by < 1.0 { Interp::Area } else { Interp::Linear });
+    if flip {
+        let c = out.c;
+        for row in out.d.chunks_exact_mut(w * c) {
+            for i in 0..w / 2 {
+                for k in 0..c {
+                    row.swap(i * c + k, (w - 1 - i) * c + k);
+                }
+            }
+        }
+    }
+    out
 }

@@ -39,7 +39,9 @@ pub fn get(path: &str) -> Option<File> {
         return Some(f);
     }
     let (part, kind) = if let Some(p) = path.strip_prefix("pic/") {
-        ((p.starts_with("templates/") || p.starts_with("assets/")) && p.ends_with(".png")).then_some((p.to_string(), "image/png"))?
+        let scene = p.starts_with("assets/scenes/") && p.ends_with(".jpg");
+        let drawn = (p.starts_with("templates/") || p.starts_with("assets/")) && p.ends_with(".png");
+        (scene || drawn).then_some((p.to_string(), if scene { "image/jpeg" } else { "image/png" }))?
     } else {
         let p = path.strip_prefix("font/").filter(|p| p.ends_with(".ttf"))?;
         (format!("assets/{p}"), "font/ttf")
@@ -55,7 +57,7 @@ mod tests {
     #[test]
     fn stays_in_its_folder() {
         for bad in ["pic/templates/../profiles/config.json", "pic/templates/../../x.png", "pic/profiles/a.png", "pic/templates//a.png",
-            "pic/templates/C:/a.png", "pic/templates/..\\a.png", "font/../profiles/config.json", "profiles/config.json", "pic/templates/.a.png"] {
+            "pic/templates/C:/a.png", "pic/templates/..\\a.png", "font/../profiles/config.json", "profiles/config.json", "pic/templates/.a.png", "pic/templates/a.jpg", "pic/assets/scenes/../a.jpg"] {
             assert!(get(bad).is_none(), "{bad}");
         }
         assert!(!safe("templates/../a.png") && safe("templates/tabs/troop_archer.png"));

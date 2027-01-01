@@ -479,6 +479,7 @@ fn open_account(b: &Bot, table: &mut Table) -> Res<()> {
         // from the tap on it on, its settings count: whatever comes in between, that village is the one that opens
         if accounts::switch(b, &name, &mut || use_account(b, &name))? {
             table.since = b.now();
+            b.later("turn", b.cfg().num("VILLAGE_SWITCH_MINUTES").max(1.0) * 60.0); // for the plan in the window
             return Ok(());
         }
         recovery::run(b, false)?;

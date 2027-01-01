@@ -43,8 +43,8 @@ Farming loot, emptying collectors, keeping builders and the lab busy and answeri
 Version 3 is written from scratch in Rust, window included. It does what version 2 did, and your settings and accounts come along.
 
 - **One small program.** No Python and no setup at the first start. The Windows installer is 38 MB instead of 61 MB.
-- **Light.** About 10 MB of memory with the window open and 6 MB with it closed, about 150 MB while it plays, where version 2 took about 620 MB. At rest it uses no processor time, and during a battle about 3 % of one processor core. It reads a screen about 6 times faster with less than half the CPU work (measured on one PC with 15 screenshots, version 2.1.37 against 3.0). With the window closed it keeps working near the clock.
-- **A native window.** The program draws it itself on Windows, macOS and Linux, without a browser inside. Five pages: Home, Jobs, Accounts, Activity and Settings. You see what most people need; the **Advanced** switch shows every option.
+- **Light.** About 40 MB of memory with the window open and less with it closed, about 150 MB while it plays, where version 2 took about 620 MB. At rest it uses no processor time, and during a battle about 3 % of one processor core. It reads a screen about 6 times faster with less than half the CPU work (measured on one PC with 15 screenshots, version 2.1.37 against 3.0). With the window closed it keeps working near the clock.
+- **A native window.** The program draws it itself on Windows, macOS and Linux, without a browser inside. A drawn village shows what the bot is doing, and one line shows the whole night: every attack with its loot and stars, and what comes next. Five pages: Village, Jobs, Accounts, History and Settings. You see what most people need; the **Advanced** switch shows every option.
 - **A check that explains itself.** **Check everything** tests the emulator, the game, the screen size and the language, and says what to do.
 - **Wall upgrades rebuilt.** The bot checks that the menu is really open, looks again before every tap, and reads the price before it confirms.
 
@@ -106,16 +106,16 @@ The pictures show made-up numbers and account names.
 
 <table>
   <tr>
-    <td align="center"><img src="docs/screenshots/v3/home.png" width="400" alt="Home"><br><b>Home</b></td>
+    <td align="center"><img src="docs/screenshots/v3/home.jpg" width="400" alt="Village"><br><b>Village</b></td>
     <td align="center"><img src="docs/screenshots/v3/jobs.png" width="400" alt="Jobs"><br><b>Jobs</b></td>
   </tr>
   <tr>
-    <td align="center"><img src="docs/screenshots/v3/light.png" width="400" alt="Light colours"><br><b>Light colours</b></td>
+    <td align="center"><img src="docs/screenshots/v3/light.jpg" width="400" alt="Light colours"><br><b>Light colours</b></td>
     <td align="center"><img src="docs/screenshots/v3/settings.png" width="400" alt="Settings"><br><b>Settings</b></td>
   </tr>
   <tr>
     <td align="center"><img src="docs/screenshots/v3/accounts.png" width="400" alt="Accounts"><br><b>Accounts</b></td>
-    <td align="center"><img src="docs/screenshots/v3/activity.png" width="400" alt="Activity"><br><b>Activity</b></td>
+    <td align="center"><img src="docs/screenshots/v3/history.png" width="400" alt="History"><br><b>History</b></td>
   </tr>
 </table>
 
@@ -222,13 +222,13 @@ The idea: **50% damage gives 1 star, and the star unlocks the attack's star bonu
 
 | Page | What's there |
 |---|---|
-| **Home** | Start, Pause and Stop, the picture of the game, loot and stars, the latest battles and what comes next. |
+| **Village** | What the bot is doing, Start, Pause and Stop, the loot, and a line with every attack and what comes next. The button with the screen shows what the bot sees. |
 | **Jobs** | Everything the bot can do, each with a switch. Click a job for its settings: Farm loot, Builder Base, ranked battles, upgrades, walls, donations, Clan Games, raids, breaks and more. |
 | **Accounts** | Several Supercell ID accounts: order, on/off, and their own settings. |
-| **Activity** | Every battle, and the log with filters and search. |
+| **History** | Every attack with time, stars and loot, and the log with filters and search. |
 | **Settings** | Emulator and the check, colours, text size and language, Telegram, Discord, the web page, updates and help. |
 
-The **Advanced** switch at the bottom left shows the rest: every option, power saving, repairs, reports and several emulators at once.
+The **Advanced** switch (Settings, Look and language) shows the rest: every option, power saving, repairs, reports and several emulators at once.
 
 You can change settings while the bot runs. They count from the next round.
 
@@ -391,7 +391,7 @@ Not in the list? Ask in the help forum on [our Discord server](https://discord.g
 | A troop stays in the battle bar after the attack (for example 1 of 17 Dragons) | Since 2.1.21, with every strategy except 50% Loot Maxxing, the bot reads the whole bar, every page of a scrolling bar, again during the battle and plays what is left, including cards it has no picture for (new or event troops, Clan Castle troops) and heroes. Fixed in 2.1.9 for **50% Loot Maxxing**: the bot reads the bar again after dropping and plays whatever the game refused, on another spot. If a card still stays, the log says *"Still not deployed after every try"*; send that log and the screenshot. |
 | Spells land away from the troops, or all at once on the Town Hall | Fixed in 2.1.10 for **50% Loot Maxxing**, and in 2.1.21 for spells the other strategies (or a CSV script) don't place themselves: each is cast when it is useful, Rage, Haste and Heal on the troops, Freeze and the like just ahead of them, Clone on the troops right after they go in, Revive late. Earthquake and Lightning still go on the Town Hall. If a spell can't be cast, the first failed try is saved as `runtime/logs/spell_not_cast_*.png`, and after 3 tries the log says it was left. |
 | Account names show as `account1`, `account2`... | Tesseract (the text reader) is not installed: the Windows installer brings it, the zip does not. The names are only labels, switching works the same; rename the accounts on the Accounts page, or install Tesseract and learn them again. |
-| The bot does something odd | Open **Activity → Log**, choose **Problems only**, and look at the screenshots saved in `runtime/logs`. |
+| The bot does something odd | Open **History → Log**, choose **Problems only**, and look at the screenshots saved in `runtime/logs`. |
 
 ## Privacy and files
 All paths are inside the app's folder (see [First start](#first-start) for where that is on each system):

@@ -15,7 +15,7 @@ pub use made::Tray;
 use made::{App, Main, Ui};
 pub use slint;
 use serde_json::{json, Map, Value};
-use slint::{ComponentHandle, Image, ModelRc, Rgba8Pixel, SharedPixelBuffer, SharedString, Timer, TimerMode, VecModel};
+use slint::{ComponentHandle, Image, ModelRc, Rgb8Pixel, Rgba8Pixel, SharedPixelBuffer, SharedString, Timer, TimerMode, VecModel};
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 use std::rc::{Rc, Weak};
@@ -31,6 +31,8 @@ pub trait Program {
     fn picture(&self, path: &str) -> Option<Picture>;
     /// What the bot sees now.
     fn live(&self) -> Option<Picture>;
+    /// A picture of the drawn village, cut and scaled to this size: red, green and blue of every dot. `flip`: seen in a mirror.
+    fn scene(&self, name: &str, w: u32, h: u32, flip: bool) -> Option<Vec<u8>>;
 }
 
 type Then = Box<dyn FnOnce(&Rc<View>, Result<Value, String>)>;
@@ -48,6 +50,8 @@ struct Here {
     found: Option<Vec<Value>>,
     step: i32,
     later: bool,
+    /// what the bot sees is shown beside the village
+    live: bool,
     /// numbers changed with + and -, saved when the clicking stops
     steps: Map<String, Value>,
     /// what is being typed into the field of a setting: which one, and the text so far
@@ -78,6 +82,9 @@ pub struct View {
     /// the window is there and gets news
     begun: Cell<bool>,
     shown: Cell<bool>,
+    /// the picture of the village that is shown: name, width, height, mirrored
+    scene: RefCell<Option<(String, u32, u32, bool)>>,
+    fading: Timer,
     clock: Timer,
     toast: Timer,
     stepping: Timer,
@@ -94,7 +101,10 @@ fn icons() -> &'static HashMap<&'static str, &'static str> {
     ALL.get_or_init(|| include_str!("../ui/art/icons.txt").lines().filter_map(|l| l.split_once(' ')).chain([("next", "M10 6l6 6-6 6")]).collect())
 }
 
-/// The letters of the window. `files`: the two fonts of the program.
+/// The files with the letters of the window, in the folder assets.
+pub const FONTS: [&str; 6] = ["Rubik-Regular.ttf", "Rubik-SemiBold.ttf", "Rubik-ExtraBold.ttf", "CRB-Headline.ttf", "Inter-Regular.ttf", "Inter-Bold.ttf"];
+
+/// The letters of the window. `files`: the fonts of the program.
 pub fn fonts(files: impl IntoIterator<Item = Vec<u8>>) {
     use slint::fontique_012::{fontique, shared_collection};
     let mut all = shared_collection();
@@ -126,8 +136,19 @@ fn font(lang: &str) -> &'static str {
         "ar" | "fa" => there(&["Segoe UI", "Geeza Pro", "Noto Sans Arabic"]),
         "hi" => there(&["Nirmala UI", "Kohinoor Devanagari", "Noto Sans Devanagari"]),
         "th" => there(&["Leelawadee UI", "Thonburi", "Noto Sans Thai"]),
+        "vi" => there(&["Inter 18pt", "Inter"]),
         _ => None,
-    }.or_else(|| there(&["Inter 18pt", "Inter"])).unwrap_or("")
+    }.or_else(|| there(&["Rubik", "Inter 18pt", "Inter"])).unwrap_or("")
+}
+
+/// The letters of the headlines: the family, their size beside the ones of our own headline font, and the height of a line.
+fn big(lang: &str) -> (&'static str, f32, f32) {
+    match lang {
+        "pl" | "tr" | "ru" | "uk" => ("Rubik", 0.66, 0.9),
+        "vi" | "ar" | "fa" | "hi" | "th" => (font(lang), 0.64, 1.0),
+        "zh" | "tw" | "ja" | "ko" => (font(lang), 0.66, 0.95),
+        _ => ("CRB Headline", 1.0, 0.8),
+    }
 }
 
 impl View {
@@ -138,7 +159,7 @@ impl View {
         let v = Rc::new_cyclic(|me: &Weak<View>| View {
             me: me.clone(), ui, program, d: Default::default(), h: Default::default(), models: Default::default(), waiting: Default::default(),
             counter: Cell::new(0), pictures: Default::default(), lists: Default::default(), system_dark: Cell::new(dark), begun: Cell::new(false), shown: Cell::new(true),
-            clock: Timer::default(), toast: Timer::default(), stepping: Timer::default(),
+            scene: Default::default(), fading: Timer::default(), clock: Timer::default(), toast: Timer::default(), stepping: Timer::default(),
         });
         {
             let mut d = v.d.borrow_mut();
@@ -176,6 +197,7 @@ impl View {
         with!(app, on_enter, |v, key, _text| v.enter(&key));
         with!(app, on_choose, |v, key, i| { v.commit(); v.choose(&key, i as usize) });
         with!(app, on_step, |v, key, by| { v.commit(); v.step(&key, by as f64) });
+        with!(app, on_slide, |v, key, to| { v.commit(); v.slide(&key, to as f64) });
         with!(app, on_typed, |v, what, text| v.typed(&what, &text));
         with!(app, on_options, |v, key| {
             let all: Vec<SharedString> = v.d.borrow().options(&key).into_iter().map(|o| o.1.into()).collect();
@@ -271,7 +293,7 @@ impl View {
         if !self.begun.get() {
             return;
         }
-        let (on, home) = (self.shown.get(), self.h.borrow().page == "home");
+        let (on, home) = (self.shown.get(), { let h = self.h.borrow(); h.page == "home" && h.live });
         self.ask("visible", json!({ "on": on, "live": home }), |_, _| {});
         self.tick();
     }
@@ -395,6 +417,52 @@ impl View {
             return Image::default();
         }
         self.pictures.borrow_mut().entry(path.into()).or_insert_with(|| self.program.picture(path).map(image).unwrap_or_default()).clone()
+    }
+
+    /// The village behind the first page. `soft`: another picture comes up slowly.
+    fn scene(&self, soft: bool) {
+        let size = self.ui.window().size();
+        let (name, flip, h) = {
+            let (h, d) = (self.h.borrow(), self.d.borrow());
+            let ui = self.ui.global::<Ui>();
+            if !matches!(h.page.as_str(), "home" | "welcome") || ui.get_theme() == 2 || size.width == 0 {
+                return;
+            }
+            let rem = 16.0 * ui.get_scale() * self.ui.window().scale_factor();
+            let high = size.height as f32;
+            // as in pages.slint: a narrow window shows it above the numbers
+            let seen = if h.page == "welcome" { (high * 0.46).min(high - 24.0 * rem) } else if self.ui.get_room() <= 760.0 { high - if high < 33.0 * rem { 5.4 } else { 17.5 } * rem } else { high };
+            (format!("{}-{}", if h.page == "welcome" { "rest" } else { d.scene() }, if ui.get_theme() == 0 { "day" } else { "night" }), d.rtl(), seen.max(1.0) as u32)
+        };
+        let new = (name, size.width, h, flip);
+        let old = self.scene.borrow().clone();
+        if old.as_ref() == Some(&new) {
+            return;
+        }
+        let a = self.ui.global::<App>();
+        let same_size = old.as_ref().is_none_or(|o| (o.1, o.2, o.3) == (new.1, new.2, new.3));
+        if !same_size && !soft {
+            // while the window is being resized the old picture is stretched
+            let me = self.me.clone();
+            self.fading.start(TimerMode::SingleShot, Duration::from_millis(160), move || if let Some(v) = me.upgrade() { v.scene(true) });
+            return;
+        }
+        let Some(d) = self.program.scene(&new.0, new.1, new.2, flip) else { return };
+        let picture = Image::from_rgb8(SharedPixelBuffer::<Rgb8Pixel>::clone_from_slice(&d, new.1, new.2));
+        self.scene.replace(Some(new));
+        if old.is_none() || !same_size {
+            if a.get_front() { a.set_scene1(picture) } else { a.set_scene0(picture) }
+            return;
+        }
+        let front = !a.get_front();
+        if front { a.set_scene1(picture) } else { a.set_scene0(picture) }
+        a.set_front(front);
+        // the one that cannot be seen any more is let go
+        let me = self.me.clone();
+        self.fading.start(TimerMode::SingleShot, Duration::from_millis(1100), move || if let Some(v) = me.upgrade() {
+            let a = v.ui.global::<App>();
+            if a.get_front() { a.set_scene0(Image::default()) } else { a.set_scene1(Image::default()) }
+        });
     }
 
     /// Before the window goes: what was typed or clicked last is saved.

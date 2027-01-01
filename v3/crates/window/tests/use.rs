@@ -72,14 +72,14 @@ fn a_number_is_typed_with_the_keyboard() {
     let t = open(&Look::default());
     t.ctrl("2");
     let y = find_field(&t);
-    t.click(1045.0, y);
+    t.click(1085.0, y);
     t.ctrl("a");
     t.write("750k");
     t.key(Key::Return);
     assert_eq!(asked(&t, "set")["values"], json!({ "ATTACK_MIN_GOLD": 750000 }));
     t.save("use-typed");
     // typed, not confirmed, then another job is opened: it is saved there and nowhere else
-    t.click(1045.0, y);
+    t.click(1085.0, y);
     t.ctrl("a");
     t.write("333");
     act(&t, "job", "ranked");
@@ -95,9 +95,9 @@ fn a_number_is_typed_with_the_keyboard() {
 
 /// The line of "Minimum gold": where a click changes the focus border.
 fn find_field(t: &Test) -> f32 {
-    (706..790).step_by(4).map(|y| y as f32).find(|y| {
+    (664..712).step_by(4).map(|y| y as f32).find(|y| {
         let before = t.picture();
-        t.click(1045.0, *y);
+        t.click(1085.0, *y);
         t.picture().d != before.d
     }).expect("the field")
 }
@@ -113,7 +113,7 @@ fn plans_focus_and_switches() {
     assert_eq!(asked(&t, "set")["values"], json!({ "LOOTMAX_ENABLED": false, "SELECTED_ATTACK_STRATEGY": "dragon" }));
     assert_eq!(app(&t).get_toast(), "Saved. Counts from the next round");
     act(&t, "focus", "donate");
-    assert!(app(&t).get_focus().iter().any(|f| f.id == "donate" && f.on));
+    assert_eq!(app(&t).get_focus(), "Only donations");
     assert!(app(&t).get_groups().row_data(0).unwrap().jobs.row_data(0).unwrap().away, "attacks wait");
     t.save("use-focus");
     act(&t, "focus", "all");
@@ -246,11 +246,55 @@ fn the_first_start() {
     assert_eq!(app(&t).get_page(), "home");
 }
 
+/// Pictures of the game are only asked for while they are shown.
+#[test]
+fn the_live_picture_is_a_choice() {
+    let t = open(&Look { phase: "running", ..Default::default() });
+    let plain = t.picture();
+    act(&t, "live", "");
+    assert_eq!(asked(&t, "visible"), json!({ "on": true, "live": true }));
+    t.wait(1100);
+    assert!(app(&t).get_has_live());
+    assert_ne!(t.picture().d, plain.d);
+    t.ctrl("2");
+    assert_eq!(asked(&t, "visible")["live"], false);
+    t.ctrl("1");
+    assert_eq!(asked(&t, "visible")["live"], true);
+    act(&t, "live", "");
+    assert_eq!(asked(&t, "visible")["live"], false);
+}
+
+#[test]
+fn a_number_is_dragged() {
+    let t = open(&Look::default());
+    t.ctrl("2");
+    let y = find_field(&t);
+    let before = count(&t, "set");
+    t.click(915.0, y); // the middle of the line
+    assert_eq!(row(&t, "ATTACK_MIN_GOLD").text, "1,000,000");
+    assert_eq!(count(&t, "set"), before);
+    t.wait(650);
+    assert_eq!(count(&t, "set"), before + 1);
+    assert_eq!(asked(&t, "set")["values"], json!({ "ATTACK_MIN_GOLD": 1000000 }));
+}
+
+/// The village of the page is the one that fits, and is let go on the other pages.
+#[test]
+fn the_village_changes() {
+    let t = open(&Look { phase: "running", ..Default::default() });
+    let shown = |t: &Test| [app(t).get_scene0(), app(t).get_scene1()].map(|i| i.size().width);
+    assert_eq!(shown(&t), [1180, 0]);
+    t.ctrl("3");
+    assert_eq!(shown(&t), [0, 0]);
+    t.ctrl("1");
+    assert_eq!(shown(&t).iter().sum::<u32>(), 1180);
+}
+
 #[test]
 fn hidden_it_is_quiet() {
     let t = open(&Look { phase: "running", ..Default::default() });
     t.v.visible(false);
-    assert_eq!(asked(&t, "visible"), json!({ "on": false, "live": true }));
+    assert_eq!(asked(&t, "visible"), json!({ "on": false, "live": false }));
     let clock = app(&t).get_clock();
     t.wait(1200);
     assert_eq!(app(&t).get_clock(), clock, "the clock stands");

@@ -11,7 +11,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 The program is written new in Rust, and so is its window: no Python, no browser inside. Settings and accounts of version 2 come along.
 
 ### Added
-- **A new window**, drawn by the program itself on Windows, macOS and Linux. It has five pages: Home, Jobs, Accounts, Activity and Settings. It shows what most people need; the **Advanced** switch shows every option. Light, dark and high contrast, text up to 150 %, 24 languages that change at once.
+- **A new window**, drawn by the program itself on Windows, macOS and Linux. It has five pages: Village, Jobs, Accounts, History and Settings. A drawn village shows what the bot is doing, by day or by night, and one line shows every attack with its loot and stars and what comes next. Numbers can be dragged. It shows what most people need; the **Advanced** switch shows every option. Light, dark and high contrast, text up to 150 %, 24 languages that change at once.
 - **Check everything** tests the emulator, the game, the screen size and the language, and says what to do about each.
 - The program keeps working from an icon near the clock when the window is closed.
 - **Control it from anywhere**: connect the bot to your free account on [clashrektbot.com](https://clashrektbot.com) (Settings) to see what it does, start, pause or stop it and switch jobs from any phone or computer. Nothing is sent there until you connect it, and you can switch the control off or disconnect at any time.
@@ -23,7 +23,7 @@ The program is written new in Rust, and so is its window: no Python, no browser 
 ### Improved
 - While the bot plays, the computer does not go to sleep by itself, and macOS does not slow the bot down when its window is hidden. The screen may go dark.
 - One program, no Python and no setup at the first start. The Windows installer has 38 MB instead of 61 MB.
-- About 10 MB of memory with the window open and 6 MB with it closed, about 150 MB while it plays, where version 2 took about 620 MB. Open and at rest it uses no processor time at all. A screen is read about 6 times faster with less than half the processor work (one PC, 15 screenshots, against 2.1.37).
+- About 40 MB of memory with the window open and less with it closed, about 150 MB while it plays, where version 2 took about 620 MB. Open and at rest it uses no processor time at all. A screen is read about 6 times faster with less than half the processor work (one PC, 15 screenshots, against 2.1.37).
 - macOS: about 65 to 145 MB of memory while it plays, where the first builds kept 450 MB and more, and about half the processor time. The window draws only what changed, pictures that are not needed go back to the system at once, and the search for pictures suits Apple Silicon better.
 - With full storages the bot first does the upgrades that are switched on, and only then rests.
 - Settings can be changed while the bot runs.

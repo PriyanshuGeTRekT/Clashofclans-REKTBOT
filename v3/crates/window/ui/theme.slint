@@ -12,34 +12,38 @@ export global Ui {
     public pure function tr(s: string) -> string { return language >= 0 ? text(s) : s; }
     pure function pick(a: color, b: color, c: color) -> color { return theme == 2 ? c : theme == 1 ? b : a; }
 
+    /// the letters of the large headlines, and how large they are beside the ones of the headline font
+    in property <string> big;
+    in property <float> big-size: 1;
+    in property <float> big-line: 0.79;
+
     out property <bool> contrast: theme == 2;
     out property <bool> dark: theme != 0;
-    out property <color> bg: pick(#eceeea, #121411, #000);
-    out property <color> panel: pick(#fff, #1c1f1a, #000);
-    out property <color> edge: pick(#e3e6df, #2d312a, #fff);
-    out property <color> sunk: pick(#f4f5f2, #161814, #000);
-    out property <color> line: pick(#dcdfd8, #2d312a, #fff);
-    out property <color> ink: pick(#1a1d18, #eef0ea, #fff);
-    out property <color> soft: pick(#5b6157, #a8ae9f, #fff);
-    out property <color> faint: pick(#7c8377, #858c7c, #fff);
-    out property <color> main: pick(#cf1f43, #e03156, #ff3b62);
-    out property <color> main2: pick(#b01537, #c42247, #ff3b62);
-    out property <color> on-main: contrast ? #000 : #fff;
-    out property <color> link: pick(#cf1f43, #ff7d98, #ff3b62);
-    out property <color> good: pick(#2c8a3d, #5cc271, #5dff7f);
-    out property <color> switch-on: pick(#2c8a3d, #3f9c52, #5dff7f);
-    out property <color> good-soft: pick(#dff0e0, #1d3322, #000);
-    out property <color> warn: pick(#a55a00, #e8a64a, #ffd84a);
-    out property <color> warn-soft: pick(#fbeed7, #352816, #000);
-    out property <color> bad: pick(#b3261e, #ff8a80, #ff9d94);
-    out property <color> bad-soft: pick(#fae3e0, #3b1d1a, #000);
-    out property <color> star: pick(#e0a100, #f0b92e, #ffd84a);
-    out property <color> off: pick(#8b9186, #50564b, #000);
-    out property <color> sky1: pick(#a9d6ea, #16262f, #000);
-    out property <color> sky2: pick(#dff0e6, #23382f, #000);
-    out property <color> hero-ink: pick(#17301a, #f0f5ea, #fff);
-    out property <color> hero-soft: pick(#2f4d31, #b9c8b2, #fff);
-    out property <color> focus: pick(#1766c2, #7db7ff, #ffe600);
+    // the page, what lies on it, the strip at the top and the bottom
+    out property <color> bg: pick(#f4f9ee, #0d2230, #000);
+    out property <color> up: pick(#e1edd6, #143243, #000);
+    out property <color> band: pick(#f8fcf4, #0b1e2b, #000);
+    out property <color> sunk: pick(#fbfef8, #0a1a26, #000);
+    out property <color> line: pick(#c3d3b8, #24465a, #fff);
+    out property <color> edge: pick(#9db08f, #3b6078, #fff); // the border of a field
+    out property <color> key: pick(#cadbbc, #1f475d, #000);
+    out property <color> key2: pick(#bbcfab, #2a5a74, #333);
+    out property <color> ink: pick(#12251b, #eef6f6, #fff);
+    out property <color> soft: pick(#486050, #9fb7c0, #fff);
+    out property <color> faint: pick(#64796a, #7f9dac, #fff);
+    out property <color> lamp: pick(#ffb93f, #ffb93f, #ffe600);
+    out property <color> lamp-ink: pick(#7d4a00, #ffc760, #ffe600); // letters in the colour of the lamp
+    out property <color> red: pick(#d11f3b, #d11f3b, #ffe600);
+    out property <color> red2: pick(#b5152f, #e02a47, #fff);
+    out property <color> on-red: contrast ? #000 : #fff;
+    out property <color> good: pick(#1c6b36, #7ed79a, #5dff7f);
+    out property <color> warn: pick(#7d4a00, #ffc760, #ffd84a);
+    out property <color> bad: pick(#b3152c, #ff97a3, #ff9d94);
+    out property <color> gold: pick(#e2a000, #ffc53d, #ffd84a);
+    out property <color> elixir: pick(#cf45b8, #ee6bd8, #ff8cf0);
+    out property <color> star: pick(#d98e00, #ffb93f, #ffe600);
+    out property <color> off: pick(#6f8472, #7f9dac, #fff);
+    out property <color> focus: pick(#0f5fb8, #ffb93f, #ffe600);
 
     out property <TextHorizontalAlignment> start: rtl ? TextHorizontalAlignment.right : TextHorizontalAlignment.left;
     out property <TextHorizontalAlignment> end: rtl ? TextHorizontalAlignment.left : TextHorizontalAlignment.right;

@@ -5590,6 +5590,7 @@ version = "3.0.0-beta.1"
 dependencies = [
  "chrono",
  "core3",
+ "imgproc",
  "serde_json",
  "slint",
  "slint-build",

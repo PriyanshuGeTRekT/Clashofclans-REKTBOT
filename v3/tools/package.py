@@ -30,7 +30,7 @@ SCRIPTS = ('.sh', '.command')
 # what version 2 may replace by itself, see source/updates/engine.py
 OLD_DIRS = ('launcher/', 'runtime/templates/', 'runtime/assets/', 'runtime/CSV/', 'runtime/Tools/uiautomator2_data/')
 OLD_FILES = ('VERSION', 'README.md', 'runtime/run_bot.py', 'Start Clash Rekt Bot.bat', 'Start Clash Rekt Bot.command', 'start-clash-rekt-bot.sh')
-ASSETS = ('runtime/assets/crb_icon.png', 'runtime/assets/Inter-', 'runtime/assets/trader/', 'runtime/assets/upgrades/')
+ASSETS = ('runtime/assets/crb_icon.png', 'runtime/assets/Inter-', 'runtime/assets/Rubik-', 'runtime/assets/CRB-Headline', 'runtime/assets/scenes/', 'runtime/assets/trader/', 'runtime/assets/upgrades/')
 
 
 def version():
@@ -69,6 +69,8 @@ def fill(to, programs, systems):
         files[n] = REPO / n
     files['launcher/THIRD_PARTY_NOTICES.txt'] = REPO / 'source/THIRD_PARTY_NOTICES.txt'
     files['launcher/Inter-LICENSE.txt'] = REPO / 'website/community-stats/bot-stats-private/discord-assets/Inter-LICENSE.txt'
+    for n in ('Rubik-LICENSE.txt', 'CRB-Headline-LICENSE.txt'):
+        files[f'launcher/{n}'] = V3 / 'package' / n
     if (V3 / 'package/RUST_LICENSES.txt').is_file():
         files['launcher/RUST_LICENSES.txt'] = V3 / 'package/RUST_LICENSES.txt'
     if any(s.startswith('windows') for s in systems):
