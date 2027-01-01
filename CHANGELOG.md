@@ -19,6 +19,7 @@ The program is written new in Rust, and so is its window: no Python, no browser 
 - **Only attacks** changes between accounts when that is switched on.
 
 ### Improved
+- While the bot plays, the computer does not go to sleep by itself, and macOS does not slow the bot down when its window is hidden. The screen may go dark.
 - One program, no Python and no setup at the first start. The Windows installer has 38 MB instead of 61 MB.
 - About 10 MB of memory with the window open and 6 MB with it closed, about 150 MB while it plays, where version 2 took about 620 MB. Open and at rest it uses no processor time at all. A screen is read about 6 times faster with less than half the processor work (one PC, 15 screenshots, against 2.1.37).
 - macOS: about 65 to 145 MB of memory while it plays, where the first builds kept 450 MB and more, and about half the processor time. The window draws only what changed, pictures that are not needed go back to the system at once, and the search for pictures suits Apple Silicon better.
@@ -32,6 +33,7 @@ The program is written new in Rust, and so is its window: no Python, no browser 
 - macOS: an emulator that had closed was never opened again. BlueStacks is started properly now, behind the window you are using.
 - A break ordered from the website or the phone stopped the bot in the middle of a battle. It finishes the battle, counts the loot and then rests.
 - The loot of a base: a digit that could not be recognised was left out, so 369 943 became 36 994. Such a number is looked at again now, and snow next to the digits disturbs much less.
+- After the emulator was opened, the game was started before Android was ready. The bot then looked at the emulator's own start page for a minute and a half. It waits for Android now, and opens the game again when something else is in front.
 - A spell card that was chosen already counted as an unknown card, so the other copies of that spell were used late or not at all.
 - A button that a game update redrew could not be learned again when it was green or red and Tesseract could not read its white letters.
 - Walls: a single wall is confirmed in the large window "Upgrade Wall to Level 20?". The bot waited for a question with Okay, paid nothing and left the window open, so the next steps got stuck too ([#67](https://github.com/PriyanshuGeTRekT/Clashofclans-REKTBOT/issues/67)).

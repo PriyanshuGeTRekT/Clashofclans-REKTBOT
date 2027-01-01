@@ -73,7 +73,9 @@ fn help_for(why: &Halt) -> (&'static str, &'static str) {
 
 fn session(app: &Arc<App>) {
     log::start_session();
+    let awake = host::sys::Awake::new();
     let over = run_until_stopped(app);
+    drop(awake);
     app.ctl.stop();
     app.session_over();
     match over {
@@ -312,8 +314,9 @@ fn guarded<T>(b: &Bot, part: impl FnOnce(&Bot) -> Res<T>) -> Res<Option<T>> {
 /// Start the game when it is closed and wait until the village shows.
 fn reach_village(b: &Bot) -> Res<()> {
     say!("[STARTUP] Checking game state");
-    let (mut launched, mut again) = (0.0, 0);
+    let (mut launched, mut again, mut in_front, mut reopened) = (0.0, 0, 0.0, 0);
     if !b.game_running() || !b.game_in_front() {
+        b.wait_for_android(60.0)?;
         b.start_game();
         launched = b.now();
         b.wait(5.0)?;
@@ -344,6 +347,17 @@ fn reach_village(b: &Bot) -> Res<()> {
             None => {}
         }
         let waited = b.now() - launched;
+        // the emulator opens its own start page a few seconds after Android and can be in front of the game or swallow its start
+        if waited < LAUNCH_GRACE && reopened < 5 && b.now() - in_front > 8.0 {
+            in_front = b.now();
+            if !b.game_running() || !b.game_in_front() {
+                say!("[STARTUP] The game is not in front, opening it again");
+                reopened += 1;
+                b.start_game();
+                b.wait(4.0)?;
+                continue;
+            }
+        }
         if waited < LAUNCH_GRACE {
             if waited > 25.0 && actions::close_popups(b, 1)?.is_none() {
                 actions::reward_scene(b, waited > 30.0)?;

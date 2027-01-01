@@ -1740,6 +1740,8 @@ dependencies = [
  "fastrand",
  "imgproc",
  "libc",
+ "objc2 0.6.5",
+ "objc2-foundation 0.3.2",
  "rust_h264",
  "rustls",
  "serde_json",

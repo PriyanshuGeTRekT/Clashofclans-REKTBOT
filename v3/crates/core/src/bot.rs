@@ -374,6 +374,15 @@ impl Bot {
         }).unwrap_or(false)
     }
 
+    /// adb answers before Android has finished starting, and a game opened then does not stay open.
+    pub fn wait_for_android(&self, seconds: f64) -> Res<()> {
+        let end = self.now() + seconds;
+        while self.now() < end && self.dev.shell("getprop sys.boot_completed").trim() != "1" {
+            self.wait(1.0)?;
+        }
+        Ok(())
+    }
+
     pub fn start_game(&self) {
         say!("[ADB] Launching Clash of Clans");
         self.dev.shell(&format!("monkey -p {PACKAGE} -c android.intent.category.LAUNCHER 1"));

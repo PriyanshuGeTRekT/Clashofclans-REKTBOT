@@ -10,9 +10,27 @@ use windows_sys::Win32::Foundation::{CloseHandle, GetLastError, LocalFree, ERROR
 use windows_sys::Win32::NetworkManagement::IpHelper::{GetExtendedTcpTable, MIB_TCPROW_OWNER_PID, TCP_TABLE_OWNER_PID_LISTENER};
 use windows_sys::Win32::Networking::WinSock::AF_INET;
 use windows_sys::Win32::System::Diagnostics::ToolHelp::*;
+use windows_sys::Win32::System::Power::{SetThreadExecutionState, ES_CONTINUOUS, ES_SYSTEM_REQUIRED};
 use windows_sys::Win32::System::Threading::*;
 use windows_sys::Win32::UI::Shell::{CommandLineToArgvW, ShellExecuteExW, SEE_MASK_FLAG_NO_UI, SHELLEXECUTEINFOW};
 use windows_sys::Win32::UI::WindowsAndMessaging::SW_SHOWNORMAL;
+
+/// While this lives the computer does not go to sleep by itself. The screen may still go dark.
+/// It counts for the thread that made it, and has to end there too.
+pub struct Awake(std::marker::PhantomData<*const ()>);
+
+impl Awake {
+    pub fn new() -> Awake {
+        unsafe { SetThreadExecutionState(ES_CONTINUOUS | ES_SYSTEM_REQUIRED) };
+        Awake(std::marker::PhantomData)
+    }
+}
+
+impl Drop for Awake {
+    fn drop(&mut self) {
+        unsafe { SetThreadExecutionState(ES_CONTINUOUS) };
+    }
+}
 
 const STILL_ACTIVE: u32 = 259;
 

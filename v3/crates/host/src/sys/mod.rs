@@ -3,7 +3,7 @@
 #[cfg_attr(not(windows), path = "unix.rs")]
 mod own;
 
-pub use own::{command, end, installed_in, listening, open, processes, registry_text, set_listed_version, spawn, started};
+pub use own::{command, end, installed_in, listening, open, processes, registry_text, set_listed_version, spawn, started, Awake};
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct Proc {

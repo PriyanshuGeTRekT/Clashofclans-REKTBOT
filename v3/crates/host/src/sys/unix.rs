@@ -4,6 +4,49 @@ use std::os::unix::process::CommandExt;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
+/// While this lives the computer does not go to sleep by itself, and macOS does not slow the program down because its
+/// window is hidden (App Nap). The screen may still go dark.
+#[cfg(target_os = "macos")]
+pub struct Awake(objc2::rc::Retained<objc2::runtime::ProtocolObject<dyn objc2_foundation::NSObjectProtocol>>);
+
+#[cfg(target_os = "macos")]
+impl Awake {
+    pub fn new() -> Awake {
+        use objc2_foundation::{ns_string, NSActivityOptions, NSProcessInfo};
+        Awake(NSProcessInfo::processInfo().beginActivityWithOptions_reason(NSActivityOptions::UserInitiated, ns_string!("The bot is playing")))
+    }
+}
+
+#[cfg(target_os = "macos")]
+impl Drop for Awake {
+    fn drop(&mut self) {
+        unsafe { objc2_foundation::NSProcessInfo::processInfo().endActivity(&self.0) };
+    }
+}
+
+/// While this lives the computer does not go to sleep by itself, where systemd can be asked for it.
+#[cfg(not(target_os = "macos"))]
+pub struct Awake(Option<std::process::Child>);
+
+#[cfg(not(target_os = "macos"))]
+impl Awake {
+    pub fn new() -> Awake {
+        // tail ends with this program, so nothing is left over after a crash
+        Awake(Command::new("systemd-inhibit").args(["--what=idle", "--who=Clash Rekt Bot", "--why=The bot is playing", "tail", "-f", "/dev/null"])
+            .arg(format!("--pid={}", std::process::id())).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).process_group(0).spawn().ok())
+    }
+}
+
+#[cfg(not(target_os = "macos"))]
+impl Drop for Awake {
+    fn drop(&mut self) {
+        if let Some(c) = &mut self.0 {
+            unsafe { libc::kill(-(c.id() as i32), libc::SIGTERM) };
+            let _ = c.wait();
+        }
+    }
+}
+
 struct Row {
     pid: u32,
     name: String,
