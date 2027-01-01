@@ -7,7 +7,8 @@ use std::collections::HashMap;
 const HEADER: Area = (600, 100, 1000, 200);
 const LEFT: Area = (550, 180, 1050, 280);
 const MAP: Area = (180, 230, 1420, 890);
-const POPUP: Area = (880, 600, 1150, 760);
+/// the window opens beside its base, so the button can be anywhere on the map
+const POPUP: Area = (180, 200, 1500, 890);
 /// the words stand this far below their base
 const BASE_ABOVE: i32 = 92;
 const LOOK_AGAIN: f64 = 1800.0;
@@ -90,6 +91,7 @@ pub fn run(b: &Bot) -> Res<bool> {
     b.tap(target)?;
     b.wait(2.0)?;
     let Some(go) = b.find("war_attack_button", 0.8, POPUP)? else {
+        b.save_picture(&b.grab()?, "war_no_attack");
         return skip(b, "Target popup has no Attack! button (attacked already or not allowed)");
     };
     let strategy = strategy(b, "WAR_ATTACK_STRATEGY");

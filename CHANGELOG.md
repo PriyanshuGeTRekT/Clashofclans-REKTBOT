@@ -6,6 +6,13 @@ Under *Fixed*, an entry usually names the problem that was fixed. The newest ver
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [Unreleased]
+
+### Fixed
+- **Builder Base: the hero stayed in the bar.** When the first drop is refused, in the second stage too, he is dropped again within seconds (#72).
+- **Clan War: "Target popup has no Attack! button".** The button is now looked for wherever the window opens, and if it is not there, the screen is saved to the logs (#73).
+- **A village without walls to upgrade** no longer spends two minutes on the list every ten minutes, only once an hour (#75).
+
 ## [3.0.0] - 2027-01-01
 
 The program is written new in Rust, and so is its window: no Python, no browser inside. Settings and accounts of version 2 come along.

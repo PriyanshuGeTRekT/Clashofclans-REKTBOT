@@ -120,6 +120,7 @@ fn upgrade(b: &Bot, v: Village, full: [bool; 2]) -> Res<i64> {
             End::WholeList if s.dear => (TRY_AGAIN, "not enough for a single wall"),
             End::WholeList if s.other => (NONE_LEFT, "no wall takes it now"),
             End::WholeList => (NONE_LEFT, "there are no walls to upgrade"),
+            End::TimeUp if s.cheapest.is_none() && s.tried.is_empty() && !s.trouble && s.failed.is_empty() => (NONE_LEFT, "no wall in the part of the list that was seen"),
             End::TimeUp => (TRY_AGAIN, "the search took too long"),
         };
         say!("[WALL] {}: {why}, next look in {:.0} minutes", l.name(), wait / 60.0);

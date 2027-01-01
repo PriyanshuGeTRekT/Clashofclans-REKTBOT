@@ -322,6 +322,11 @@ impl Battle<'_> {
                 }
                 if now >= hero_at && !waiting.contains(&HERO.0) {
                     b.tap(HERO)?;
+                    // not seen on the field: the first drop may have been refused. For a fallen hero the game ignores both taps
+                    if !countdown && !bar.is_deployed(HERO.0) {
+                        b.wait(0.3)?;
+                        b.tap(self.places[0])?;
+                    }
                     hero_at = b.now() + HERO_EVERY;
                 }
             }
