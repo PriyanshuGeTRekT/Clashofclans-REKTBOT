@@ -175,6 +175,8 @@ def bridge(programs, out, notes=None):
 def mac(programs, out):
     app = Path(out) / 'Clash Rekt Bot.app' / 'Contents'
     systems = [s for s in SYSTEMS if s.startswith('macos') and (Path(programs) / s).is_dir()]
+    if os.environ.get('GITHUB_ACTIONS') and len(systems) < 2:       # the download for everybody needs both
+        raise SystemExit(f'Only {systems} in {programs}: the other Mac program is missing')
     (app / 'MacOS').mkdir(parents=True)
     (app / 'Resources').mkdir()
     folder(programs, app / 'Resources' / 'app', *systems)
