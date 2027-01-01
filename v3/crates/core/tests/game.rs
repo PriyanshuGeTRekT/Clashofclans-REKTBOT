@@ -19,6 +19,20 @@ fn stop_ends_a_wait_at_once() {
 }
 
 #[test]
+fn a_break_keeps_the_bot_still_but_not_in_a_battle() {
+    let b = bot(Fake::new(home(), |_, _| {}), &[]);
+    let start = b.now();
+    b.ctl.set_hold(start + 900.0);
+    b.only_pause().unwrap();
+    assert!(b.now() - start < 1.0, "a battle goes on");
+    b.pause_point().unwrap();
+    assert!((900.0..905.0).contains(&(b.now() - start)), "{}", b.now() - start);
+    b.ctl.set_hold(b.now() + 900.0);
+    b.ctl.stop();
+    assert_eq!(b.pause_point(), Err(Halt::Stopped));
+}
+
+#[test]
 fn the_village_is_left_to_the_other_device() {
     let mut s = plain([40, 40, 40]);
     put(&mut s, "error_device", (800, 420));

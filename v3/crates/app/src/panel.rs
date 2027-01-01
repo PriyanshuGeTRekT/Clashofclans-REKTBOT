@@ -42,9 +42,10 @@ impl Desk for Website {
             json!({ "id": j["id"], "title": j["title"], "about": j["about"], "group": groups[j["group"].as_str().unwrap_or_default()], "on": on,
                 "may": on || spend || j["spends"].is_null(), "next": s["next"][j["id"].as_str().unwrap_or_default()] })
         }).collect();
-        let held = s["phase"] == "resting" && a.ctl.hold() > host::sys::now();
+        // an ordered break begins after the battle
+        let held = ["running", "resting"].contains(&s["phase"].as_str().unwrap_or_default()) && a.ctl.hold() > host::sys::now();
         if held {
-            s["doing"] = json!({ "text": "Leaves the village alone, so that you can play", "args": [] });
+            s["until"] = a.ctl.hold().into();
         }
         let played = a.bot().is_some() || s["stats"]["attacks"].as_i64().unwrap_or(0) > 0;
         json!({
@@ -66,8 +67,8 @@ impl Desk for Website {
         }
     }
 
-    fn picture(&self) -> Option<(u64, Vec<u8>)> {
-        self.app()?.live_numbered()
+    fn picture(&self, known: u64) -> Option<(u64, Vec<u8>)> {
+        self.app()?.live_numbered(known)
     }
 
     fn obey(&self, order: &Order, spend: bool) -> Result<(), String> {

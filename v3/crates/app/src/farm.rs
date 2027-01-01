@@ -554,7 +554,7 @@ impl<'a> Farm<'a> {
         let (mut looks, mut empty, mut skipped) = (0, 0, 0u32);
         loop {
             b.wait(if looks == 0 { 0.8 } else { 1.5 })?;
-            b.pause_point()?;
+            b.only_pause()?;
             let f = b.grab()?;
             if !b.vision.is_battle(&f) {
                 looks += 1;

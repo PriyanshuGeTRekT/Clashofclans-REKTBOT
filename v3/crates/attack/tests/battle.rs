@@ -47,6 +47,19 @@ fn a_battle_that_gives_cards_ends_in_the_village() {
 }
 
 #[test]
+fn an_ordered_break_waits_until_the_battle_is_over() {
+    let g = Game::new(dragons());
+    let b = g.bot(&[]);
+    let start = b.now();
+    b.ctl.set_hold(start + 3600.0);
+    assert!(battle(&b, "farm", "dragon", [1, 2, 3]).unwrap().is_some());
+    g.see(|w| {
+        assert_eq!(w.place, Place::Village);
+        assert!(w.now - start < 250.0, "{}", w.now - start);
+    });
+}
+
+#[test]
 fn each_hero_uses_his_ability_and_is_dropped_once() {
     let g = Game::new(dragons());
     battle(&g.bot(&[]), "farm", "dragon", [0; 3]).unwrap();

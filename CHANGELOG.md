@@ -30,6 +30,8 @@ The program is written new in Rust, and so is its window: no Python, no browser 
 ### Fixed
 - After a battle that gives cards, the game shows a new green button, "Claim Reward". The bot did not know it, waited for four minutes and restarted the game, so it attacked once and then seemed to stop. It claims the card now and goes on with the next attack.
 - macOS: an emulator that had closed was never opened again. BlueStacks is started properly now, behind the window you are using.
+- A break ordered from the website or the phone stopped the bot in the middle of a battle. It finishes the battle, counts the loot and then rests.
+- The loot of a base: a digit that could not be recognised was left out, so 369 943 became 36 994. Such a number is looked at again now, and snow next to the digits disturbs much less.
 - A spell card that was chosen already counted as an unknown card, so the other copies of that spell were used late or not at all.
 - A button that a game update redrew could not be learned again when it was green or red and Tesseract could not read its white letters.
 - Walls: a single wall is confirmed in the large window "Upgrade Wall to Level 20?". The bot waited for a question with Okay, paid nothing and left the window open, so the next steps got stuck too ([#67](https://github.com/PriyanshuGeTRekT/Clashofclans-REKTBOT/issues/67)).

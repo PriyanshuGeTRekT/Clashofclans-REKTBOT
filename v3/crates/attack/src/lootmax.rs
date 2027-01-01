@@ -410,7 +410,7 @@ impl Loot<'_, '_> {
         let (mut last, mut changed) = (None, start);
         while self.f.b.now() - start < 170.0 {
             self.pause(1.0, 2.2)?;
-            self.f.b.pause_point()?;
+            self.f.b.only_pause()?;
             let shot = self.f.see()?;
             if self.f.b.vision.is_battle_end(&shot) {
                 say!("[LOOTMAX] battle over on its own");

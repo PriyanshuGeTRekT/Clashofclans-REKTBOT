@@ -198,6 +198,28 @@ impl Bot {
 
     /// A place where the bot can stay while it is paused or leaves the village to another device.
     pub fn pause_point(&self) -> Res<()> {
+        self.only_pause()?;
+        if self.ctl.hold() <= self.now() {
+            return Ok(());
+        }
+        self.ctl.still.store(true, SeqCst);
+        self.tell_changed();
+        let over = loop {
+            if self.ctl.hold() <= self.now() {
+                break Ok(());
+            }
+            if let Err(e) = self.wait(0.5) {
+                break Err(e);
+            }
+        };
+        self.ctl.still.store(false, SeqCst);
+        self.tell_changed();
+        over
+    }
+
+    /// The same in a battle and while a base is offered. The clock of the game goes on there, so a break has to wait:
+    /// the bot stood still in the middle of a battle and its loot was not counted.
+    pub fn only_pause(&self) -> Res<()> {
         self.ctl.check()?;
         if self.ctl.is_paused() {
             let now = self.now();
@@ -207,9 +229,6 @@ impl Bot {
             }
             let now = self.now();
             self.stat(|s| s.resume(now));
-        }
-        while self.ctl.hold() > self.now() {
-            self.wait(0.5)?;
         }
         Ok(())
     }

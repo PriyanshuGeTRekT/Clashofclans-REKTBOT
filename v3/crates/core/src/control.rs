@@ -52,6 +52,10 @@ pub struct Control {
     /// a recovery may only end the part of the bot that can be left at any time
     pub may_recover: AtomicBool,
     hold_until: AtomicU64,
+    /// the bot keeps still now: an ordered break waits for the end of a battle
+    pub still: AtomicBool,
+    /// somebody plays the village on another device
+    pub conflict: AtomicBool,
 }
 
 impl Control {

@@ -453,8 +453,17 @@ impl Vision {
         let (dx, dy) = heading.map_or((0, 0), |h| (h.x - p::ENEMY_LOOT_ANCHOR_TOP_LEFT.0, h.y - p::ENEMY_LOOT_ANCHOR_TOP_LEFT.1));
         let areas = [p::ENEMY_GOLD_REGION, p::ENEMY_ELIXIR_REGION, p::ENEMY_DARK_REGION].map(|a| (a.0 + dx, a.1 + dy, a.2 + dx, a.3 + dy));
         let read = |yellow: bool| areas.map(|a| {
-            let (mask, boxes) = self.glyphs(&f.crop(a), if yellow { YELLOW } else { WHITE });
-            self.number(&mask, &loot_digits(boxes)).unwrap_or(0)
+            let part = f.crop(a);
+            // snow next to the digits is a little darker than they are: a stricter white leaves it out
+            let whites = [WHITE, ([0, 0, 225], [180, 40, 255]), ([0, 0, 240], [180, 25, 255])];
+            let looks: &[_] = if yellow { &[YELLOW] } else { &whites };
+            looks.iter().enumerate().find_map(|(i, c)| {
+                let (mask, boxes) = self.glyphs(&part, *c);
+                let boxes = loot_digits(boxes);
+                // each box has to be a digit: a number with one left out is ten times too small
+                let n = boxes.iter().map(|b| self.digit_ui(&mask.crop_rect(*b).border(4, 0))).collect::<Option<String>>()?.parse::<i64>().ok()?;
+                (i == 0 || n >= 1000).then_some(n) // a speck alone looks like a 1
+            }).unwrap_or(0)
         });
         // during a "2x" event the heading looks different and the numbers are yellow
         let mut loot = if self.has("available_loot") && heading.is_none() { read(true) } else { [0; 3] };

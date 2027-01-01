@@ -101,7 +101,7 @@ fn wait_for_end(f: &mut Fight, cfg: &Config, kind: &str, start: f64, damage: &mu
     let (mut freeze, mut speed, mut watch, mut since) = (Freeze::default(), Speed::default(), finish::Watch::new(b.now()), b.now());
     loop {
         let before = b.now();
-        b.pause_point()?;
+        b.only_pause()?;
         since += b.now() - before;
         f.touched();
         let shot = f.see()?;

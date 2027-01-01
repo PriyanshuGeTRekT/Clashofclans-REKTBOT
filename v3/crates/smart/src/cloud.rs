@@ -46,7 +46,7 @@ pub trait Desk: Send + Sync {
     /// Somebody looks at the picture of the game, or nobody does any more.
     fn look(&self, on: bool);
     /// The picture as JPEG, with a number that changes when it does.
-    fn picture(&self) -> Option<(u64, Vec<u8>)>;
+    fn picture(&self, known: u64) -> Option<(u64, Vec<u8>)>;
     fn obey(&self, order: &Order, spend: bool) -> Result<(), String>;
     /// The window has something new to show.
     fn changed(&self);
@@ -337,6 +337,9 @@ impl Cloud {
                     continue;
                 }
             };
+            if fails >= 3 {
+                say!("[WEBSITE] Connected again");
+            }
             fails = 0;
             self.link(turn, Link::On);
             done.clear();
@@ -367,7 +370,7 @@ impl Cloud {
                 }
             }
             if live {
-                if let Some((n, jpeg)) = self.desk.picture().filter(|(n, p)| *n != frame && p.len() <= MOST_PICTURE) {
+                if let Some((n, jpeg)) = self.desk.picture(frame).filter(|(n, p)| *n != frame && p.len() <= MOST_PICTURE) {
                     frame = n;
                     let _ = web::json(agent.post(format!("{}/api/bot/picture", key.site)).header("User-Agent", "ClashRektBot").header("Authorization", format!("Bearer {}", key.token)).content_type("image/jpeg").send(&jpeg[..]), 4096);
                 }

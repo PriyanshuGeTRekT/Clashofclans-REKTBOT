@@ -262,7 +262,7 @@ impl Battle<'_> {
         let mut damage: Option<Img> = None;
         let (mut changed_at, mut hero_again, mut ended, mut began) = (start, false, false, false);
         while b.now() - start < LONGEST {
-            b.pause_point()?;
+            b.only_pause()?;
             let f = b.grab()?;
             let now = b.now();
             let shown = gray(&f.crop(DAMAGE));
@@ -354,7 +354,7 @@ impl Battle<'_> {
             let mut refused = 0;
             let mut f = b.grab()?;
             for _ in 0..12 {
-                b.pause_point()?;
+                b.only_pause()?;
                 let bar = Bar::read(&f);
                 if surrender_button(b, &f).is_none() {
                     return Ok(());

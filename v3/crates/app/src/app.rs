@@ -77,6 +77,8 @@ pub struct App {
 
 /// Pictures of the screen for the window: at most one in this time.
 const LIVE_EVERY: Duration = Duration::from_millis(1500);
+/// a picture older than this is not sent to the website any more
+const LIVE_OLD: Duration = Duration::from_secs(20);
 const BATTLES: usize = 500;
 
 fn lock<T>(m: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
@@ -358,10 +360,13 @@ impl App {
         self.live_image().map(|i| i.jpeg(72))
     }
 
-    /// The picture with its number, and nothing before the first one.
-    pub fn live_numbered(&self) -> Option<(u64, Vec<u8>)> {
+    /// The picture with its number, when it is another one than `known` and not an old one.
+    pub fn live_numbered(&self, known: u64) -> Option<(u64, Vec<u8>)> {
         let (n, i) = {
             let l = lock(&self.live);
+            if l.0 == known || l.2.is_none_or(|t| t.elapsed() > LIVE_OLD) {
+                return None;
+            }
             (l.0, l.1.clone()?)
         };
         Some((n, i.jpeg(72)))
@@ -406,9 +411,10 @@ impl App {
                     name = "resting";
                     s.insert("doing".into(), json!({ "text": why, "args": [] }));
                     s.insert("until".into(), until.into());
-                } else if self.ctl.hold() > b.now() {
+                } else if self.ctl.hold() > b.now() && (self.ctl.still.load(SeqCst) || self.ctl.conflict.load(SeqCst)) {
                     name = "resting";
-                    s.insert("doing".into(), json!({ "text": "This village is open on another device", "args": [] }));
+                    let why = if self.ctl.conflict.load(SeqCst) { "This village is open on another device" } else { "On a break, so that you can play" };
+                    s.insert("doing".into(), json!({ "text": why, "args": [] }));
                     s.insert("until".into(), self.ctl.hold().into());
                 }
             }

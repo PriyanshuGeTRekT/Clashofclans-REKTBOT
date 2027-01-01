@@ -26,7 +26,7 @@ impl Desk for Bot {
     fn look(&self, on: bool) {
         self.looked.store(on, SeqCst);
     }
-    fn picture(&self) -> Option<(u64, Vec<u8>)> {
+    fn picture(&self, _known: u64) -> Option<(u64, Vec<u8>)> {
         self.pictures.fetch_add(1, SeqCst);
         Some((7, vec![0xff, 0xd8, 0xff, 0]))
     }

@@ -1,5 +1,6 @@
 //! Error windows of the game, and getting back to the village when the bot lost its way.
 use crate::{actions, points as p, say, Bot, Frame, Halt, Res};
+use std::sync::atomic::Ordering::SeqCst;
 
 /// Deal with an error window. True when one was closed and the bot can go on where it was;
 /// Err(Restarted) when the game had to be loaded again.
@@ -13,9 +14,13 @@ pub fn handle_error_window(b: &Bot, f: &Frame) -> Res<bool> {
             say!("[ERROR] Another device is connecting to this village. Reconnecting in {minutes} minute(s)");
             let until = b.now() + minutes * 60.0;
             b.ctl.set_hold(until);
-            while b.now() < until && b.ctl.hold() > 0.0 {
-                b.wait(0.5)?;
+            b.ctl.conflict.store(true, SeqCst);
+            let mut over = Ok(());
+            while over.is_ok() && b.now() < until && b.ctl.hold() > 0.0 {
+                over = b.wait(0.5);
             }
+            b.ctl.conflict.store(false, SeqCst);
+            over?;
             b.ctl.set_hold(0.0);
             match b.vision.error_window(&b.grab_plain()?, 0.8, area) {
                 Some((_, at, _)) => button = at,
