@@ -31,6 +31,8 @@ pub enum Place {
     Menu,
     Battle,
     Result,
+    /// a card after the battle: this many taps until it is open
+    Gift(usize),
     Village,
 }
 
@@ -62,6 +64,8 @@ pub struct World {
     pub asks: bool,
     /// nothing moves on the screen
     pub frozen: bool,
+    /// cards the battle gives: then the result has Claim Reward instead of Return Home
+    pub gifts: usize,
     map: Img,
     screen: Option<Img>,
 }
@@ -90,7 +94,7 @@ impl Game {
         Arc::new(Game(Mutex::new(World {
             now: START, place: Place::Battle, cards, chosen: None, reward: false, reward_at: None, ends_at: START + 90.0, village_at: None,
             accept: Box::new(|_, _| true), drops: vec![], refused: vec![], abilities: vec![], done: vec![], shots: 0,
-            other: Box::new(|_, _| {}), stage: Stage::default(), shown: None, asks: false, frozen: false, map: battle_map(), screen: None,
+            other: Box::new(|_, _| {}), stage: Stage::default(), shown: None, asks: false, frozen: false, gifts: 0, map: battle_map(), screen: None,
         })))
     }
 
@@ -239,6 +243,14 @@ pub fn result_screen(stars: usize) -> Img {
     s
 }
 
+/// The button of the update of December 2026: smaller, with a card on it.
+pub fn gift_result() -> Img {
+    let mut s = plain([40, 40, 40]);
+    fill(&mut s, (660, 732, 942, 815), [50, 210, 130]);
+    put(&mut s, "claim_text", (825, 774));
+    s
+}
+
 impl World {
     fn update(&mut self) {
         if self.stage.start_battle {
@@ -264,7 +276,19 @@ impl World {
     pub fn draw(&self) -> Img {
         match self.place {
             Place::Menu => self.stage.screen.clone().expect("a screen"),
+            Place::Result if self.gifts > 0 => gift_result(),
             Place::Result => result_screen(2),
+            Place::Gift(0) => {
+                let mut s = plain([30, 60, 90]);
+                fill(&mut s, (710, 750, 950, 810), [60, 210, 130]);
+                put(&mut s, "card_continue", (830, 780));
+                s
+            }
+            Place::Gift(_) => {
+                let mut s = plain([30, 60, 90]);
+                put(&mut s, "card_screen", (820, 420));
+                s
+            }
             Place::Village => testing::home(),
             Place::Battle => {
                 let mut s = self.map.clone();
@@ -301,8 +325,14 @@ impl World {
         match self.place {
             Place::Battle if self.asks => if testing::near(p, (960, 600), 30) { self.ends_at = self.now },
             Place::Menu => (self.other)(&mut self.stage, p),
+            Place::Result if self.gifts > 0 => if testing::near(p, (801, 773), 130) { self.place = Place::Gift(3) },
             Place::Result => if testing::near(p, (807, 770), 60) { self.place = Place::Village },
-            Place::Village => {}
+            Place::Gift(0) => if testing::near(p, (830, 780), 40) {
+                self.gifts -= 1;
+                self.place = if self.gifts > 0 { Place::Gift(3) } else { Place::Village };
+            },
+            Place::Gift(n) => self.place = Place::Gift(n - 1),
+            Place::Village => self.done.push(format!("tap on the village {p:?}")),
             Place::Battle if self.reward => {
                 if testing::near(p, core3::points::PICK_BATTLE_REWARD_TAP, 10) {
                     self.reward = false;

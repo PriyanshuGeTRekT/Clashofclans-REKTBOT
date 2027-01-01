@@ -35,6 +35,8 @@ pub struct Adb {
     ctl: Arc<Control>,
     target: Mutex<Target>,
     pub(crate) helper: Mutex<crate::gesture::Helper>,
+    /// the last screenshot as it came, for its memory
+    raw: Mutex<Vec<u8>>,
     /// tells whether the window of the emulator is closed, so that nobody waits for it
     pub gone: std::sync::RwLock<Option<Box<dyn Fn() -> bool + Send + Sync>>>,
 }
@@ -129,6 +131,12 @@ fn everything(serial: &str, name: &str, limit: f64) -> std::io::Result<Vec<u8>> 
     Ok(d)
 }
 
+/// The same into memory that is there already: a screenshot has 6 MB, and there is one every second.
+fn all_into(d: &mut Vec<u8>, serial: &str, name: &str, limit: f64) -> std::io::Result<()> {
+    d.clear();
+    service(serial, name, limit)?.read_to_end(d).map(|_| ())
+}
+
 /// Picture from `screencap` without -p: width, height, format, sometimes the colour space, then RGBA.
 fn raw_picture(d: &[u8]) -> Option<Img> {
     let n = |i: usize| Some(u32::from_le_bytes(d.get(i..i + 4)?.try_into().ok()?) as usize);
@@ -137,9 +145,9 @@ fn raw_picture(d: &[u8]) -> Option<Img> {
         return None;
     }
     let start = d.len().checked_sub(w * h * 4).filter(|s| matches!(s, 12 | 16))?;
-    let mut out = Vec::with_capacity(w * h * 3);
-    for p in d[start..].chunks_exact(4) {
-        out.extend_from_slice(&[p[2], p[1], p[0]]);
+    let mut out = vec![0; w * h * 3];
+    for (to, p) in out.chunks_exact_mut(3).zip(d[start..].chunks_exact(4)) {
+        to.copy_from_slice(&[p[2], p[1], p[0]]);
     }
     Some(Img { w, h, c: 3, d: out })
 }
@@ -155,7 +163,7 @@ impl Adb {
     pub fn new(ctl: Arc<Control>, host: &str, port: &str) -> Adb {
         let host = if host.trim().is_empty() { "127.0.0.1" } else { host.trim() };
         let helper = Mutex::new(crate::gesture::Helper::new(ctl.clone()));
-        Adb { ctl, target: Mutex::new(Target { host: host.into(), port: port.trim().into(), serial: None }), helper, gone: Default::default() }
+        Adb { ctl, target: Mutex::new(Target { host: host.into(), port: port.trim().into(), serial: None }), helper, gone: Default::default(), raw: Default::default() }
     }
 
     pub fn set_port(&self, port: &str) {
@@ -261,8 +269,11 @@ impl Adb {
     fn capture(&self) -> Option<Img> {
         let serial = self.serial();
         // raw is several times faster than letting the emulator make a PNG of it first
-        if let Some(img) = everything(&serial, "exec:screencap", 15.0).ok().and_then(|d| raw_picture(&d)) {
-            return Some(img);
+        {
+            let mut d = self.raw.lock().unwrap_or_else(|e| e.into_inner());
+            if let Some(img) = all_into(&mut d, &serial, "exec:screencap", 15.0).ok().and_then(|_| raw_picture(&d)) {
+                return Some(img);
+            }
         }
         everything(&serial, "exec:screencap -p", 15.0).ok().and_then(|d| Img::decode(&d))
     }

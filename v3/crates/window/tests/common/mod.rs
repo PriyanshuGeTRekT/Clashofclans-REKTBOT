@@ -120,7 +120,7 @@ impl Default for Look<'_> {
     }
 }
 
-fn hello(l: &Look) -> Value {
+pub fn hello(l: &Look) -> Value {
     let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_secs_f64();
     let on = !matches!(l.phase, "stopped" | "problem");
     let b = |stars: i32, won: [i64; 3], th: i32, min: f64, kind: &str| json!({ "stars": stars, "won": won, "townhall": th, "at": now - min * 60.0, "kind": kind });

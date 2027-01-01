@@ -32,6 +32,21 @@ fn dragons_go_in_together_and_everything_is_used() {
 }
 
 #[test]
+fn a_battle_that_gives_cards_ends_in_the_village() {
+    for gifts in [1, 2] {
+        let g = Game::new(dragons()).with(|w| w.gifts = gifts);
+        let b = g.bot(&[]);
+        let start = b.now();
+        assert!(battle(&b, "farm", "dragon", [1, 2, 3]).unwrap().is_some());
+        g.see(|w| {
+            assert_eq!((w.place, w.gifts), (Place::Village, 0));
+            assert!(!w.done.iter().any(|d| d.starts_with("tap on the village")), "{:?}", w.done.iter().rev().take(5).collect::<Vec<_>>());
+            assert!(w.now - start < 150.0, "no waiting at the end: {}", w.now - start);
+        });
+    }
+}
+
+#[test]
 fn each_hero_uses_his_ability_and_is_dropped_once() {
     let g = Game::new(dragons());
     battle(&g.bot(&[]), "farm", "dragon", [0; 3]).unwrap();

@@ -1,5 +1,5 @@
 //! Small things many parts of the bot do.
-use crate::{points as p, say, zoom, Area, Bot, Frame, Pt, Res};
+use crate::{points as p, say, zoom, Area, Bot, EndButton, Frame, Pt, Res};
 use imgproc::hsv;
 
 pub fn is_menu_open(f: &Frame) -> bool {
@@ -38,7 +38,8 @@ pub fn close_star_bonus(b: &Bot, seconds: f64) -> Res<bool> {
 
 /// Tap Return Home where it is; the end screen moves it now and then.
 pub fn return_home(b: &Bot) -> Res<bool> {
-    let at = b.find("return_home", 0.8, (300, 560, 1300, 900))?;
+    let f = b.grab()?;
+    let at = b.vision.end_button(&f).map(|e| e.1).or_else(|| b.vision.find(&f, "return_home", 0.8, (300, 560, 1300, 900)));
     b.tap(at.unwrap_or(p::BATTLE_RETURN_HOME_BUTTON))?;
     Ok(at.is_some())
 }
@@ -139,6 +140,49 @@ pub fn reward_scene(b: &Bot, open: bool) -> Res<Option<Reward>> {
         b.wait(0.5)?;
     }
     Ok(done)
+}
+
+/// Claim a card after a battle: it has to be tapped open, sometimes more than once, then it has a Continue. The next
+/// card can follow at once, and at the end the village is there or the way to it. True when it was seen to the end.
+pub fn open_card(b: &Bot) -> Res<bool> {
+    let end = b.now() + 45.0;
+    let (mut unknown, mut cards) = (None, 0);
+    while b.now() < end {
+        let f = b.grab()?;
+        let v = &b.vision;
+        if v.is_home(&f) {
+            return Ok(true);
+        }
+        if let Some((kind, at)) = v.end_button(&f) {
+            say!("[CARD] {}", if kind == EndButton::Home { "Done, returning home" } else { "Claiming the reward" });
+            b.tap(at)?;
+            b.wait(1.5)?;
+            if kind == EndButton::Home {
+                return Ok(true);
+            }
+        } else if let Some(at) = continue_button(b, &f) {
+            cards += 1;
+            say!("[CARD] Card {cards} received, continuing");
+            b.tap(at)?;
+            b.wait(1.2)?;
+        } else if let Some(at) = v.find(&f, "card_screen", 0.8, None) {
+            for _ in 0..3 {
+                b.tap(at)?;
+                b.wait(0.35)?;
+            }
+        } else {
+            // a card of another look, or something in between: wait, then tap the middle, but never on the village
+            let since = *unknown.get_or_insert(b.now());
+            if b.now() - since > 2.5 && v.no_home_buttons(&f) && !v.is_battle(&f) {
+                b.tap_in((740, 400, 860, 480))?;
+            }
+            b.wait(0.5)?;
+            continue;
+        }
+        unknown = None;
+    }
+    say!("[CARD] The reward was not finished in time");
+    Ok(false)
 }
 
 /// Open a treasure chest: tap until Continue shows, keep a picture of what was in it.

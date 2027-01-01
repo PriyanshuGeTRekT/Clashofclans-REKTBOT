@@ -151,6 +151,15 @@ const YELLOW: ([i32; 3], [i32; 3]) = ([26, 120, 200], [36, 255, 255]);
 const TH_MIN: f32 = 0.65;
 const TH_SURE: f32 = 0.75;
 
+/// What the button below the result of a battle does.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum EndButton {
+    Home,
+    Chest,
+    /// a card, or whatever else the game gives away
+    Card,
+}
+
 pub struct Vision {
     /// grey pictures by file name; replaced one by one when the bot learns a new look
     templates: RwLock<HashMap<String, Arc<Tpl>>>,
@@ -331,8 +340,42 @@ impl Vision {
     }
 
     pub fn is_battle_end(&self, f: &Frame) -> bool {
+        self.end_button(f).is_some()
+    }
+
+    /// The green button below the result of a battle, and where it is. Updates of the game change its size and its icon,
+    /// so its lettering counts, at any size near the known one.
+    pub fn end_button(&self, f: &Frame) -> Option<(EndButton, Pt)> {
         let (w, h) = (f.w as f64, f.h as f64);
-        self.any(f, &["return_home", "claim_reward", "card_claim"], 0.85, ((w * 0.35) as i32, (h * 0.6) as i32, (w * 0.65) as i32, h as i32))
+        let area = ((w * 0.35) as i32, (h * 0.6) as i32, (w * 0.65) as i32, h as i32);
+        if !self.has_green_button(f, area) {
+            return None; // most looks during a battle end here
+        }
+        if let Some(at) = self.find(f, "return_home", 0.85, area) {
+            return Some((EndButton::Home, at));
+        }
+        if let Some(at) = self.find(f, "claim_reward", 0.85, area) {
+            return Some((EndButton::Chest, at));
+        }
+        const SIZES: [f64; 9] = [1.0, 1.057, 1.03, 0.975, 0.95, 0.925, 0.9, 1.08, 1.1];
+        if let Some(at) = self.find_scaled(f, "claim_text", area, 0.8, &SIZES) {
+            return Some((EndButton::Card, at));
+        }
+        self.find_scaled(f, "return_home", area, 0.8, &SIZES).map(|at| (EndButton::Home, at))
+    }
+
+    /// Is there enough of the bright green that buttons have, and grass and trees do not?
+    fn has_green_button(&self, f: &Frame, area: Area) -> bool {
+        let (mut n, mut green) = (0, 0);
+        for y in (area.1.max(0)..area.3.min(f.h as i32)).step_by(4) {
+            for x in (area.0.max(0)..area.2.min(f.w as i32)).step_by(4) {
+                let i = (y as usize * f.img.w + x as usize) * f.img.c;
+                let p = [0, 1, 2].map(|c| f.img.d[i + c] as i32);
+                n += 1;
+                green += (p[1] > 150 && p[1] - p[0] > 70 && p[1] - p[2] > 35) as i32;
+            }
+        }
+        green * 40 > n
     }
 
     pub fn is_builder_base(&self, f: &Frame) -> bool {

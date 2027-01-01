@@ -157,7 +157,10 @@ pub fn paint(screen: &mut Img, picture: &Img, at: Pt) {
 /// Paint a saved picture (by its key) with its middle at this place.
 pub fn put(screen: &mut Img, key: &str, middle: Pt) {
     let t = vision().get(key).unwrap_or_else(|| panic!("no picture {key}"));
-    paint(screen, &t.img, (middle.0 - t.img.w as i32 / 2, middle.1 - t.img.h as i32 / 2));
+    // the bot keeps them in grey, the game draws in colour: the end of a battle is known by its green button too
+    let colour = Img::load(&crate::paths::app(&format!("templates/{key}.png"))).filter(|c| (c.w, c.h) == (t.img.w, t.img.h));
+    let img = colour.as_ref().unwrap_or(&t.img);
+    paint(screen, img, (middle.0 - img.w as i32 / 2, middle.1 - img.h as i32 / 2));
 }
 
 /// A home village: its permanent buttons on grass.

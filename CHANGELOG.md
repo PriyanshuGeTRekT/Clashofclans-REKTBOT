@@ -21,12 +21,17 @@ The program is written new in Rust, and so is its window: no Python, no browser 
 ### Improved
 - One program, no Python and no setup at the first start. The Windows installer has 38 MB instead of 61 MB.
 - About 10 MB of memory with the window open and 6 MB with it closed, about 150 MB while it plays, where version 2 took about 620 MB. Open and at rest it uses no processor time at all. A screen is read about 6 times faster with less than half the processor work (one PC, 15 screenshots, against 2.1.37).
+- macOS: about 65 to 145 MB of memory while it plays, where the first builds kept 450 MB and more, and about half the processor time. The window draws only what changed, pictures that are not needed go back to the system at once, and the search for pictures suits Apple Silicon better.
 - With full storages the bot first does the upgrades that are switched on, and only then rests.
 - Settings can be changed while the bot runs.
 - Community statistics stay on by default, and the first steps say so. The switch is in Settings under About, with Advanced on. Who turned them off in version 2 stays off.
 - When the emulator does not let the bot zoom out, no war or ranked attack is used up.
 
 ### Fixed
+- After a battle that gives cards, the game shows a new green button, "Claim Reward". The bot did not know it, waited for four minutes and restarted the game, so it attacked once and then seemed to stop. It claims the card now and goes on with the next attack.
+- macOS: an emulator that had closed was never opened again. BlueStacks is started properly now, behind the window you are using.
+- A spell card that was chosen already counted as an unknown card, so the other copies of that spell were used late or not at all.
+- A button that a game update redrew could not be learned again when it was green or red and Tesseract could not read its white letters.
 - Walls: a single wall is confirmed in the large window "Upgrade Wall to Level 20?". The bot waited for a question with Okay, paid nothing and left the window open, so the next steps got stuck too ([#67](https://github.com/PriyanshuGeTRekT/Clashofclans-REKTBOT/issues/67)).
 - Walls: in some villages the prices in the builder menu rise from top to bottom. The bot started with the dearest walls there. It looks which way the list goes and starts with the cheapest ([#67](https://github.com/PriyanshuGeTRekT/Clashofclans-REKTBOT/issues/67)).
 - Builder Base: the ability of a troop that had lost much of its health was never used, often the one in slot 8 ([#56](https://github.com/PriyanshuGeTRekT/Clashofclans-REKTBOT/issues/56)).

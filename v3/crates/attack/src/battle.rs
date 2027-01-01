@@ -2,10 +2,10 @@
 use crate::fight::Fight;
 use crate::speed::Speed;
 use crate::{air, csv, finish, lootmax, STRATEGIES};
-use core3::{actions, freeze::Freeze, lost, say, Battle, Bot, Config, Frame, Pt, Res};
+use core3::{actions, freeze::Freeze, lost, say, Battle, Bot, Config, EndButton, Frame, Pt, Res};
 use std::rc::Rc;
 
-const END_KEYS: [&str; 3] = ["return_home", "claim_reward", "card_claim"];
+const END_KEYS: [&str; 4] = ["return_home", "claim_reward", "card_claim", "claim_text"];
 /// a battle lasts three minutes at most
 const TIMEOUT: f64 = 240.0;
 
@@ -171,22 +171,21 @@ fn farm_result(b: &Bot, first: Rc<Frame>, result: &mut Battle) -> Res<()> {
     say!("[BATTLE] Result: {} star(s), loot {gold}/{elixir}/{dark} ({})", result.stars, result.strategy);
     b.brain().battle_ended(b, &shot, result);
     let shot = b.grab()?;
-    if let Some(at) = b.vision.find(&shot, "card_claim", 0.85, None) {
-        say!("[CARD] Card Detected");
-        b.tap(at)?;
-        b.wait(5.0)?;
-        for _ in 0..5 {
-            b.tap((832, 584))?;
-            b.wait(0.1)?;
+    match b.vision.end_button(&shot) {
+        Some((EndButton::Card, at)) => {
+            say!("[CARD] The battle gives a card, claiming it");
+            b.tap(at)?;
+            b.wait(1.5)?;
+            actions::open_card(b)?;
         }
-        b.wait(4.0)?;
-        b.tap((832, 784))?;
-    } else if let Some(at) = b.vision.find(&shot, "claim_reward", 0.85, None) {
-        say!("[TREASURE] Treasure Chest detected");
-        b.tap(at)?;
-        actions::open_chest(b)?;
-    } else {
-        actions::return_home(b)?;
+        Some((EndButton::Chest, at)) => {
+            say!("[TREASURE] Treasure Chest detected");
+            b.tap(at)?;
+            actions::open_chest(b)?;
+        }
+        _ => {
+            actions::return_home(b)?;
+        }
     }
     b.wait(3.0)?;
     actions::close_star_bonus(b, 3.0)?;

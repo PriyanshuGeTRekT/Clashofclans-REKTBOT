@@ -43,7 +43,12 @@ pub fn text_of(p: &(dyn std::any::Any + Send)) -> String {
     p.downcast_ref::<String>().cloned().or_else(|| p.downcast_ref::<&str>().map(|s| s.to_string())).unwrap_or_else(|| "unknown".into())
 }
 
+#[cfg(target_os = "macos")]
+#[global_allocator]
+static MEMORY: core3::memory::Pieces = core3::memory::Pieces;
+
 fn main() {
+    core3::memory::setup();
     host::update::at_start();
     let args: Vec<String> = std::env::args().skip(1).collect();
     let has = |a: &str| args.iter().any(|x| x == a);

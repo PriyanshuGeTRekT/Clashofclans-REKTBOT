@@ -2,7 +2,7 @@
 //! screen; the area around the words becomes the new picture, the old one goes to logs/selfheal_backup.
 use crate::stamp;
 use core3::{ocr, paths, say, Area, Bot, Frame};
-use imgproc::gray;
+use imgproc::{gray, Img};
 use std::path::{Path, PathBuf};
 
 struct Label {
@@ -50,11 +50,21 @@ pub fn find_words(seen: &[ocr::Word], wanted: &[&str], alike: f64) -> Option<Are
     all
 }
 
+/// White letters become dark and every colour light: the darkest channel of a green or red button is low.
+fn dark_on_light(img: &Img) -> Img {
+    let d = img.d.chunks_exact(img.c).map(|p| 255 - p.iter().copied().min().unwrap_or(0)).collect();
+    Img { w: img.w, h: img.h, c: 1, d }
+}
+
 /// Where the button's picture has to be cut out of this screen.
 pub fn locate(f: &Frame, key: &str) -> Option<Area> {
     let l = LABELS.iter().find(|l| l.key == key)?;
-    let seen: Vec<_> = ocr::words(&f.crop(l.area)).into_iter().filter(|w| w.h >= LOWEST_WORD).collect();
-    let at = find_words(&seen, l.words, ALIKE)?;
+    let button = f.crop(l.area);
+    let look = |i: &Img| {
+        let seen: Vec<_> = ocr::words(i).into_iter().filter(|w| w.h >= LOWEST_WORD).collect();
+        find_words(&seen, l.words, ALIKE)
+    };
+    let at = look(&button).or_else(|| look(&dark_on_light(&button)))?;
     let a = ((at.0 + l.area.0 - l.margin.0).max(0), (at.1 + l.area.1 - l.margin.1).max(0),
         (at.2 + l.area.0 + l.margin.0).min(f.w as i32), (at.3 + l.area.1 + l.margin.1).min(f.h as i32));
     (a.2 - a.0 >= 20 && a.3 - a.1 >= 12).then_some(a)

@@ -1,11 +1,16 @@
 [workspace]
 resolver = "2"
 members = ["crates/*"]
+exclude = ["vendor"]
 
 [workspace.package]
 version = "3.0.0-beta.1"
 edition = "2021"
 license-file = "../LICENSE.txt"
+
+# its part for macOS draws only what changed, see the top of src/backends/cg.rs there; the other systems are as they were
+[patch.crates-io]
+softbuffer = { path = "vendor/softbuffer" }
 
 [profile.dev]
 opt-level = 2

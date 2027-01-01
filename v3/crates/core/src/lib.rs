@@ -8,6 +8,7 @@ pub mod device;
 pub mod freeze;
 pub mod gesture;
 pub mod log;
+pub mod memory;
 pub mod ocr;
 pub mod paths;
 pub mod points;
@@ -25,7 +26,7 @@ pub use config::Config;
 pub use control::{lost, Control, Halt, Res};
 pub use imgproc::{Img, Rect};
 pub use stats::Stats;
-pub use vision::{Frame, Hit, Tpl, Vision};
+pub use vision::{EndButton, Frame, Hit, Tpl, Vision};
 
 pub type Pt = (i32, i32);
 /// x1, y1, x2, y2

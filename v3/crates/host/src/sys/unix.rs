@@ -92,13 +92,23 @@ pub fn spawn(mut c: Command) -> std::io::Result<u32> {
 }
 
 pub fn open(exe: &Path, args: &[String]) -> std::io::Result<()> {
-    let app = exe.extension().is_some_and(|e| e == "app");
-    let mut c = Command::new(if app { Path::new("/usr/bin/open") } else { exe });
-    if app {
-        c.arg(exe);
+    spawn(opener(exe, args)).map(|_| ())
+}
+
+/// An app of macOS is opened by `open`: behind the window that is in use (-g), and what comes after --args is for the app.
+/// Without --args `open` takes the options for its own, and nothing opens.
+fn opener(exe: &Path, args: &[String]) -> Command {
+    if exe.extension().is_none_or(|e| e != "app") {
+        let mut c = Command::new(exe);
+        c.args(args);
+        return c;
     }
-    c.args(args);
-    spawn(c).map(|_| ())
+    let mut c = Command::new("/usr/bin/open");
+    c.arg("-g").arg(exe);
+    if !args.is_empty() {
+        c.arg("--args").args(args);
+    }
+    c
 }
 
 pub fn installed_in(_names: &[&str]) -> Vec<PathBuf> {
@@ -114,6 +124,17 @@ pub fn set_listed_version(_root: &Path, _version: &str) {}
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn options_go_to_the_app() {
+        let line = |exe: &str, args: &[&str]| {
+            let args: Vec<String> = args.iter().map(|a| a.to_string()).collect();
+            format!("{:?}", opener(Path::new(exe), &args)).replace('"', "")
+        };
+        assert_eq!(line("/Applications/BlueStacks.app", &["--instance", "Pie64"]), "/usr/bin/open -g /Applications/BlueStacks.app --args --instance Pie64");
+        assert_eq!(line("/Applications/MuMuPlayer.app", &[]), "/usr/bin/open -g /Applications/MuMuPlayer.app");
+        assert_eq!(line("/usr/bin/waydroid", &["show-full-ui"]), "/usr/bin/waydroid show-full-ui");
+    }
 
     #[test]
     fn a_row_of_ps() {

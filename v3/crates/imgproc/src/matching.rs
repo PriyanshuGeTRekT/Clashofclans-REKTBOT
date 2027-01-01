@@ -19,11 +19,19 @@ pub(crate) fn fast_len(n: usize) -> usize {
     }).unwrap()
 }
 
+/// The length for the columns, which cost the most: a few more rows are worth it when they make a power of two, or three
+/// times one (1024 takes less than half the time of 900).
+fn column_len(n: usize) -> usize {
+    let two = n.next_power_of_two().max(2);
+    let three = if two >= 8 && two / 4 * 3 >= n { two / 4 * 3 } else { two };
+    if three * 5 <= n * 6 { three } else { fast_len(n) }
+}
+
 /// A picture prepared for looking for many templates: sums and transform are worked out once.
 pub struct Field {
     img: Img,
     /// sums over everything above and left, per channel, and of the squares
-    sums: Vec<Vec<u64>>,
+    sums: Vec<Vec<u32>>,
     squares: Vec<u64>,
     spectrum: OnceLock<Spectrum>,
 }
@@ -64,7 +72,8 @@ fn forward(rows: &[Vec<f32>], w: usize, h: usize) -> Vec<Complex<f32>> {
 impl Field {
     pub fn new(img: &Img) -> Field {
         let (w, h, c) = (img.w, img.h, img.c);
-        let mut sums = vec![vec![0u64; (w + 1) * (h + 1)]; c];
+        // the differences are right even where a sum of a huge picture wraps around
+        let mut sums = vec![vec![0u32; (w + 1) * (h + 1)]; c];
         let mut squares = vec![0u64; (w + 1) * (h + 1)];
         for y in 0..h {
             let row = img.row(y);
@@ -76,7 +85,7 @@ impl Field {
                     let v = row[x * c + ch] as u64;
                     s[ch] += v;
                     sq += v * v;
-                    sums[ch][i] = sums[ch][up] + s[ch];
+                    sums[ch][i] = sums[ch][up].wrapping_add(s[ch] as u32);
                 }
                 squares[i] = squares[up] + sq;
             }
@@ -93,12 +102,18 @@ impl Field {
         table[(y + h) * n + x + w] + table[y * n + x] - table[y * n + x + w] - table[(y + h) * n + x]
     }
 
+    /// Sum of one channel in a window, which has fewer than 16 million pixels.
+    fn sum(&self, table: &[u32], x: usize, y: usize, w: usize, h: usize) -> u32 {
+        let n = self.img.w + 1;
+        table[(y + h) * n + x + w].wrapping_add(table[y * n + x]).wrapping_sub(table[y * n + x + w]).wrapping_sub(table[(y + h) * n + x])
+    }
+
     fn spectrum(&self) -> &Spectrum {
         // Not get_or_init: this work runs on the shared threads, and one of them could pick up another search that waits
         // for this very spectrum. Working it out twice now and then is harmless, waiting for oneself is not.
         if self.spectrum.get().is_none() {
             let _ = self.spectrum.set({
-            let (w, h) = (fast_len(self.img.w), fast_len(self.img.h));
+            let (w, h) = (fast_len(self.img.w), column_len(self.img.h));
             let d = (0..self.img.c).map(|ch| {
                 let one = self.img.channel(ch);
                 let mean = one.mean() as f32;
@@ -128,21 +143,35 @@ impl Field {
         }
         let norm = norm.sqrt();
         let direct = (w * h) as f64 * area * c as f64;
-        let n = (fast_len(iw) * fast_len(ih)) as f64;
-        let ready = if self.spectrum.get().is_some() { 0.6 } else { 1.0 };
-        let top = if direct < 45.0 * n * n.log2() * (c as f64 + 1.0) / 2.0 * ready {
+        let n = (fast_len(iw) * column_len(ih)) as f64;
+        // Measured in processor time, not in time on the clock: adding up is easily shared by all cores, and looked good
+        // while it kept every one of them busy. The transform of the picture is needed once for all templates.
+        let limit = if self.spectrum.get().is_some() { 3.0 } else { 6.0 };
+        let top = if direct < limit * n * n.log2() * (c as f64 + 1.0) / 2.0 {
             self.direct(tpl, w, h, &means)
         } else {
             self.by_transform(tpl, w, h, &means)
         };
         let mut out = Map { w, h, d: top };
+        let n = iw + 1;
         out.d.par_chunks_exact_mut(w).with_min_len(64).enumerate().for_each(|(y, row)| {
-            for (x, v) in row.iter_mut().enumerate() {
-                let sq = self.window(&self.squares, x, y, tpl.w, tpl.h) as f64;
-                let mean = self.sums.iter().map(|s| {
-                    let s = self.window(s, x, y, tpl.w, tpl.h) as f64;
-                    s * s / area
-                }).sum::<f64>();
+            // the four corners of every window in this row, as slices of the same length: the compiler then takes
+            // several places at once
+            let corners = [(y + tpl.h) * n + tpl.w, y * n, y * n + tpl.w, (y + tpl.h) * n].map(|i| i..i + w);
+            let [p, q, r, s] = corners.clone().map(|i| &self.squares[i]);
+            let mut sq = vec![0f64; w];
+            for x in 0..w {
+                sq[x] = (p[x] + q[x] - r[x] - s[x]) as f64;
+            }
+            let mut mean = vec![0f64; w];
+            for table in &self.sums {
+                let [p, q, r, s] = corners.clone().map(|i| &table[i]);
+                for x in 0..w {
+                    let s = p[x].wrapping_add(q[x]).wrapping_sub(r[x]).wrapping_sub(s[x]) as f64;
+                    mean[x] += s * s / area;
+                }
+            }
+            for ((v, sq), mean) in row.iter_mut().zip(&sq).zip(&mean) {
                 let spread = (sq - mean).max(0.0);
                 let t = if spread <= (10.0 * f32::EPSILON as f64 * sq).min(0.5) { 0.0 } else { spread.sqrt() * norm };
                 *v = quotient(*v as f64, t);
@@ -163,7 +192,7 @@ impl Field {
                     let i = ((y + ty) * self.img.w + x) * c;
                     sum += dot(&self.img.d[i..i + n], &shifted[ty * n..(ty + 1) * n]) as i64;
                 }
-                let part: f64 = (0..c).map(|ch| self.window(&self.sums[ch], x, y, tpl.w, tpl.h) as f64 * (means[ch] - 128.0)).sum();
+                let part: f64 = (0..c).map(|ch| self.sum(&self.sums[ch], x, y, tpl.w, tpl.h) as f64 * (means[ch] - 128.0)).sum();
                 *v = (sum as f64 - part) as f32;
             }
         });
@@ -219,7 +248,34 @@ fn dot(a: &[u8], b: &[i16]) -> i32 {
     if std::is_x86_feature_detected!("avx2") {
         return unsafe { dot_avx2(a, b) };
     }
+    #[cfg(target_arch = "aarch64")]
+    return dot_neon(a, b);
+    #[allow(unreachable_code)]
     a.iter().zip(b).map(|(&x, &y)| x as i32 * y as i32).sum()
+}
+
+/// For Apple Silicon and other ARM processors: all of them have NEON.
+#[cfg(target_arch = "aarch64")]
+fn dot_neon(a: &[u8], b: &[i16]) -> i32 {
+    use std::arch::aarch64::*;
+    let n = a.len().min(b.len());
+    let (mut i, mut sum) = (0, 0);
+    // SAFETY: every read below ends before n, the length of the shorter one
+    unsafe {
+        let mut s = [vdupq_n_s32(0); 4];
+        while i + 16 <= n {
+            let x = vld1q_u8(a.as_ptr().add(i));
+            let (lo, hi) = (vreinterpretq_s16_u16(vmovl_u8(vget_low_u8(x))), vreinterpretq_s16_u16(vmovl_high_u8(x)));
+            let (y, z) = (vld1q_s16(b.as_ptr().add(i)), vld1q_s16(b.as_ptr().add(i + 8)));
+            s[0] = vmlal_s16(s[0], vget_low_s16(lo), vget_low_s16(y));
+            s[1] = vmlal_high_s16(s[1], lo, y);
+            s[2] = vmlal_s16(s[2], vget_low_s16(hi), vget_low_s16(z));
+            s[3] = vmlal_high_s16(s[3], hi, z);
+            i += 16;
+        }
+        sum += vaddvq_s32(vaddq_s32(vaddq_s32(s[0], s[1]), vaddq_s32(s[2], s[3])));
+    }
+    sum + (i..n).map(|i| a[i] as i32 * b[i] as i32).sum::<i32>()
 }
 
 #[cfg(target_arch = "x86_64")]
@@ -306,4 +362,25 @@ pub fn match_masked(img: &Img, tpl: &Img, mask: &Img) -> Map {
         }
     });
     out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn lengths_of_columns() {
+        assert_eq!([1, 90, 170, 200, 260, 450, 740, 900, 1000].map(column_len), [2, 96, 192, 200, 270, 512, 768, 1024, 1024]);
+        assert!((1..3000).all(|n| column_len(n) >= n && column_len(n) % 2 == 0));
+    }
+
+    #[test]
+    fn the_fast_sum_is_the_plain_sum() {
+        for n in [0, 1, 7, 15, 16, 17, 31, 48, 100, 333] {
+            let a: Vec<u8> = (0..n).map(|i| (i * 37 + 11) as u8).collect();
+            let b: Vec<i16> = (0..n).map(|i| (i as i16 * 53 % 256) - 128).collect();
+            assert_eq!(dot(&a, &b), a.iter().zip(&b).map(|(&x, &y)| x as i32 * y as i32).sum::<i32>(), "{n}");
+        }
+        assert_eq!(dot(&[255; 640], &[-128; 640]), -255 * 128 * 640);
+    }
 }

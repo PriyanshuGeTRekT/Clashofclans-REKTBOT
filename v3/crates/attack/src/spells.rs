@@ -113,13 +113,17 @@ impl Fight<'_> {
                 continue;
             }
             let n = self.copies(&look, c.at(), c.count);
-            if !c.known() {
+            let before = (!c.known()).then(|| self.same_place(bar, page, c.x)).flatten();
+            let name = before.unwrap_or_else(|| c.name.clone());
+            if let Some(s) = sums.iter_mut().find(|s| s.0 == name) {
+                s.2 += n; // the army's own and the Clan Castle's
+            } else if name != c.name {
+                sums.push((name, c.x, n));
+            } else if !c.known() {
                 let key = format!("spell_unknown@{page}:{}", c.x);
                 let before = self.spells.cast.get(&key).copied().unwrap_or(0);
                 self.spells.looks.entry(key).or_insert_with(|| f.crop((c.x - 67, 740, c.x + 33, 890)));
                 self.plan_spell("spell_unknown", n + before, Some((page, c.x)), None);
-            } else if let Some(s) = sums.iter_mut().find(|s| s.0 == c.name) {
-                s.2 += n; // the army's own and the Clan Castle's
             } else {
                 sums.push((c.name.clone(), c.x, n));
             }
@@ -129,6 +133,13 @@ impl Fight<'_> {
             let (before, own) = (self.spells.cast.get(&name).copied().unwrap_or(0), own.get(&name).copied().unwrap_or(0));
             self.plan_spell(&name, n + before - own, None, (own > 0).then_some(extra));
         }
+    }
+
+    /// The card that is chosen has a white frame and may match no picture then: it is the spell that was there before.
+    fn same_place(&self, bar: &Bar, page: usize, x: i32) -> Option<String> {
+        self.spells.places.iter().filter(|(_, p)| p.0 == page && (p.1 - x).abs() < 45)
+            .min_by_key(|(_, p)| (p.1 - x).abs()).map(|(n, _)| n.clone())
+            .filter(|n| !bar.cards.iter().any(|c| c.name == *n))
     }
 
     pub fn plan_page(&mut self, f: &Frame, bar: &Bar, page: usize) {
@@ -282,7 +293,9 @@ impl Fight<'_> {
             }
             let (f, bar) = (self.see()?, self.read()?);
             let look = Look::new(&f);
-            for card in bar.cards.iter().filter(|x: &&Card| x.is(&c.name)) {
+            let here = self.spells.places.get(&c.name).filter(|p| p.0 == page).map(|p| p.1);
+            let chosen = |x: &&Card| x.kind == Kind::Spell && !x.known() && here.is_some_and(|at| (at - x.x).abs() < 45);
+            for card in bar.cards.iter().filter(|x| x.is(&c.name)).chain(bar.cards.iter().filter(chosen)) {
                 let n = self.copies(&look, card.at(), card.count);
                 if n > 0 {
                     self.spells.places.insert(c.name.clone(), (page, card.x));
