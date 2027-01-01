@@ -14,6 +14,7 @@ The program is written new in Rust, and so is its window: no Python, no browser 
 - **A new window**, drawn by the program itself on Windows, macOS and Linux. It has five pages: Home, Jobs, Accounts, Activity and Settings. It shows what most people need; the **Advanced** switch shows every option. Light, dark and high contrast, text up to 150 %, 24 languages that change at once.
 - **Check everything** tests the emulator, the game, the screen size and the language, and says what to do about each.
 - The program keeps working from an icon near the clock when the window is closed.
+- **Control it from anywhere**: connect the bot to your free account on [clashrektbot.com](https://clashrektbot.com) (Settings) to see what it does, start, pause or stop it and switch jobs from any phone or computer. Nothing is sent there until you connect it, and you can switch the control off or disconnect at any time.
 - **Save power** looks at the screen less often where nothing is urgent.
 - The page for the phone shows the same pages as the window.
 - **Only attacks** changes between accounts when that is switched on.

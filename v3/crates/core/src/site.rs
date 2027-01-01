@@ -1,7 +1,7 @@
 //! The website of the project: downloads, guides, and the panel people watch and control their bots with.
 
-/// None until the website is online: until then nothing in the program mentions it or talks to it.
-const ADDRESS: Option<&str> = None;
+/// With None nothing in the program mentions the website or talks to it.
+const ADDRESS: Option<&str> = Some("https://clashrektbot.com");
 
 /// Without a slash at the end. CRB_SITE is for tests with a copy of the website on this computer.
 pub fn address() -> Option<String> {
