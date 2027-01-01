@@ -180,7 +180,7 @@ function sub() {
   return t(PHASE[S.phase][1]);
 }
 const elapsed = () => { const s = S.stats; return Math.max(0, (s.paused_since || now()) - s.started - s.paused_total); };
-const gain = (res, v) => { const h = Math.max(elapsed() / 3600, 1 / 60); const name = T({ gold: 'Gold', elixir: 'Elixir', dark: 'Dark elixir' }[res]); return `<div><dt aria-label="${name}">${RES[res]}</dt><dd class="num">${n(v)}</dd><small class="num">${v ? T('{0} an hour', short(Math.round(v / h))) : name}</small></div>`; };
+const gain = (res, v) => { const h = Math.max(elapsed() / 3600, 1 / 60); const name = T({ gold: 'Gold', elixir: 'Elixir', dark: 'Dark elixir' }[res]); return `<div><dt aria-label="${name}">${RES[res]}</dt><dd class="num">${v >= 1e7 && root.classList.contains('small') ? short(v) : n(v)}</dd><small class="num">${v ? T('{0} an hour', short(Math.round(v / h))) : name}</small></div>`; };
 const stars = k => `<span class="stars" role="img" aria-label="${T('{0} stars', k)}">${[1, 2, 3].map(i => RES.star.replace('<svg', `<svg class="${i <= k ? 'got' : ''}"`)).join('')}</span>`;
 const loot = l => `<span class="loot num">${['gold', 'elixir', 'dark'].map((r, i) => `<span>${RES[r]}${short(l[i])}</span>`).join('')}</span>`;
 const battle = b => `<li>${stars(b.stars)}<div>${loot(b.won)}<span class="soft small">${esc([b.townhall ? t('Town Hall {0}', b.townhall) : '', b.kind === 'ranked' ? t('Ranked battle') : b.kind === 'war' ? t('War attack') : '', b.account].filter(Boolean).join(' · '))}</span></div><span class="end small">${esc(ago(b.at))}</span></li>`;
