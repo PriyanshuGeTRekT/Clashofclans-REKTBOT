@@ -6,7 +6,7 @@ Under *Fixed*, an entry usually names the problem that was fixed. The newest ver
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
-## [Unreleased]
+## [3.0.3] - 2027-01-02
 
 ### Added
 - **A strip at the top of the window and of the phone page** with the ways to support the project: [Buy Me a Coffee](https://buymeacoffee.com/priyanshupa) and [other ways to help](https://clashrektbot.com/support). The bot stays free.
@@ -555,6 +555,7 @@ Choosing upgrades and wall levels, waves, Town Hall counts and the narrow menu s
 - Installers for Windows, macOS and Linux.
 - More reliable: reconnects when the emulator drops, restarts a frozen emulator, Stop is instant and safe.
 
+[3.0.3]: https://github.com/PriyanshuGeTRekT/Clashofclans-REKTBOT/releases/tag/v3.0.3
 [3.0.2]: https://github.com/PriyanshuGeTRekT/Clashofclans-REKTBOT/releases/tag/v3.0.2
 [3.0.1]: https://github.com/PriyanshuGeTRekT/Clashofclans-REKTBOT/releases/tag/v3.0.1
 [3.0.0]: https://github.com/PriyanshuGeTRekT/Clashofclans-REKTBOT/releases/tag/v3.0.0
