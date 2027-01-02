@@ -595,6 +595,8 @@
  "Tell us": "Napisz do nas",
  "Template-match score needed to find this account's card on the Supercell ID profile screen when switching.": "Wynik dopasowania wzorca potrzebny, by przy przełączaniu znaleźć kartę tego konta na ekranie profili Supercell ID.",
  "Tesseract is missing. Some jobs can't read numbers and names without it.": "Brakuje Tesseract. Bez niego niektóre zadania nie odczytają liczb i nazw.",
+ "Tesseract is missing. Some jobs can't read numbers and names without it. Open Terminal and enter: {0}": "Brakuje Tesseract. Bez niego niektóre zadania nie odczytają liczb i nazw. Otwórz Terminal i wpisz: {0}",
+ "The browser did not open. The address is in the log.": "Przeglądarka się nie otworzyła. Adres jest w dzienniku.",
  "Text reader": "Czytnik tekstu",
  "Text size": "Rozmiar tekstu",
  "Thank you. Your report has the number {0}.": "Dziękujemy. Twoje zgłoszenie ma numer {0}.",

@@ -545,7 +545,11 @@ pub fn check(app: &Arc<App>) -> Value {
             "The bot does not see the village. Open the home village, close every window in the game and check that the game is in English." }, &[], ""));
     }
     if !core3::ocr::program().is_some() {
-        list.push(line("Text reader", false, "Tesseract is missing. Some jobs can't read numbers and names without it.", &[], ""));
+        // the Windows installer brings it; elsewhere it is one command
+        let command = if cfg!(target_os = "macos") { "brew install tesseract" } else if std::path::Path::new("/usr/bin/pacman").exists() { "sudo pacman -S tesseract tesseract-data-eng" } else { "sudo apt install tesseract-ocr" };
+        let text = if cfg!(windows) { "Tesseract is missing. Some jobs can't read numbers and names without it." } else {
+            "Tesseract is missing. Some jobs can't read numbers and names without it. Open Terminal and enter: {0}" };
+        list.push(line("Text reader", false, text, &[command], "reader"));
     }
     list.into()
 }

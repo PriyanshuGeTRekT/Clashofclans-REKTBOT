@@ -329,8 +329,9 @@ fn the_website() {
     t.save("site-off");
     act(&t, "site", "connect");
     assert_eq!(asked(&t, "site"), json!({ "do": "connect" }));
-    tell(json!({ "state": "waiting", "code": "BCDF-2345", "url": "https://example.com/link", "account": null, "control": true, "spend": false, "note": "" }));
+    tell(json!({ "state": "waiting", "code": "BCDF-2345", "url": "https://example.com/link?code=BCDF2345", "account": null, "control": true, "spend": false, "note": "" }));
     assert_eq!((app(&t).get_site_code().as_str(), app(&t).get_site_note().as_str()), ("BCDF-2345", ""));
+    assert_eq!(app(&t).get_site_page(), "https://example.com/link"); // for when no browser opens
     act(&t, "copycode", "");
     assert_eq!(common::CLIPBOARD.with(|c| c.borrow().clone()), "BCDF-2345");
     act(&t, "open", "site");

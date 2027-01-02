@@ -23,7 +23,7 @@ chrono = { version = "0.4", default-features = false, features = ["clock"] }
 base64 = "0.23"
 regex-lite = "0.1"
 getrandom = "0.4"
-open = "5"
+open = { version = "5", features = ["shellexecute-on-windows"] } # otherwise it starts PowerShell on Windows, and nobody hears when that fails
 sys-locale = "0.3"
 rfd = { version = "0.18", default-features = false, features = ["xdg-portal"] }
 

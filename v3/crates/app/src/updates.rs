@@ -115,7 +115,7 @@ pub fn undo(app: &Arc<App>) -> Result<(), String> {
 pub fn install(app: &Arc<App>) -> Result<(), String> {
     let found = FOUND.lock().unwrap().clone().ok_or("Look for updates first.")?;
     if matches!(found.way, Way::ByHand(_)) {
-        return open::that_detached(&found.page).map_err(|e| e.to_string());
+        return crate::api::go(&found.page, false).map(|_| ());
     }
     if BUSY.swap(true, SeqCst) {
         return Ok(());

@@ -425,7 +425,7 @@ const DO = {
   check: async () => { U.checks = [{ name: 'Looking…', ok: null }]; show(); try { U.checks = await ask('check'); } catch (e) { U.checks = null; fail(e); } show(); },
   find: async () => { toast(t('Looking…')); try { U.found = await ask('find'); } catch (e) { fail(e); } show(); },
   use: async v => { const d = JSON.parse(v); U.found = null; await save({ EMULATOR_SELECTION: d.kind || 'other', EMULATOR_IP: d.host, EMULATOR_PORT: String(d.port) }); DO.check(); },
-  fix: v => ask('fix', { what: v }).then(() => DO.check()).catch(fail),
+  fix: v => ask('fix', { what: v }).then(r => r?.url ? window.open(r.url, '_blank', 'noopener') : DO.check()).catch(fail),
   answer: v => ask('answer', { yes: !!v }).catch(fail),
   undo: () => sure('Back to the version before?', 'Your settings and accounts stay as they are. The program closes and opens again.', 'Go back', () => ask('undo').catch(fail)),
   update: () => ask('update').catch(fail), later: () => { S.update.hidden = true; show(); },

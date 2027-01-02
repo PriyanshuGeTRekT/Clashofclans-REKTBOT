@@ -595,6 +595,8 @@
  "Tell us": "Beri tahu kami",
  "Template-match score needed to find this account's card on the Supercell ID profile screen when switching.": "Skor pencocokan templat yang dibutuhkan untuk menemukan kartu akun ini di layar profil Supercell ID saat berganti akun.",
  "Tesseract is missing. Some jobs can't read numbers and names without it.": "Tesseract tidak ada. Beberapa tugas tidak bisa membaca angka dan nama tanpanya.",
+ "Tesseract is missing. Some jobs can't read numbers and names without it. Open Terminal and enter: {0}": "Tesseract tidak ada. Beberapa tugas tidak bisa membaca angka dan nama tanpanya. Buka Terminal dan ketik: {0}",
+ "The browser did not open. The address is in the log.": "Peramban tidak terbuka. Alamatnya ada di log.",
  "Text reader": "Pembaca teks",
  "Text size": "Ukuran teks",
  "Thank you. Your report has the number {0}.": "Terima kasih. Laporanmu bernomor {0}.",

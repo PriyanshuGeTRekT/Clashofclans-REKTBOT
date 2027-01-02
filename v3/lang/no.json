@@ -595,6 +595,8 @@
  "Tell us": "Fortell oss",
  "Template-match score needed to find this account's card on the Supercell ID profile screen when switching.": "Poengsummen malgjenkjenningen må nå for å finne kortet til denne kontoen på profilskjermen for Supercell ID ved bytte.",
  "Tesseract is missing. Some jobs can't read numbers and names without it.": "Tesseract mangler. Noen jobber kan ikke lese tall og navn uten det.",
+ "Tesseract is missing. Some jobs can't read numbers and names without it. Open Terminal and enter: {0}": "Tesseract mangler. Noen jobber kan ikke lese tall og navn uten det. Åpne Terminal og skriv: {0}",
+ "The browser did not open. The address is in the log.": "Nettleseren åpnet seg ikke. Adressen står i loggen.",
  "Text reader": "Tekstleser",
  "Text size": "Tekststørrelse",
  "Thank you. Your report has the number {0}.": "Takk. Meldingen din har nummer {0}.",

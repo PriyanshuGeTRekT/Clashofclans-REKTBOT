@@ -551,6 +551,7 @@ impl View {
         let (a, v) = (self.ui.global::<App>(), &d.s["site"]);
         let state = v["state"].as_str().unwrap_or_default();
         a.set_site_code(s(&v["code"]));
+        a.set_site_page(v["url"].as_str().unwrap_or_default().split('?').next().unwrap_or_default().into());
         a.set_site_note(v["note"].as_str().filter(|n| !n.is_empty()).map_or(String::new(), |n| d.t(n)).into());
         let who = v["account"].as_str().unwrap_or_default();
         let (title, text) = match state {

@@ -595,6 +595,8 @@
  "Tell us": "हमें बताएँ",
  "Template-match score needed to find this account's card on the Supercell ID profile screen when switching.": "अकाउंट बदलते समय Supercell ID प्रोफ़ाइल स्क्रीन पर इस अकाउंट का कार्ड ढूँढने के लिए ज़रूरी टेम्पलेट-मिलान स्कोर।",
  "Tesseract is missing. Some jobs can't read numbers and names without it.": "Tesseract गायब है। इसके बिना कुछ काम नंबर और नाम नहीं पढ़ सकते।",
+ "Tesseract is missing. Some jobs can't read numbers and names without it. Open Terminal and enter: {0}": "Tesseract गायब है। इसके बिना कुछ काम नंबर और नाम नहीं पढ़ सकते। Terminal खोलें और लिखें: {0}",
+ "The browser did not open. The address is in the log.": "ब्राउज़र नहीं खुला। पता लॉग में है।",
  "Text reader": "टेक्स्ट रीडर",
  "Text size": "टेक्स्ट का आकार",
  "Thank you. Your report has the number {0}.": "धन्यवाद। आपकी रिपोर्ट का नंबर {0} है।",

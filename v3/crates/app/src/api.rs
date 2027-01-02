@@ -1,6 +1,6 @@
 //! What the page can ask for. The same for the window and for a browser, except what only makes sense at the computer.
 use crate::{accounts, app::App, autostart, lists, run, words};
-use core3::{config, log, paths};
+use core3::{config, log, paths, say};
 use host::devices;
 use serde_json::{json, Map, Value};
 use std::sync::Arc;
@@ -105,7 +105,7 @@ pub fn ask(app: &Arc<App>, what: &str, body: &Value, from: From) -> Answer {
             app.changed();
             Ok(list)
         }
-        "fix" => fix(app, text("what")),
+        "fix" => fix(app, text("what"), web),
         "forgetzoom" => {
             let _ = std::fs::remove_file(paths::data("logs/zoom_calibration.json"));
             Ok(Value::Null)
@@ -210,8 +210,10 @@ pub fn took_effect(app: &Arc<App>, account: Option<&str>) {
     app.changed();
 }
 
-fn fix(app: &Arc<App>, what: &str) -> Answer {
+fn fix(app: &Arc<App>, what: &str, web: bool) -> Answer {
     match what {
+        // where the text reader comes from stands in the guide of this system
+        "reader" => return go(&reader_guide(), web),
         "emulator" => run::open_emulator(app)?,
         "screen" => run::fix_screen(app)?,
         "game" => run::open_game(app)?,
@@ -228,12 +230,20 @@ const PLACES: &[(&str, &str)] = &[
     ("releases", "https://github.com/PriyanshuGeTRekT/Clashofclans-REKTBOT/releases"),
 ];
 
+fn reader_guide() -> String {
+    let page = if cfg!(windows) { "not-working" } else if cfg!(target_os = "macos") { "mac#account-names" } else { "linux" };
+    core3::site::address().map_or(PLACES[0].1.to_string(), |site| format!("{site}/guides/{page}"))
+}
+
 /// A page in the browser: here, or in the one that asks.
-fn go(url: &str, web: bool) -> Answer {
+pub(crate) fn go(url: &str, web: bool) -> Answer {
     if web {
         return Ok(json!({ "url": url }));
     }
-    open::that_detached(url).map(|_| Value::Null).map_err(|e| e.to_string())
+    open::that_detached(url).map(|_| Value::Null).map_err(|e| {
+        say!("[WINDOW] The browser did not open ({e}). The address: {url}");
+        "The browser did not open. The address is in the log.".to_string()
+    })
 }
 
 fn open(what: &str, web: bool) -> Answer {

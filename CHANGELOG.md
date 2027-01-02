@@ -6,6 +6,15 @@ Under *Fixed*, an entry usually names the problem that was fixed. The newest ver
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [Unreleased]
+
+### Fixed
+- **Windows: links that did not open**, for example "Open the website" when connecting the bot. They were started through PowerShell, and when that failed, nothing was said. Windows opens them directly now, and when no browser opens, the bot says so and writes the address to the log.
+
+### Improved
+- **Connecting to the website** shows the address of the page below the code, to copy it into any browser.
+- **Text reader missing (Mac and Linux):** the check shows the command that installs it, and "Fix it" opens the guide.
+
 ## [3.0.1] - 2027-01-02
 
 ### Fixed

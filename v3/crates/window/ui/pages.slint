@@ -411,6 +411,7 @@ component SitePart inherits Group {
         padding-top: 0.7rem; padding-bottom: 0.7rem; spacing: 0.7rem;
         Para { text: App.site-text; }
         Txt { text: App.site-code; font-size: 2.6rem; font-weight: 600; letter-spacing: 0.25rem; color: Ui.lamp-ink; }
+        if App.site-page != "": Field { value: App.site-page; label: Ui.tr("Open the website"); fixed: true; bare: true; }
         FlexboxLayout {
             flex-direction: Ui.row; flex-wrap: wrap; spacing: 0.6rem;
             Btn { kind: "main"; text: Ui.tr("Open the website"); clicked => { App.act("open", "site"); } }

@@ -595,6 +595,8 @@
  "Tell us": "บอกเรา",
  "Template-match score needed to find this account's card on the Supercell ID profile screen when switching.": "คะแนนจับคู่แม่แบบที่ต้องได้เพื่อหาการ์ดของบัญชีนี้บนหน้าจอโปรไฟล์ Supercell ID ตอนสลับ",
  "Tesseract is missing. Some jobs can't read numbers and names without it.": "ไม่พบ Tesseract ถ้าไม่มี บางงานจะอ่านตัวเลขและชื่อไม่ได้",
+ "Tesseract is missing. Some jobs can't read numbers and names without it. Open Terminal and enter: {0}": "ไม่พบ Tesseract ถ้าไม่มี บางงานจะอ่านตัวเลขและชื่อไม่ได้ เปิด Terminal แล้วพิมพ์: {0}",
+ "The browser did not open. The address is in the log.": "เบราว์เซอร์ไม่เปิด ที่อยู่อยู่ในบันทึก",
  "Text reader": "ตัวอ่านข้อความ",
  "Text size": "ขนาดตัวอักษร",
  "Thank you. Your report has the number {0}.": "ขอบคุณ รายงานของคุณหมายเลข {0}",

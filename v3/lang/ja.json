@@ -595,6 +595,8 @@
  "Tell us": "お知らせください",
  "Template-match score needed to find this account's card on the Supercell ID profile screen when switching.": "切り替え時に Supercell ID のプロファイル画面でこのアカウントのカードを見つけるのに必要なテンプレート一致スコアです。",
  "Tesseract is missing. Some jobs can't read numbers and names without it.": "Tesseract がありません。ないと一部の作業で数字や名前を読み取れません。",
+ "Tesseract is missing. Some jobs can't read numbers and names without it. Open Terminal and enter: {0}": "Tesseract がありません。ないと一部の作業で数字や名前を読み取れません。ターミナルを開いて入力してください: {0}",
+ "The browser did not open. The address is in the log.": "ブラウザが開きませんでした。アドレスはログにあります。",
  "Text reader": "文字読み取り",
  "Text size": "文字サイズ",
  "Thank you. Your report has the number {0}.": "ありがとうございます。報告の番号は {0} です。",

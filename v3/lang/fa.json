@@ -595,6 +595,8 @@
  "Tell us": "به ما بگو",
  "Template-match score needed to find this account's card on the Supercell ID profile screen when switching.": "امتیاز تطبیق الگو که برای پیدا کردن کارت این حساب در صفحه پروفایل Supercell ID هنگام تعویض لازم است.",
  "Tesseract is missing. Some jobs can't read numbers and names without it.": "Tesseract وجود ندارد. بعضی کارها بدون آن نمی‌توانند عددها و نام‌ها را بخوانند.",
+ "Tesseract is missing. Some jobs can't read numbers and names without it. Open Terminal and enter: {0}": "Tesseract وجود ندارد. بعضی کارها بدون آن نمی‌توانند عددها و نام‌ها را بخوانند. Terminal را باز کنید و بنویسید: {0}",
+ "The browser did not open. The address is in the log.": "مرورگر باز نشد. نشانی در گزارش است.",
  "Text reader": "متن‌خوان",
  "Text size": "اندازه متن",
  "Thank you. Your report has the number {0}.": "ممنون. شمارهٔ گزارش تو {0} است.",

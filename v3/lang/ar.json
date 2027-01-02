@@ -595,6 +595,8 @@
  "Tell us": "أخبرنا",
  "Template-match score needed to find this account's card on the Supercell ID profile screen when switching.": "درجة مطابقة القالب اللازمة للعثور على بطاقة هذا الحساب في شاشة ملفات Supercell ID عند التبديل.",
  "Tesseract is missing. Some jobs can't read numbers and names without it.": "Tesseract مفقود. بعض المهام لا تستطيع قراءة الأرقام والأسماء بدونه.",
+ "Tesseract is missing. Some jobs can't read numbers and names without it. Open Terminal and enter: {0}": "Tesseract مفقود. بعض المهام لا تستطيع قراءة الأرقام والأسماء بدونه. افتح Terminal واكتب: {0}",
+ "The browser did not open. The address is in the log.": "لم يُفتح المتصفح. العنوان موجود في السجل.",
  "Text reader": "قارئ النصوص",
  "Text size": "حجم النص",
  "Thank you. Your report has the number {0}.": "شكرًا لك. رقم بلاغك هو {0}.",
