@@ -257,6 +257,7 @@ mod tests {
     #[test]
     fn a_report_arrives() {
         use std::io::{Read, Write};
+        core3::testing::use_repo();
         let app = App::new();
         core3::say!("something happened in /Users/someone/x");
         assert!(ask(&app, &json!({ "do": "look" }), true).unwrap()["pictures"].is_array());

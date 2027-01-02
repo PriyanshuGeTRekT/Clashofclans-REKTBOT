@@ -279,7 +279,8 @@ fn open(what: &str, web: bool) -> Answer {
 mod tests {
     use super::*;
 
-    /// The settings are one file: tests that change them take turns.
+    /// The settings are one file: tests that change them take turns. Their folder is chosen first, or another test
+    /// chooses it in the middle.
     static ONE: std::sync::Mutex<()> = std::sync::Mutex::new(());
 
     #[test]
@@ -295,6 +296,7 @@ mod tests {
     #[test]
     fn a_job_that_is_switched_off_is_not_the_only_one() {
         let _one = ONE.lock();
+        core3::testing::use_repo();
         let app = App::new();
         let set = |v: Value| ask(&app, "set", &json!({ "values": v }), From::Window).unwrap()["values"].clone();
         for (job, only) in [("BB_ATTACKS_ENABLED", "BB_ONLY"), ("DONATE_ENABLED", "DONATE_ONLY"), ("CLAN_GAMES", "CG_ONLY")] {
@@ -309,6 +311,7 @@ mod tests {
     #[test]
     fn what_the_window_offers_can_be_saved() {
         let _one = ONE.lock();
+        core3::testing::use_repo();
         let app = App::new();
         let hello = ask(&app, "hello", &json!({}), From::Window).unwrap();
         let mut d = ::window::data::Data {
