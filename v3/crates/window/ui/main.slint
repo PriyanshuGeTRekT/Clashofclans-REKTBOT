@@ -177,6 +177,54 @@ component Dialog {
     }
 }
 
+/// The bot is free: the strip over every page that says how to help it. What has no room is left out, the button last.
+component Help {
+    property <length> gap: 1.1rem;
+    property <length> must: coffee.width + 2rem;
+    property <bool> more: root.must + other.preferred-width + root.gap < root.width;
+    property <length> with-more: root.must + (root.more ? other.preferred-width + root.gap : 0px);
+    property <bool> short: root.with-more + free.preferred-width + root.gap < root.width;
+    property <bool> long: root.with-more + free.preferred-width + why.preferred-width + 0.35rem + root.gap < root.width;
+    property <length> words: root.long ? free.preferred-width + why.preferred-width + 0.35rem + root.gap : root.short ? free.preferred-width + root.gap : 0px;
+    property <length> all: root.words + coffee.width + (root.more ? root.gap + other.preferred-width : 0px);
+    property <length> from: (root.width - root.all) / 2;
+    property <color> ink: Ui.contrast ? #000 : #12251b;
+    // the place of a part that starts so far from the beginning of the line
+    pure function at(start: length, wide: length) -> length { return Ui.rtl ? root.width - root.from - start - wide : root.from + start; }
+    height: 2.5rem;
+    Rectangle { background: Ui.lamp; }
+    free := Txt { visible: root.short; x: root.at(0px, self.width); width: self.preferred-width; height: 100%; text: Ui.tr("The bot is free."); color: root.ink; font-weight: 600; }
+    why := Txt { visible: root.long; x: root.at(free.width + 0.35rem, self.width); width: self.preferred-width; height: 100%; text: Ui.tr("If it helps you, you can help it too."); color: root.ink; }
+    coffee := Rectangle {
+        accessible-role: button;
+        accessible-label: Ui.tr("Buy me a coffee");
+        accessible-action-default => { App.act("open", "coffee"); }
+        x: root.at(root.words, self.width);
+        y: (parent.height - self.height) / 2;
+        width: name.preferred-width + 3.5rem;
+        height: 1.9rem;
+        border-radius: 6px;
+        background: press.hover ? (Ui.contrast ? #333 : #24453a) : root.ink;
+        animate background { duration: Ui.quick; }
+        Icon { x: Ui.rtl ? parent.width - self.width - 0.9rem : 0.9rem; y: (parent.height - self.height) / 2; name: "cup"; tint: #fff; size: 1.2rem; }
+        name := Txt { x: Ui.rtl ? 0.9rem : 2.6rem; width: self.preferred-width; height: 100%; text: Ui.tr("Buy me a coffee"); color: #fff; font-weight: 600; accessible-role: none; }
+        press := Press { width: 100%; height: 100%; ring: root.ink; clicked => { App.act("open", "coffee"); } }
+    }
+    other := Txt {
+        visible: root.more;
+        accessible-role: button;
+        accessible-label: self.text;
+        accessible-action-default => { App.act("open", "support"); }
+        x: root.at(root.words + coffee.width + root.gap, self.width);
+        y: (parent.height - self.height) / 2;
+        width: self.preferred-width;
+        height: 1.7rem;
+        text: Ui.tr("Other ways to help"); color: root.ink; font-weight: 600;
+        Rectangle { y: parent.height - 3.5px; height: 1.5px; background: root.ink; opacity: ways.hover ? 1 : 0.6; }
+        ways := Press { width: 100%; height: 100%; radius: 4px; tab: root.more; ring: root.ink; clicked => { App.act("open", "support"); } }
+    }
+}
+
 export component Main inherits Window {
     in property <string> font;
     callback resized();
@@ -204,17 +252,23 @@ export component Main inherits Window {
     keys := FocusScope {
         focus-on-tab-navigation: false;
         key-pressed(e) => { return root.key(e.text, e.modifiers.control) ? accept : reject; }
-        if App.page == "welcome": Welcome { width: 100%; height: 100%; }
-        if App.page == "home": Home { width: 100%; height: 100%; bar: 3.75rem; }
-        if App.page != "home" && App.page != "welcome": Rectangle {
-            y: 3.75rem;
+        Rectangle {
+            y: help.height;
             height: parent.height - self.y;
-            if App.page == "jobs": Jobs { width: 100%; height: 100%; }
-            if App.page == "accounts": Accounts { width: 100%; height: 100%; }
-            if App.page == "activity": Activity { width: 100%; height: 100%; }
-            if App.page == "settings": Settings { width: 100%; height: 100%; }
+            if App.page == "welcome": Welcome { width: 100%; height: 100%; }
+            if App.page == "home": Home { width: 100%; height: 100%; bar: 3.75rem; }
+            if App.page != "home" && App.page != "welcome": Rectangle {
+                y: 3.75rem;
+                height: parent.height - self.y;
+                if App.page == "jobs": Jobs { width: 100%; height: 100%; }
+                if App.page == "accounts": Accounts { width: 100%; height: 100%; }
+                if App.page == "activity": Activity { width: 100%; height: 100%; }
+                if App.page == "settings": Settings { width: 100%; height: 100%; }
+            }
+            if App.page != "welcome": Bar { y: 0; width: 100%; }
         }
-        if App.page != "welcome": Bar { y: 0; width: 100%; }
+        // last, so that Tab comes to the page first
+        help := Help { y: 0; width: 100%; }
     }
     if App.dialog != "": Dialog { width: 100%; height: 100%; }
     if App.toast != "": Rectangle {

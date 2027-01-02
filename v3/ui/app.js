@@ -317,6 +317,7 @@ pages.welcome = () => {
 // ------------------------------------------------------------------ frame of the page
 const NAV = [['home', 'home', 'Village'], ['jobs', 'list', 'Jobs'], ['accounts', 'people', 'Accounts'], ['activity', 'pulse', 'History'], ['settings', 'gear', 'Settings']];
 function nav() {
+  $('#help').innerHTML = `<span><b>${T('The bot is free.')}</b> <i>${T('If it helps you, you can help it too.')}</i></span><button class="coffee" data-do="open" data-v="coffee">${icon('cup')}${T('Buy me a coffee')}</button><button class="ways" data-do="open" data-v="support">${T('Other ways to help')}</button>`;
   $('#nav').hidden = U.page === 'welcome'; root.classList.toggle('first', U.page === 'welcome');
   $('#nav').innerHTML = `<div class="brand"><img src="logo.svg" alt="Clash Rekt Bot"></div>${NAV.map(([k, i, s]) => `<button class="nav" data-do="go" data-v="${k}" ${U.page === k ? 'aria-current="page"' : ''}>${icon(i)}<span>${T(s)}</span>${k === 'home' && S.phase === 'problem' || k === 'settings' && S.update?.version ? '<i class="dot"></i>' : ''}</button>`).join('')}<div class="grow"></div>
   <div class="navend">${U.page !== 'home' ? `<button class="btn" data-do="${active() ? 'stop' : 'start'}">${icon(active() ? 'stop' : 'play')}${T(active() ? 'Stop' : 'Start')}</button>` : ''}</div>`;

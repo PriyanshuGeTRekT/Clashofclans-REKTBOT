@@ -69,6 +69,7 @@ export component Press {
     in property <int> layer;
     in property <length> radius: 6px;
     in property <bool> tab: true;
+    in property <color> ring: Ui.focus;
     /// Keeps the keyboard focus although the page beside it changes.
     in property <bool> stay;
     out property <bool> hover: ta.has-hover;
@@ -101,7 +102,7 @@ export component Press {
         height: parent.height + 6px;
         border-radius: root.radius + 3px;
         border-width: 2.5px;
-        border-color: Ui.focus;
+        border-color: root.ring;
     }
 }
 

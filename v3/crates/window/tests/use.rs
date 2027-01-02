@@ -85,7 +85,7 @@ fn a_number_is_typed_with_the_keyboard() {
     act(&t, "job", "ranked");
     t.picture();
     t.settle();
-    t.click(1045.0, 30.0);
+    t.click(1045.0, 70.0);
     assert_eq!(asked(&t, "set")["values"], json!({ "ATTACK_MIN_GOLD": 333 }));
     assert_eq!(count(&t, "set"), 2);
     // the keys of the window work again
@@ -95,7 +95,7 @@ fn a_number_is_typed_with_the_keyboard() {
 
 /// The line of "Minimum gold": where a click changes the focus border.
 fn find_field(t: &Test) -> f32 {
-    (664..712).step_by(4).map(|y| y as f32).find(|y| {
+    (704..752).step_by(4).map(|y| y as f32).find(|y| {
         let before = t.picture();
         t.click(1085.0, *y);
         t.picture().d != before.d
@@ -358,22 +358,22 @@ fn lists_open_and_choose_with_the_mouse() {
     t.ctrl("2");
     act(&t, "focus", "farm");
     // "Only attacks" is the second of five entries
-    t.click(120.0, 98.0);
+    t.click(120.0, 138.0);
     assert_eq!((app(&t).get_choices().row_count(), app(&t).get_choice()), (5, 1));
     t.save("use-list-focus");
-    t.click(100.0, 145.0);
+    t.click(100.0, 185.0);
     assert_eq!(app(&t).get_focus(), "Everything");
     assert_eq!(asked(&t, "set")["values"]["HOME_ATTACK_ONLY"], false);
     // the button beside the hint does the same
     act(&t, "focus", "builder");
-    let y = (190..260).step_by(6).map(|y| y as f32).find(|y| { t.click(80.0, *y); app(&t).get_focus() == "Everything" });
+    let y = (230..300).step_by(6).map(|y| y as f32).find(|y| { t.click(80.0, *y); app(&t).get_focus() == "Everything" });
     assert!(y.is_some(), "the way back to Everything");
     // the settings of one account
-    t.click(300.0, 98.0);
-    t.click(300.0, 256.0);
+    t.click(300.0, 138.0);
+    t.click(300.0, 296.0);
     assert_eq!(app(&t).get_account(), "Mini");
-    t.click(300.0, 98.0);
-    t.click(300.0, 145.0);
+    t.click(300.0, 138.0);
+    t.click(300.0, 185.0);
     assert_eq!(app(&t).get_account(), "");
 }
 
@@ -382,16 +382,16 @@ fn lists_open_and_choose_with_the_mouse() {
 fn a_list_in_a_line() {
     let t = open(&Look::default());
     t.ctrl("2");
-    t.click(1065.0, 620.0);
-    t.click(1065.0, 683.0);
+    t.click(1065.0, 660.0);
+    t.click(1065.0, 723.0);
     assert_eq!(asked(&t, "set")["values"], json!({ "SELECTED_ARMY_SLOT": 4 }));
     assert_eq!(row(&t, "SELECTED_ARMY_SLOT").text, "Saved army 5");
-    t.click(1065.0, 620.0);
+    t.click(1065.0, 660.0);
     t.key(Key::DownArrow);
     t.key(Key::Return);
     let now = asked(&t, "set")["values"]["SELECTED_ARMY_SLOT"].as_i64().unwrap();
     assert_ne!(now, 4, "the keyboard chooses too");
-    t.click(1065.0, 620.0);
+    t.click(1065.0, 660.0);
     let before = count(&t, "set");
     t.key(Key::Escape);
     assert_eq!(count(&t, "set"), before, "Esc changes nothing");
@@ -436,7 +436,7 @@ fn the_look_is_chosen_with_the_mouse() {
         app(&t).invoke_options(key.into());
         let want: Vec<_> = app(&t).get_choices().iter().collect();
         app(&t).invoke_options("filter".into());
-        let y = (100..1600).step_by(12).map(|y| y as f32).find(|y| {
+        let y = (140..1640).step_by(12).map(|y| y as f32).find(|y| {
             t.click(1100.0, *y);
             let open = app(&t).get_choices().iter().collect::<Vec<_>>() == want;
             if !open { t.key(Key::Escape); }
@@ -456,7 +456,7 @@ fn the_look_is_chosen_with_the_mouse() {
 fn the_search_field_keeps_its_height() {
     let t = open(&Look { advanced: true, ..Default::default() });
     t.ctrl("2");
-    let y = 300;
+    let y = 340;
     let dot = |t: &Test| { let i = t.picture(); let at = (y * i.w + 60) * 3; i.d[at..at + 3].to_vec() };
     app(&t).invoke_typed("find".into(), "zzzz".into());
     t.settle();
@@ -467,7 +467,7 @@ fn the_search_field_keeps_its_height() {
     let i = t.picture();
     // the left edge of the field has another colour than the page: below one line there is no such edge
     let edge = |y: usize| i.d[(y * i.w + 36) * 3..(y * i.w + 36) * 3 + 3] != empty[..];
-    assert!(edge(145) && !edge(178), "the field is higher than a line");
+    assert!(edge(185) && !edge(218), "the field is higher than a line");
 }
 
 /// A report: nothing that was written is lost when the window is closed or the sending fails.
@@ -533,4 +533,28 @@ fn the_report_with_the_mouse() {
     assert_eq!(logs.len(), 2);
     assert!(["1", "2", "3"].iter().all(|i| ticks.contains(*i)), "{ticks:?}");
     assert!(["files", "reportlog", "reportlook"].iter().all(|i| asks.contains(*i)), "{asks:?}");
+}
+
+/// The strip that says how to help the bot: on every page, in every language, and it opens the right places.
+#[test]
+fn the_way_to_help_is_always_there() {
+    let opened = |t: &Test| t.p.log.borrow().iter().filter(|a| a.0 == "open").map(|a| a.1["what"].as_str().unwrap_or_default().to_string()).collect::<Vec<_>>();
+    let lamp = |t: &Test, x: usize| { let i = t.picture(); let at = (4 * i.w + x) * 3; i.d[at..at + 3].to_vec() };
+    for (lang, welcome, size) in [("en", false, (1180, 760)), ("en", true, (1180, 760)), ("ar", false, (1180, 760)), ("de", false, (700, 760)), ("th", false, (480, 480))] {
+        let t = open(&Look { lang, welcome, size, ..Default::default() });
+        for page in if welcome { vec!["welcome"] } else { vec!["home", "jobs", "accounts", "activity", "settings"] } {
+            t.act("go", page);
+            assert_eq!(app(&t).get_page(), page);
+            assert_eq!(lamp(&t, 5), [63, 185, 255], "{lang} {page}");
+            let before = opened(&t).len();
+            for x in (4..size.0).step_by(20) {
+                t.click(x as f32, 20.0);
+            }
+            let now = opened(&t)[before..].to_vec();
+            assert!(now.iter().any(|w| w == "coffee"), "{lang} {page}: {now:?}");
+            assert!(size.0 < 600 || now.iter().any(|w| w == "support"), "{lang} {page}: {now:?}"); // a small window may leave it out
+            assert!(now.iter().all(|w| w == "coffee" || w == "support"));
+        }
+        t.save(&format!("help-{lang}-{}{}", size.0, if welcome { "-welcome" } else { "" }));
+    }
 }

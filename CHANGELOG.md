@@ -8,7 +8,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+- **A strip at the top of the window and of the phone page** with the ways to support the project: [Buy Me a Coffee](https://buymeacoffee.com/priyanshupa) and [other ways to help](https://clashrektbot.com/support). The bot stays free.
+
 ### Fixed
+- **Loot Maxxing: "The trained army" used a saved army instead.** With Loot Maxxing switched on, the bot took the army of the other attack plans when "The trained army" was chosen. What the window shows is now what is used.
+- **The bot could get stuck after choosing a saved army.** A missed tap on the X left the army window open, and the search never started. The bot now makes sure that the window is closed.
+- **The game was restarted although it was in the village.** When the game was slow, for example with two emulators on one computer, it missed the tap on Battle, and the bot restarted it after 20 seconds without a base. It now checks that the battle menu opened, starts the search again from the village, and gives a slow search more time.
+- **"Items Delivered" from the Supercell Store** covered the village, and the bot did not know the window. It closes it now.
+- **Clan Capital: spells landed on empty ground.** The first spell card used up all the buildings, so the second was spread over the map like troops. Every spell card now has all the buildings for itself ([#83](https://github.com/PriyanshuGeTRekT/Clashofclans-REKTBOT/issues/83)).
 - **Clan Capital: the bot came back although no raid attacks were left.** It did not recognise the 0 beside the sword and tried again, up to three times, ten minutes apart. It now reads the number before it chooses a district and leaves the Capital alone for hours when it is 0.
 
 ## [3.0.2] - 2027-01-02

@@ -128,7 +128,7 @@ pub struct Look<'a> {
 
 impl Default for Look<'_> {
     fn default() -> Self {
-        Look { lang: "en", theme: "dark", scale: 1.0, phase: "stopped", advanced: false, welcome: false, accounts: false, size: (1180, 800), guide: false }
+        Look { lang: "en", theme: "dark", scale: 1.0, phase: "stopped", advanced: false, welcome: false, accounts: false, size: (1180, 840), guide: false }
     }
 }
 

@@ -27,7 +27,7 @@ fn sweep(t: &Test, columns: &[f32], height: u32) -> BTreeSet<String> {
     let from = t.p.log.borrow().len();
     let page = app(t).get_page();
     for &x in columns {
-        for y in (70..height - 10).step_by(11).rev().map(|y| y as f32) {
+        for y in (110..height - 10).step_by(11).rev().map(|y| y as f32) {
             app(t).invoke_options("nothing".into());
             if page == "settings" {
                 as_before(t);
@@ -120,7 +120,7 @@ fn every_job_has_its_switch() {
     assert!(masters.len() > 15 && missed.is_empty(), "{missed:?}");
     // a click on the line itself opens the job
     let mut opened = BTreeSet::new();
-    for y in (70..3600).step_by(16) {
+    for y in (110..3600).step_by(16) {
         t.click(150.0, y as f32);
         opened.insert(app(&t).get_job().to_string());
         t.key(slint::platform::Key::Escape);

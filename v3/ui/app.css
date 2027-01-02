@@ -37,7 +37,13 @@ svg.i.full{fill:currentColor}
 .num{font-variant-numeric:tabular-nums}
 .soft{color:var(--soft)}.small{font-size:.875rem}
 
-#app{display:grid;grid-template-rows:auto minmax(0,1fr);height:100%}
+#app{display:grid;grid-template-rows:auto auto minmax(0,1fr);height:100%}
+#help{background:var(--lamp);color:#12251b;display:flex;align-items:center;justify-content:center;gap:.3rem 1.1rem;padding:.3rem 1rem;min-height:2.5rem;line-height:1.3}
+#app>#page{grid-row:3}
+#help i{font-style:normal}#help button{border:0;font-weight:600;white-space:nowrap}#help :focus-visible{outline-color:#12251b}
+.coffee{display:inline-flex;align-items:center;gap:.5rem;min-height:1.9rem;padding:0 .9rem;border-radius:6px;background:#12251b;color:#fff}.coffee:hover{background:#24453a}
+.ways{background:none;padding:.2rem 0;color:inherit;text-decoration:underline;text-underline-offset:.25em}
+@media (max-width:52rem){#help i{display:none}}@media (max-width:36rem){#help .ways{display:none}}
 #nav{background:var(--band);display:flex;align-items:stretch;padding:0 1.2rem;gap:.2rem;min-height:3.75rem}
 [data-theme=contrast] #nav{border-bottom:2px solid #fff}
 .brand{display:flex;align-items:center;padding-inline-end:.9rem}
@@ -96,7 +102,7 @@ svg.i.full{fill:currentColor}
 .night .bar1.none{opacity:.5}
 .night .bar1 svg{width:.95rem;height:.95rem;fill:var(--star);align-self:center;margin-bottom:5px;flex:none}
 .night .hour{top:calc(100% + .4rem);width:4rem;margin-inline-start:-2rem;text-align:center;color:var(--soft);font-size:.875rem}
-.night .now{top:0;bottom:0;width:3px;background:var(--lamp)}.night .now b{position:absolute;inset-inline-start:.8rem;top:-.3rem;color:var(--lampink);font-size:1.0625rem}
+.night .now{top:0;bottom:0;width:3px;background:var(--lamp)}.night .now b{position:absolute;white-space:nowrap;inset-inline-start:.8rem;top:-.3rem;color:var(--lampink);font-size:1.0625rem}
 .night .soon{bottom:0;border-inline-start:2px dashed var(--faint);padding-inline-start:.55rem;line-height:1.2;font-size:.9375rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .night .soon span{display:block;color:var(--soft);font-size:.875rem}
 .list li{display:flex;align-items:center;gap:.8rem;padding:.65rem 0}
@@ -207,7 +213,7 @@ select{font-weight:600;padding-inline-end:2rem;background:var(--key);border-colo
 /* .mid and .small: set by app.js from the width and the text size together */
 .mid .jobs{grid-template-columns:minmax(0,1fr)}.mid .jobs .detail{display:none}.mid .jobs.one .detail{display:block;position:static;background:none;padding:0;border:0}.mid .jobs.one .joblist{display:none}.mid .back{display:inline-flex}.mid .cols{columns:1}
 .mid .band{grid-template-columns:minmax(0,1fr);gap:1.4rem}.mid .gains{grid-template-columns:repeat(3,minmax(0,1fr))}.mid .gains dd{font-size:1.25rem}
-.small #app{grid-template-rows:minmax(0,1fr) auto}
+.small #app{grid-template-rows:auto minmax(0,1fr) auto}.small #app>#page{grid-row:2}.small .coffee{min-height:2.75rem}
 .small #nav{order:2;padding:0 .2rem env(safe-area-inset-bottom);gap:0;min-height:3.6rem}
 .small .brand,.small .navend,.small #nav .grow{display:none}
 .small .nav{flex-direction:column;justify-content:center;gap:.1rem;font-size:.78rem;padding:.55rem .1rem .4rem;text-align:center;flex:1}
