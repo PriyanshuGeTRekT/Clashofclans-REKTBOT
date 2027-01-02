@@ -220,11 +220,12 @@ export component Jobs {
             padding-top: 1.2rem; padding-bottom: 0.9rem; spacing: 0.6rem;
             FlexboxLayout {
                 flex-direction: Ui.row; flex-wrap: wrap; spacing: 0.6rem;
-                Select { text: App.focus; label: Ui.tr("What should it do?"); options: App.choices; wish: 11rem; open => { App.options("focus"); } chosen(i) => { App.choose("focus", i); } }
-                if App.has-accounts: Select { text: App.account == "" ? Ui.tr("All accounts") : App.account; label: Ui.tr("Settings for"); options: App.choices; open => { App.options("account"); } chosen(i) => { App.choose("account", i); } }
+                Select { text: App.focus; label: Ui.tr("What should it do?"); options: App.choices; index: App.choice; wish: 11rem; open => { App.options("focus"); } chosen(i) => { App.choose("focus", i); } }
+                if App.has-accounts: Select { text: App.account == "" ? Ui.tr("All accounts") : App.account; label: Ui.tr("Settings for"); options: App.choices; index: App.choice; open => { App.options("account"); } chosen(i) => { App.choose("account", i); } }
             }
             if App.advanced: Field { value: App.find; icon: "search"; hint: Ui.tr("Search"); label: Ui.tr("Search"); typed(t) => { App.typed("find", t); } }
             if App.focus-note != "": Txt { text: App.focus-note; color: Ui.warn; wrap: word-wrap; font-size: 0.9375rem; }
+            if App.focus-note != "": HorizontalLayout { alignment: Ui.rtl ? end : start; Btn { text: Ui.tr("Everything"); clicked => { App.act("focus", "all"); } } }
         }
         Scroll {
             vertical-stretch: 1;
@@ -285,6 +286,7 @@ export component Accounts inherits PageScroll {
     Rectangle { height: 1.4rem; }
     for r in App.account-options: Option { r: r; }
     if App.accounts.length > 0: HorizontalLayout { padding-top: 1.2rem; alignment: Ui.rtl ? end : start; Btn { kind: "bad"; text: Ui.tr("Forget all"); clicked => { App.act("forget", ""); } } }
+    for r in App.farm: Option { r: r; }
 }
 
 export component Activity {
@@ -316,11 +318,12 @@ export component Activity {
         if App.tab == "battles" && App.battles.length > 0: Scroll { vertical-stretch: 1; min-height: 0; accessible-role: AccessibleRole.list; VerticalLayout { padding-right: Ui.rtl ? 0px : 0.9rem; padding-left: Ui.rtl ? 0.9rem : 0px; for b in App.battles: BattleLine { b: b; } } }
         if App.tab == "log": HorizontalLayout {
             spacing: 0.6rem;
-            Select { text: Ui.tr(App.filter); label: Ui.tr("Show"); options: App.choices; wish: 11rem; open => { App.options("filter"); } chosen(i) => { App.choose("filter", i); } }
+            Select { text: Ui.tr(App.filter); label: Ui.tr("Show"); options: App.choices; index: App.choice; wish: 11rem; open => { App.options("filter"); } chosen(i) => { App.choose("filter", i); } }
             Field { horizontal-stretch: 1; value: App.look; icon: "search"; hint: Ui.tr("Search the log…"); label: Ui.tr("Search the log…"); typed(t) => { App.typed("look", t); } }
             Btn { icon: "copy"; text: App.small ? "" : Ui.tr("Copy"); label: Ui.tr("Copy"); clicked => { App.act("copylog", ""); } }
             Btn { icon: "folder"; text: App.small ? "" : Ui.tr("Open log folder"); label: Ui.tr("Open log folder"); clicked => { App.act("open", "logs"); } }
         }
+        if App.tab == "log" && App.site != "": HorizontalLayout { alignment: Ui.rtl ? end : start; Link { text: Ui.tr("Something is wrong? Send the log to us"); clicked => { App.act("report", ""); } } }
         if App.tab == "log": Rectangle {
             vertical-stretch: 1;
             min-height: 8rem;
@@ -428,7 +431,6 @@ component SitePart inherits Group {
 component GamePart inherits Group {
     title: Ui.tr("Game");
     EmulatorPart { }
-    for r in App.farm: Option { r: r; }
 }
 
 component LookPart inherits Group {
@@ -472,6 +474,7 @@ component AboutPart inherits Group {
         padding-top: 0.9rem; spacing: 0.9rem;
         FlexboxLayout {
             flex-direction: Ui.row; flex-wrap: wrap; spacing: 0.6rem;
+            if App.site != "": Btn { text: Ui.tr("Report a problem"); clicked => { App.act("report", ""); } }
             Btn { text: Ui.tr("Help"); clicked => { App.act("open", "help"); } }
             Btn { text: "Discord"; clicked => { App.act("open", "discord"); } }
             Btn { text: "GitHub"; clicked => { App.act("open", "github"); } }

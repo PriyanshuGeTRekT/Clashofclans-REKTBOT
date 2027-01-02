@@ -93,7 +93,7 @@ function control(k, id) {
   if (/CSV.*SCRIPT/.test(k)) return { html: select(k, id, [['', t('Standard script')], ...(S.scripts || []).map(x => [x, x])]) };
   if (k === 'START_PROFILE') return { html: select(k, id, [['', t('The first one')], ...S.accounts.map(a => [a.name, a.name])]) };
   if (s.kind === 'choice') return { html: select(k, id, s.choices.map(([a, b]) => [a, t(b)])) };
-  if (s.kind === 'int' || s.kind === 'float') return { html: `<span class="step${s.max < 100000 ? ' short' : ''}"><button data-do="less" data-k="${k}" tabindex="-1" aria-hidden="true">−</button><input id="${id}" data-k="${k}" data-num inputmode="decimal" value="${esc(n(v))}"><button data-do="more" data-k="${k}" tabindex="-1" aria-hidden="true">+</button></span>` };
+  if (s.kind === 'int' || s.kind === 'float') return { html: `<span class="step${s.max < 100000 ? ' short' : ''}"><button data-do="less" data-k="${k}" tabindex="-1" aria-hidden="true">−</button><input id="${id}" data-k="${k}" data-num inputmode="decimal" value="${esc(/_PORT$/.test(k) ? v : n(v))}"><button data-do="more" data-k="${k}" tabindex="-1" aria-hidden="true">+</button></span>` };
   const secret = /TOKEN|PASSWORD|WEBHOOK/.test(k);
   return { wide: String(v || '').length > 28 || k === 'AUTO_UPGRADE_ONLY', html: `<input class="field" id="${id}" data-k="${k}" ${secret ? 'type="password" autocomplete="off"' : ''} spellcheck="false" value="${esc(v)}">` };
 }
@@ -253,7 +253,8 @@ const tell = () => ask('visible', { id: ME, on: !document.hidden, live: U.page =
 pages.accounts = () => `<div class="head"><div><h1>${T('Accounts')}</h1><p class="soft">${T('Play several villages one after another.')}</p></div></div>
   <section class="panel opts">${J.accounts.map(k => k !== 'START_PROFILE' || adv() ? row(k) : '').join('').replace('class="opt', 'style="border:0" class="opt')}</section>
   <section class="panel"><header style="padding-bottom:.8rem"><h2>${T('Your accounts')}</h2>${S.accounts.length ? `<button class="btn quiet bad" data-do="forget">${T('Forget all')}</button>` : ''}</header>${S.accounts.length ? S.accounts.map((a, i) => `<div class="acc"><input type="checkbox" role="switch" class="sw" data-do="play" data-v="${i}" aria-label="${T('Play this account')}" ${a.enabled ? 'checked' : ''}><div><b>${esc(a.name)}</b>${a.name === S.account && active() ? ` <span class="playing">${T('Playing')}</span>` : ''}<p class="soft small">${a.own ? T('{0} settings of its own', a.own) : T('Uses the main settings')}</p></div>
-    <div class="row1"><button class="btn quiet" data-do="up" data-v="${i}" aria-label="${T('Move up')}" ${i ? '' : 'disabled'}>${icon('up')}</button><button class="btn quiet" data-do="down" data-v="${i}" aria-label="${T('Move down')}" ${i < S.accounts.length - 1 ? '' : 'disabled'}>${icon('down')}</button><button class="btn" data-do="ownset" data-v="${esc(a.name)}">${T('Its settings')}</button><button class="btn quiet" data-do="rename" data-v="${esc(a.name)}">${T('Rename')}</button></div></div>`).join('') : `<p class="empty">${T('Switch this on, set how many accounts you have and press Start. The bot learns them from the Supercell ID list in the game.')}</p>`}</section>`;
+    <div class="row1"><button class="btn quiet" data-do="up" data-v="${i}" aria-label="${T('Move up')}" ${i ? '' : 'disabled'}>${icon('up')}</button><button class="btn quiet" data-do="down" data-v="${i}" aria-label="${T('Move down')}" ${i < S.accounts.length - 1 ? '' : 'disabled'}>${icon('down')}</button><button class="btn" data-do="ownset" data-v="${esc(a.name)}">${T('Its settings')}</button><button class="btn quiet" data-do="rename" data-v="${esc(a.name)}">${T('Rename')}</button></div></div>`).join('') : `<p class="empty">${T('Switch this on, set how many accounts you have and press Start. The bot learns them from the Supercell ID list in the game.')}</p>`}</section>
+  <section class="panel opts"><h3>${T('More bots at once')}</h3>${row('SMART_FARM_INSTANCES')}${row('SMART_FARM_HEADLESS')}</section>`;
 
 // ------------------------------------------------------------------ activity
 const IMPORTANT = /error|fail|stuck|recover|crash|lost|not found|problem|warn/i, GOOD = /Result:|Loot good|started|Upgraded|collected|Donated|bought|Claimed/i;
@@ -287,7 +288,7 @@ const sitePanel = () => {
     on ? siteSwitch('control', 'Control from the website', 'Off: the bot can only be watched there.') + (s.control ? siteSwitch('spend', 'Also jobs that spend something', 'Upgrades, war attacks and the like can then be switched on from the website too. Switching off always works.') : '') + `<div class="moreline"><button class="btn quiet" data-do="site" data-v="leave">${T('Disconnect')}</button></div>` : ''}</div></section>`;
 };
 pages.settings = () => `<div class="head"><div><h1>${T('Settings')}</h1></div></div>
-  <div class="cols"><section class="panel"><header><h2>${T('Game')}</h2></header>${emulatorPanel()}${adv() ? `<div class="opts"><h3>${T('More bots at once')}</h3>${row('SMART_FARM_INSTANCES')}${row('SMART_FARM_HEADLESS')}</div>` : ''}</section>
+  <div class="cols"><section class="panel"><header><h2>${T('Game')}</h2></header>${emulatorPanel()}</section>
   <section class="panel"><header><h2>${T('Look and language')}</h2></header><div class="opts">
    ${pref('advanced', 'Advanced', 'Shows every option. Without it you see what most people need.', psw('advanced'), 1).replace('class="opt', 'style="border:0" class="opt')}
    ${pref('language', 'Language', 'The game itself must stay in English: the bot reads its buttons.', psel('language', LANGS()))}
@@ -301,7 +302,7 @@ pages.settings = () => `<div class="head"><div><h1>${T('Settings')}</h1></div></
    <div class="opt" style="border:0"><div><b>Clash Rekt Bot ${esc(S.version)}</b><p>${esc(S.update?.version ? t('Version {0} is ready', S.update.version) : S.update?.checked ? t('You have the newest version.') : '')}</p></div><div class="ctl"><button class="btn" data-do="${S.update?.version ? 'update' : 'lookup'}">${S.update?.version ? T('Update now') : T('Look for updates')}</button></div></div>
    <div class="opt sws"><div><label for="daily">${T('Look for updates every day')}</label><p>${T('A new version is only installed when you say so.')}</p></div><div class="ctl"><input type="checkbox" role="switch" class="sw" id="daily" ${UPD.daily ? 'checked' : ''}></div></div>
    ${adv() ? `<div class="opt sws"><div><label for="community">${T('Share community statistics')}</label><p>${T('The number of attacks, the loot and whether the bot is running, with a random ID. No names and no pictures.')}</p></div><div class="ctl"><input type="checkbox" role="switch" class="sw" id="community" ${S.community ? 'checked' : ''}></div></div>` : ''}
-   <div class="moreline row1"><button class="btn" data-do="open" data-v="help">${icon('book')}${T('Help')}</button><button class="btn" data-do="open" data-v="discord">${T('Discord')}</button><button class="btn" data-do="open" data-v="github">GitHub</button>${adv() ? `${UPD.undo ? `<button class="btn" data-do="undo">${T('Back to version {0}', UPD.undo)}</button>` : ''}<button class="btn" data-do="open" data-v="replay">${T('Session replay')}</button><button class="btn" data-do="forgetzoom">${T('Measure the scenery again')}</button><button class="btn" data-do="recovery" ${active() ? '' : 'disabled'}>${T('Run recovery')}</button>` : ''}</div></div></section></div>`;
+   <div class="moreline row1">${S.site ? `<button class="btn" data-do="report">${T('Report a problem')}</button>` : ''}<button class="btn" data-do="open" data-v="help">${icon('book')}${T('Help')}</button><button class="btn" data-do="open" data-v="discord">${T('Discord')}</button><button class="btn" data-do="open" data-v="github">GitHub</button>${adv() ? `${UPD.undo ? `<button class="btn" data-do="undo">${T('Back to version {0}', UPD.undo)}</button>` : ''}<button class="btn" data-do="open" data-v="replay">${T('Session replay')}</button><button class="btn" data-do="forgetzoom">${T('Measure the scenery again')}</button><button class="btn" data-do="recovery" ${active() ? '' : 'disabled'}>${T('Run recovery')}</button>` : ''}</div></div></section></div>`;
 
 // ------------------------------------------------------------------ first start
 pages.welcome = () => {
@@ -355,6 +356,29 @@ function dialog(html, ready) {
   ready?.($('.dialog')); ($('.dialog [autofocus]') || $('.dialog button'))?.focus();
 }
 const sure = (title, text, yes, act) => { dialog(`<header><h2>${T(title)}</h2><p class="soft">${T(text)}</p></header><footer><span class="grow"></span><button class="btn" data-do="close">${T('Cancel')}</button><button class="btn main" id="yes">${T(yes)}</button></footer>`, d => { $('#yes', d).onclick = () => { closing(); act(); }; }); };
+// a report to the team: what was written stays until it is sent
+let R = null;
+const shrunk = async file => { const b = await createImageBitmap(file), by = Math.min(1, 1280 / Math.max(b.width, b.height)), c = document.createElement('canvas'); c.width = b.width * by; c.height = b.height * by; c.getContext('2d').drawImage(b, 0, 0, c.width, c.height); return c.toDataURL('image/jpeg', .8).split(',')[1]; };
+function report() {
+  R ||= { kind: 'bug', title: '', text: '', contact: '', log: true, shots: [] };
+  const field = (k, name, hint) => `<label class="ask"><b>${T(name)}</b>${k === 'text' ? `<textarea class="field" data-r="text" rows="6" placeholder="${T(hint)}">${esc(R.text)}</textarea>` : `<input class="field" data-r="${k}" value="${esc(R[k])}"${k === 'title' ? ' autofocus' : ''} placeholder="${hint ? T(hint) : ''}">`}</label>`;
+  dialog(`<header><h2>${T('Tell us')}</h2></header><div class="body report"><div class="focus" role="radiogroup">${[['bug', 'A problem'], ['idea', 'An idea'], ['question', 'A question']].map(([k, name]) => `<button class="chip" role="radio" data-kind="${k}">${T(name)}</button>`).join('')}</div>
+   ${field('title', 'In a few words')}${field('text', 'What happened?', 'What did you do, what did you expect, and what came instead?')}${field('contact', 'How can we reach you? You can leave this empty.', 'Your name on Discord or GitHub')}
+   <label class="ask"><b><input type="checkbox" id="rl"> ${T('Send the log')}</b><span class="soft">${T('It shows what the bot did. Account names, keys and folders with your name are taken out.')}</span></label><button class="btn quiet" id="rr">${T('Read it first')}</button><pre id="rt" hidden tabindex="0"></pre>
+   <div class="ask"><b>${T('Pictures')}</b><span class="soft">${T('Only the ticked ones are sent, four at most. They can show your village and clan name.')}</span></div><div class="picks shots"></div><label class="btn">${T('Add a picture')}<input type="file" id="rf" accept="image/*" multiple class="away"></label>
+   <p class="soft">${T('The team of the bot reads it. Log and pictures are deleted two weeks after it is solved.')}</p></div><p class="note bad" id="rn2" role="alert" hidden></p><footer><span class="grow"></span><button class="btn" data-do="close">${T('Cancel')}</button><button class="btn main" id="rs">${T('Send')}</button></footer>`, d => {
+    const bad = x => { const e = $('#rn2', d); e.hidden = !x; e.textContent = x ? t(x) : ''; }, kind = () => { $$('[data-kind]', d).forEach(b => b.setAttribute('aria-checked', b.dataset.kind === R.kind)); $('#rl', d).checked = R.log; };
+    const ticked = () => R.shots.filter(s => s.on), draw = () => { let own = 0; $('.shots', d).innerHTML = R.shots.map(s => `<button class="pick" aria-pressed="${!!s.on}" data-id="${esc(s.id)}"><img src="${esc(s.pic)}" alt=""><span>${s.name === 'now' ? T('The game now') : s.name ? esc(s.name.replaceAll('_', ' ')) : `${T('Picture')} ${++own}`}</span></button>`).join(''); };
+    kind(); draw();
+    ask('report', { do: 'look' }).then(r => { R.shots = r.pictures; draw(); }, () => { });
+    d.oninput = e => { if (e.target.dataset.r) R[e.target.dataset.r] = e.target.value; };
+    $('#rl', d).onchange = e => { R.log = e.target.checked; };
+    $('#rr', d).onclick = async () => { try { const p = $('#rt', d); p.textContent = (await ask('report', { do: 'log' })).text; p.hidden = false; p.scrollTop = p.scrollHeight; } catch (e) { bad(e.message); } };
+    $('#rf', d).onchange = async e => { bad(''); for (const f of [...e.target.files].slice(0, 8)) try { const s = await ask('report', { do: 'add', data: await shrunk(f) }); s.on = ticked().length < 4; R.shots.push(s); draw(); } catch { bad('This picture cannot be read. Use PNG or JPEG.'); } e.target.value = ''; };
+    d.onclick = e => { const k = e.target.closest('[data-kind]'), p = e.target.closest('.shots .pick'); if (k) { R.kind = k.dataset.kind; R.log = R.kind === 'bug'; kind(); } if (p) { const s = R.shots.find(s => s.id === p.dataset.id); s.on = !s.on && ticked().length < 4; draw(); $(`.pick[data-id="${CSS.escape(s.id)}"]`, d)?.focus(); } };
+    $('#rs', d).onclick = async e => { const b = e.currentTarget; bad(''); b.disabled = true; b.textContent = t('Sending…'); try { const r = await ask('report', { do: 'send', ...R, shots: undefined, pictures: ticked().map(s => s.id) }); R = null; closing?.(); toast(t('Thank you. Your report has the number {0}.', r.number)); } catch (x) { bad(x.message); b.disabled = false; b.textContent = t('Send'); } };
+  });
+}
 async function pick(k) {
   const l = U.lists[k] ||= await ask('list', { key: k }), counts = k === 'DONATE_TROOPS', most = k === 'SUPER_TROOPS' ? 2 : 0;
   const now_ = new Map(names(k).map(x => { const [a, b] = x.split(':').map(y => y.trim()); return [a, b || '1']; }));
@@ -395,6 +419,7 @@ const DO = {
   play: (v, e) => { S.accounts[v].enabled = e.checked; order(); }, up: v => swap(+v, +v - 1), down: v => swap(+v, +v + 1),
   rename: v => dialog(`<header><h2>${T('Rename')}</h2><input class="field" id="rn" autofocus value="${esc(v)}" aria-label="${T('Name')}"></header><footer><span class="grow"></span><button class="btn" data-do="close">${T('Cancel')}</button><button class="btn main" id="yes">${T('Save')}</button></footer>`, d => { $('#yes', d).onclick = () => { const to = $('#rn', d).value.trim(); closing(); ask('rename', { from: v, to }).then(r => { S.accounts = r; show(); }).catch(fail); }; }),
   forget: () => sure('Forget all accounts?', 'Their own settings are deleted too. The bot learns the accounts again at the next start. Nothing changes in the game.', 'Forget all', () => ask('forget').then(r => { S.accounts = r; U.account = null; show(); }).catch(fail)),
+  report: () => report(),
   copylog: () => copy(LOG.filter(seen).join('\n')).then(() => toast(t('Copied')), fail),
   open: v => ask('open', { what: v }).then(r => r?.url && window.open(r.url, '_blank', 'noopener')).catch(fail),
   check: async () => { U.checks = [{ name: 'Looking…', ok: null }]; show(); try { U.checks = await ask('check'); } catch (e) { U.checks = null; fail(e); } show(); },
@@ -419,7 +444,7 @@ const clamp = (s, v) => Math.min(s.max ?? 1e12, Math.max(s.min ?? 0, s.kind === 
 // a click changes the number at once, the setting is saved when the clicking stops
 let stepTimer, steps = {};
 function flush() { clearTimeout(stepTimer); const s = steps; steps = {}; if (Object.keys(s).length) save(s); }
-function stepBy(k, dir) { const s = setting(k), v = clamp(s, (Math.round(val(k) / (s.step || 1)) + dir) * (s.step || 1)); V[k] = steps[k] = v; const i = $(`input[data-k="${k}"]`); if (i) i.value = n(v); clearTimeout(stepTimer); stepTimer = setTimeout(flush, 600); }
+function stepBy(k, dir) { const s = setting(k), v = clamp(s, (Math.round(val(k) / (s.step || 1)) + dir) * (s.step || 1)); V[k] = steps[k] = v; const i = $(`input[data-k="${k}"]`); if (i) i.value = /_PORT$/.test(k) ? v : n(v); clearTimeout(stepTimer); stepTimer = setTimeout(flush, 600); }
 // "800k", "1.2m", "1 200 000" and "1,200,000" are all fine
 function number(text) {
   const m = /^([\d.,\s'’\u00a0\u202f]+)\s*([kmb]?)/i.exec(text.trim()); if (!m) return null;
@@ -454,7 +479,7 @@ document.addEventListener('keydown', e => {
   else if (e.key === 'F7') { if (active()) DO.stop(); }
   else if (e.ctrlKey && /^[1-5]$/.test(e.key)) { e.preventDefault(); go(NAV[e.key - 1][0]); }
   else if (e.ctrlKey && /^[+=-]$/.test(e.key)) { e.preventDefault(); const l = [.9, 1, 1.15, 1.3, 1.5], i = l.indexOf(S.prefs.scale || 1) + (e.key === '-' ? -1 : 1); if (l[i]) setPref('scale', l[i]); }
-  if (closing && e.key === 'Tab') { const f = $$('button,input,select', $('.dialog')).filter(x => !x.disabled), i = f.indexOf(document.activeElement); if (e.shiftKey ? i <= 0 : i === f.length - 1) { e.preventDefault(); f[e.shiftKey ? f.length - 1 : 0].focus(); } }
+  if (closing && e.key === 'Tab') { const f = $$('button,input,select,textarea', $('.dialog')).filter(x => !x.disabled), i = f.indexOf(document.activeElement); if (e.shiftKey ? i <= 0 : i === f.length - 1) { e.preventDefault(); f[e.shiftKey ? f.length - 1 : 0].focus(); } }
 });
 let was = innerWidth > 1020; addEventListener('resize', () => { if (was !== fit()) { was = wide(); if (U.page === 'jobs') show(); } });
 

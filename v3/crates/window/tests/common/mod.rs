@@ -39,6 +39,9 @@ impl Program for Fake {
     }
 
     fn picture(&self, path: &str) -> Option<Picture> {
+        if path.starts_with("report/") {
+            return self.live();
+        }
         let i = Img::decode_with_alpha(&std::fs::read(app_dir().join(path)).ok()?)?;
         let rgba = i.d.chunks_exact(i.c).flat_map(|p| [p[2], p[1], p[0], if i.c == 4 { p[3] } else { 255 }]).collect();
         Some((rgba, i.w as u32, i.h as u32))
@@ -74,6 +77,10 @@ impl Fake {
                 let defenses: Vec<Value> = (0..26).map(|i| names.get(i).map_or(format!("Tower {i}"), |n| n.to_string())).map(|n| json!({ "name": n })).collect();
                 json!({ "free": true, "groups": [["Heroes", heroes], ["Defenses", defenses]] })
             }
+            "report" if body["do"] == "look" => json!({ "pictures": [{ "id": "1", "name": "now" }, { "id": "2", "name": "trader_not_found_2027-01-01_20-41-54" }, { "id": "3", "name": "search_stuck_2027-01-01_20-43-33" }] }),
+            "report" if body["do"] == "send" && body["title"] == "No net" => return Err("The report could not be sent. Try again later, or write to us on Discord.".into()),
+            "report" => json!({ "number": 12 }),
+            "files" => json!([{ "id": "9", "name": "" }]),
             "goal" => json!({ "changes": [{ "key": "ATTACK_MIN_DARK", "value": 5000 }, { "key": "END_CONDITIONS_ENABLED", "value": true }, { "key": "END_AFTER_HOURS", "value": 3 }] }),
             "start" => return Err("The emulator does not answer".into()),
             _ => Value::Null,

@@ -11,7 +11,11 @@ struct Log {
     recent: std::collections::VecDeque<String>,
     /// lines written since the program started
     count: u64,
+    /// the name a session file had that began with the first line of this run
+    began: Option<String>,
 }
+
+const FILE: &str = "log-%Y-%m-%d_%H-%M.txt";
 
 fn log() -> &'static Mutex<Log> {
     static LOG: OnceLock<Mutex<Log>> = OnceLock::new();
@@ -25,6 +29,7 @@ fn lock() -> std::sync::MutexGuard<'static, Log> {
 pub fn write(text: &str) {
     let listeners = {
         let mut l = lock();
+        l.began.get_or_insert_with(|| chrono::Local::now().format(FILE).to_string());
         for line in text.lines() {
             let stamped = format!("{} {line}", chrono::Local::now().format("%H:%M:%S"));
             if let Some(f) = &mut l.file {
@@ -56,6 +61,11 @@ pub fn recent(n: usize) -> Vec<String> {
     l.recent.iter().skip(l.recent.len().saturating_sub(n)).cloned().collect()
 }
 
+/// Session files with a smaller name are from earlier runs of the program.
+pub fn began() -> Option<String> {
+    lock().began.clone()
+}
+
 pub fn count() -> u64 {
     lock().count
 }
@@ -78,7 +88,7 @@ pub fn start_session() -> Option<std::path::PathBuf> {
             let _ = std::fs::remove_file(e.path());
         }
     }
-    let path = dir.join(chrono::Local::now().format("log-%Y-%m-%d_%H-%M.txt").to_string());
+    let path = dir.join(chrono::Local::now().format(FILE).to_string());
     lock().file = std::fs::OpenOptions::new().create(true).append(true).open(&path).ok();
     write(&format!("[LOG] Session log started: {}", path.display()));
     Some(path)

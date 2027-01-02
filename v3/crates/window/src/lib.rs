@@ -57,6 +57,8 @@ struct Here {
     /// what is being typed into the field of a setting: which one, and the text so far
     draft: Option<(String, String)>,
     dialog: Option<Dialog>,
+    /// what was written so far stays when the window of the report is closed
+    report: act::Report,
 }
 
 enum Dialog {
@@ -64,6 +66,7 @@ enum Dialog {
     Rename { from: String, to: String },
     Goal(Map<String, Value>),
     Pick(act::Pick),
+    Report,
 }
 
 pub struct View {
@@ -200,8 +203,10 @@ impl View {
         with!(app, on_slide, |v, key, to| { v.commit(); v.slide(&key, to as f64) });
         with!(app, on_typed, |v, what, text| v.typed(&what, &text));
         with!(app, on_options, |v, key| {
-            let all: Vec<SharedString> = v.d.borrow().options(&key).into_iter().map(|o| o.1.into()).collect();
-            v.ui.global::<App>().set_choices(ModelRc::new(VecModel::from(all)));
+            let (all, now) = { let d = v.d.borrow(); (d.options(&key), d.chosen(&key, &v.h.borrow().filter)) };
+            let a = v.ui.global::<App>();
+            a.set_choice(all.iter().position(|o| o.0 == now).map_or(-1, |i| i as i32));
+            a.set_choices(ModelRc::new(VecModel::from(all.into_iter().map(|o| o.1.into()).collect::<Vec<SharedString>>())));
         });
         with!(self.ui, on_resized, |v| v.room());
         with!(self.ui, on_system_look, |v| v.system_look(v.ui.get_system_dark()));

@@ -16,7 +16,7 @@ pub struct Models {
     groups: List<JobGroup>, jobs: RefCell<Vec<(String, List<Job>)>>, options: List<Row>, plans: List<Plan>, needs: List<SharedString>,
     account_options: List<Row>, accounts: List<Account>, turns: RefCell<Vec<List<Turn>>>, battles: List<Battle>, pub log: List<LogLine>,
     emulator: List<Row>, farm: List<Row>, looks: List<Row>, phone: List<Row>, site: List<Row>, about: List<Row>, found: List<Found>, checks: List<Check>,
-    welcome: List<Row>, welcome_jobs: List<Job>, dialog_facts: List<Fact>, tiles: List<TileGroup>, tile_lists: RefCell<Vec<(String, List<Tile>)>>,
+    welcome: List<Row>, welcome_jobs: List<Job>, dialog_facts: List<Fact>, tiles: List<TileGroup>, shots: List<Shot>, tile_lists: RefCell<Vec<(String, List<Tile>)>>,
 }
 
 fn sync<T: Clone + PartialEq + 'static>(m: &VecModel<T>, new: Vec<T>) {
@@ -68,6 +68,7 @@ impl Models {
         a.set_looks(m(&self.looks));
         a.set_phone(m(&self.phone));
         a.set_site_options(m(&self.site));
+        a.set_report_shots(m(&self.shots));
         a.set_about(m(&self.about));
         a.set_found(m(&self.found));
         a.set_checks(m(&self.checks));
@@ -117,7 +118,8 @@ fn row(d: &Data, k: &str, master: &str) -> Option<Row> {
         choice(d, &mut r, "");
     } else if kind == "int" || kind == "float" {
         r.kind = "number".into();
-        r.text = d.number(&v).into();
+        // a port is a name, not an amount
+        r.text = if key.ends_with("PORT") { v.to_string().into() } else { d.number(&v).into() };
         r.small = set["max"].as_f64().is_some_and(|m| m < 100_000.0);
         let (lo, hi, _) = act::ends(key, &set);
         if let Some(v) = v.as_f64().filter(|_| hi > lo && !key.ends_with("PORT")) {
@@ -378,6 +380,9 @@ impl View {
             "accounts" => {
                 let keys = strs(&d.j["accounts"]);
                 sync(&m.account_options, first(rows(d, keys.iter().map(|k| k.as_str()).filter(|k| *k != "START_PROFILE" || d.adv()), "")));
+                let mut farm = vec![head(d, "More bots at once")];
+                farm.extend(rows(d, ["SMART_FARM_INSTANCES", "SMART_FARM_HEADLESS"], ""));
+                sync(&m.farm, farm);
                 let turns = d.turns();
                 m.turns.borrow_mut().resize_with(turns.len(), Default::default);
                 sync(&m.accounts, list(&d.s["accounts"]).zip(turns).zip(m.turns.borrow().iter()).map(|((x, (when, turns)), kept)| {
@@ -503,12 +508,6 @@ impl View {
     fn settings(&self, d: &Data, h: &Here) {
         let (a, m) = (self.ui.global::<App>(), &self.models);
         self.emulator(d, h);
-        let mut farm = vec![];
-        if d.adv() {
-            farm.push(head(d, "More bots at once"));
-            farm.extend(rows(d, ["SMART_FARM_INSTANCES", "SMART_FARM_HEADLESS"], ""));
-        }
-        sync(&m.farm, farm);
         let mut looks = vec![
             pref(d, "advanced", "Advanced", "Shows every option. Without it you see what most people need."),
             pref(d, "language", "Language", "The game itself must stay in English: the bot reads its buttons."),
@@ -595,6 +594,28 @@ impl View {
                     }.into(),
                 }).collect());
                 ("goal", "These settings would change", "", "Change them")
+            }
+            Some(Dialog::Report) => {
+                let r = &h.report;
+                a.set_report_kind(r.kind.as_str().into());
+                // the fields keep what is typed by themselves; this is for the next time they open
+                a.set_report_title(r.title.as_str().into());
+                a.set_report_text(r.text.as_str().into());
+                a.set_report_contact(r.contact.as_str().into());
+                a.set_report_log(r.log);
+                a.set_report_looking(r.looking);
+                a.set_report_busy(r.busy);
+                a.set_report_note(d.t(&r.note).into());
+                let mut own = 0;
+                sync(&m.shots, r.shots.iter().map(|(id, name, on)| Shot {
+                    id: id.as_str().into(), picture: self.picture(&format!("report/{id}")), on: *on,
+                    title: match name.as_str() {
+                        "now" => d.t("The game now"),
+                        "" => { own += 1; format!("{} {own}", d.t("Picture")) }
+                        n => n.replace('_', " "),
+                    }.into(),
+                }).collect());
+                ("report", "Tell us", "", if r.busy { "Sending…" } else { "Send" })
             }
             Some(Dialog::Pick(p)) => {
                 self.tiles(d, p);

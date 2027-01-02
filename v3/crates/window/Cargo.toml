@@ -10,6 +10,7 @@ chrono = { version = "0.4", default-features = false, features = ["clock"] }
 slint = { version = "1.19", default-features = false, features = [
     "std", "compat-1-2", "backend-winit", "renderer-software", "software-renderer-systemfonts", "software-renderer-path",
     "accessibility", "system-tray", "unstable-winit-030", "unstable-fontique-012",
+    "raw-window-handle-06",
 ] }
 
 [build-dependencies]

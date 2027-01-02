@@ -16,7 +16,7 @@ type Answer = Result<Value, String>;
 /// Shown instead of a password or a token; sent back unchanged it means "keep it".
 const HIDDEN: &str = "\u{2022}\u{2022}\u{2022}\u{2022}\u{2022}\u{2022}\u{2022}\u{2022}";
 
-fn secret(key: &str) -> bool {
+pub fn secret(key: &str) -> bool {
     ["TOKEN", "PASSWORD", "WEBHOOK"].iter().any(|w| key.contains(w))
 }
 
@@ -126,6 +126,7 @@ pub fn ask(app: &Arc<App>, what: &str, body: &Value, from: From) -> Answer {
             }
             Ok(w.show())
         }
+        "report" => crate::report::ask(app, body, web),
         "lookup" => crate::updates::look(app, true),
         "update" => crate::updates::install(app).map(|_| Value::Null),
         "daily" => crate::updates::daily(body["on"] == true).map(|_| Value::Null),
@@ -182,6 +183,12 @@ fn set(app: &Arc<App>, new: &Value, account: Option<&str>, web: bool) -> Answer 
             continue;
         }
         good.insert(k.clone(), fitting(k, v).ok_or_else(|| format!("{k} cannot be set to this value."))?);
+    }
+    // who switches a job off does not want "Only" this job any more
+    for (job, only) in [("BB_ATTACKS_ENABLED", "BB_ONLY"), ("DONATE_ENABLED", "DONATE_ONLY"), ("CLAN_GAMES", "CG_ONLY")] {
+        if good.get(job) == Some(&json!(false)) && !good.contains_key(only) && config::load(account).on(only) {
+            good.insert(only.into(), json!(false));
+        }
     }
     for (k, v) in &good {
         config::change(k, v.clone(), account).map_err(|e| format!("The settings could not be saved: {e}"))?;
@@ -260,6 +267,9 @@ fn open(what: &str, web: bool) -> Answer {
 mod tests {
     use super::*;
 
+    /// The settings are one file: tests that change them take turns.
+    static ONE: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
     #[test]
     fn only_values_that_fit() {
         assert_eq!(fitting("ATTACK_MIN_GOLD", &json!(-5)), Some(json!(0)));
@@ -268,5 +278,79 @@ mod tests {
         assert_eq!(fitting("SMART_WEB_PORT", &json!(80)), Some(json!(1024)));
         assert!(fitting("EMULATOR_SELECTION", &json!("a toaster")).is_none());
         assert!(secret("SMART_TELEGRAM_TOKEN") && secret("SMART_DISCORD_WEBHOOK") && !secret("SMART_WEB_PORT"));
+    }
+
+    #[test]
+    fn a_job_that_is_switched_off_is_not_the_only_one() {
+        let _one = ONE.lock();
+        let app = App::new();
+        let set = |v: Value| ask(&app, "set", &json!({ "values": v }), From::Window).unwrap()["values"].clone();
+        for (job, only) in [("BB_ATTACKS_ENABLED", "BB_ONLY"), ("DONATE_ENABLED", "DONATE_ONLY"), ("CLAN_GAMES", "CG_ONLY")] {
+            assert_eq!(set(json!({ job: true, only: true }))[only], true);
+            assert_eq!(set(json!({ "ATTACK_MIN_GOLD": 5 }))[only], true);
+            let v = set(json!({ job: false }));
+            assert!(v[job] == false && v[only] == false, "{only}");
+        }
+    }
+
+    /// Everything the window can choose, switch or type is saved by the program and comes back the same.
+    #[test]
+    fn what_the_window_offers_can_be_saved() {
+        let _one = ONE.lock();
+        let app = App::new();
+        let hello = ask(&app, "hello", &json!({}), From::Window).unwrap();
+        let mut d = ::window::data::Data {
+            s: hello["state"].clone(), c: hello["catalogue"].clone(), j: hello["jobs"].clone(), v: hello["values"].as_object().unwrap().clone(), ..Default::default()
+        };
+        let mut wrong = vec![];
+        let mut save = |key: &str, v: Value| match ask(&app, "set", &json!({ "values": { key: v } }), From::Window) {
+            Ok(r) if r["values"][key] == v || r["values"][key].as_f64().is_some() && r["values"][key].as_f64() == v.as_f64() => {}
+            Ok(r) => wrong.push(format!("{key}: {v} became {}", r["values"][key])),
+            Err(e) => wrong.push(format!("{key}: {v}: {e}")),
+        };
+        for s in hello["catalogue"]["settings"].as_array().unwrap() {
+            let key = s["key"].as_str().unwrap();
+            let old = hello["values"][key].clone();
+            let all = d.options(key);
+            if !all.is_empty() {
+                all.into_iter().for_each(|(v, _)| save(key, v));
+            } else {
+                match s["kind"].as_str().unwrap() {
+                    "bool" => [true, false].iter().for_each(|b| save(key, json!(b))),
+                    "int" | "float" => ["min", "max"].iter().filter(|e| s[**e].is_number()).for_each(|e| save(key, s[*e].clone())),
+                    _ if secret(key) => {}
+                    _ => save(key, json!("something")),
+                }
+            }
+            save(key, old);
+        }
+        // "Only attacks" and the others
+        for (focus, _) in d.options("focus") {
+            let mut new: Map<String, Value> = d.j["focus_keys"].as_array().unwrap().iter().map(|k| (k.as_str().unwrap().to_string(), json!(false))).collect();
+            new.extend(d.j["focus"].as_array().unwrap().iter().find(|f| f[0] == focus).unwrap()[3].as_object().unwrap().clone());
+            let r = ask(&app, "set", &json!({ "values": new }), From::Window).unwrap();
+            d.v = r["values"].as_object().unwrap().clone();
+            assert_eq!(json!(d.focus()), focus);
+        }
+        ask(&app, "set", &json!({ "values": { "CG_ONLY": false, "CLAN_GAMES": hello["values"]["CLAN_GAMES"] } }), From::Window).unwrap();
+        // how the window looks
+        for key in ["language", "theme", "scale"] {
+            for (v, _) in d.options(&format!("p:{key}")) {
+                ask(&app, "prefs", &json!({ key: v }), From::Window).unwrap();
+                let now = app.prefs.all()[key].clone();
+                if now != v && now.as_f64() != v.as_f64() { wrong.push(format!("{key}: {v}")) }
+            }
+        }
+        // every window to tick things in has something in it
+        for g in hello["jobs"]["jobs"].as_array().unwrap() {
+            let text = g.to_string();
+            for s in hello["catalogue"]["settings"].as_array().unwrap().iter().filter_map(|s| s["key"].as_str()).filter(|k| text.contains(&format!("\"{k}\""))) {
+                if s.contains("_PICK") || s.contains("_LEVELS") || matches!(s, "SUPER_TROOPS" | "DONATE_TROOPS") {
+                    let l = ask(&app, "list", &json!({ "key": s }), From::Window).unwrap_or_default();
+                    if l["groups"].as_array().is_none_or(|g| g.is_empty() || g.iter().any(|g| g[1].as_array().is_none_or(|a| a.is_empty()))) { wrong.push(format!("{s}: nothing to tick")) }
+                }
+            }
+        }
+        assert!(wrong.is_empty(), "{}", wrong.join("\n"));
     }
 }

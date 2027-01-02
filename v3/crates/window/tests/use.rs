@@ -349,3 +349,187 @@ fn the_website() {
     act(&t, "site", "leave");
     assert_eq!(asked(&t, "site"), json!({ "do": "leave" }));
 }
+
+/// The lists, used with the mouse: open one, click an entry. What was clicked must be saved.
+#[test]
+fn lists_open_and_choose_with_the_mouse() {
+    let t = open(&Look { advanced: true, accounts: true, ..Default::default() });
+    t.ctrl("2");
+    act(&t, "focus", "farm");
+    // "Only attacks" is the second of five entries
+    t.click(120.0, 98.0);
+    assert_eq!((app(&t).get_choices().row_count(), app(&t).get_choice()), (5, 1));
+    t.save("use-list-focus");
+    t.click(100.0, 145.0);
+    assert_eq!(app(&t).get_focus(), "Everything");
+    assert_eq!(asked(&t, "set")["values"]["HOME_ATTACK_ONLY"], false);
+    // the button beside the hint does the same
+    act(&t, "focus", "builder");
+    let y = (190..260).step_by(6).map(|y| y as f32).find(|y| { t.click(80.0, *y); app(&t).get_focus() == "Everything" });
+    assert!(y.is_some(), "the way back to Everything");
+    // the settings of one account
+    t.click(300.0, 98.0);
+    t.click(300.0, 256.0);
+    assert_eq!(app(&t).get_account(), "Mini");
+    t.click(300.0, 98.0);
+    t.click(300.0, 145.0);
+    assert_eq!(app(&t).get_account(), "");
+}
+
+/// The list at the end of a line: opened with the mouse, chosen with the mouse and with the keyboard.
+#[test]
+fn a_list_in_a_line() {
+    let t = open(&Look::default());
+    t.ctrl("2");
+    t.click(1065.0, 620.0);
+    t.click(1065.0, 683.0);
+    assert_eq!(asked(&t, "set")["values"], json!({ "SELECTED_ARMY_SLOT": 4 }));
+    assert_eq!(row(&t, "SELECTED_ARMY_SLOT").text, "Saved army 5");
+    t.click(1065.0, 620.0);
+    t.key(Key::DownArrow);
+    t.key(Key::Return);
+    let now = asked(&t, "set")["values"]["SELECTED_ARMY_SLOT"].as_i64().unwrap();
+    assert_ne!(now, 4, "the keyboard chooses too");
+    t.click(1065.0, 620.0);
+    let before = count(&t, "set");
+    t.key(Key::Escape);
+    assert_eq!(count(&t, "set"), before, "Esc changes nothing");
+}
+
+/// Every list of the program has something in it.
+#[test]
+fn no_list_is_empty() {
+    let t = open(&Look { advanced: true, accounts: true, ..Default::default() });
+    let full = |key: &str| {
+        app(&t).invoke_options(key.into());
+        assert!(app(&t).get_choices().row_count() > 1, "{key} has no entries");
+    };
+    ["focus", "account", "filter", "p:language", "p:theme", "p:scale"].iter().for_each(|k| full(k));
+    t.ctrl("2");
+    let jobs: Vec<_> = app(&t).get_groups().iter().flat_map(|g| g.jobs.iter().collect::<Vec<_>>()).collect();
+    assert!(jobs.len() > 20);
+    let mut lists = 0;
+    for j in jobs {
+        act(&t, "job", &j.id);
+        app(&t).invoke_toggle(j.master, true);
+        t.settle();
+        for r in app(&t).get_options_of_job().iter().filter(|r| r.kind == "select") {
+            full(&r.key);
+            lists += 1;
+        }
+    }
+    for (page, all) in [("3", app(&t).get_account_options()), ("5", app(&t).get_emulator()), ("5", app(&t).get_looks()), ("5", app(&t).get_phone())] {
+        t.ctrl(page);
+        all.iter().filter(|r| r.kind == "select").for_each(|r| { full(&r.key); lists += 1; });
+    }
+    assert!(lists > 10, "{lists}");
+}
+
+/// The look changes when it is chosen with the mouse.
+#[test]
+fn the_look_is_chosen_with_the_mouse() {
+    let t = open(&Look { size: (1180, 1700), ..Default::default() });
+    t.ctrl("5");
+    for (key, name) in [("p:language", "language"), ("p:theme", "theme"), ("p:scale", "scale")] {
+        // the line is found by what opens: the entries of this list
+        app(&t).invoke_options(key.into());
+        let want: Vec<_> = app(&t).get_choices().iter().collect();
+        app(&t).invoke_options("filter".into());
+        let y = (100..1600).step_by(12).map(|y| y as f32).find(|y| {
+            t.click(1100.0, *y);
+            let open = app(&t).get_choices().iter().collect::<Vec<_>>() == want;
+            if !open { t.key(Key::Escape); }
+            open
+        }).unwrap_or_else(|| panic!("{name} is not on the page"));
+        let before = asked(&t, "prefs");
+        t.click(1080.0, y + 62.0);
+        assert_ne!(asked(&t, "prefs"), before, "{name}");
+        assert!(asked(&t, "prefs").get(name).is_some(), "{name}: {}", asked(&t, "prefs"));
+        t.settle();
+    }
+    t.save("use-look-chosen");
+}
+
+/// The line to search in stays one line high, however little is found.
+#[test]
+fn the_search_field_keeps_its_height() {
+    let t = open(&Look { advanced: true, ..Default::default() });
+    t.ctrl("2");
+    let y = 300;
+    let dot = |t: &Test| { let i = t.picture(); let at = (y * i.w + 60) * 3; i.d[at..at + 3].to_vec() };
+    app(&t).invoke_typed("find".into(), "zzzz".into());
+    t.settle();
+    let empty = dot(&t);
+    app(&t).invoke_typed("find".into(), "wall".into());
+    t.settle();
+    t.save("use-search");
+    let i = t.picture();
+    // the left edge of the field has another colour than the page: below one line there is no such edge
+    let edge = |y: usize| i.d[(y * i.w + 36) * 3..(y * i.w + 36) * 3 + 3] != empty[..];
+    assert!(edge(145) && !edge(178), "the field is higher than a line");
+}
+
+/// A report: nothing that was written is lost when the window is closed or the sending fails.
+#[test]
+fn a_problem_is_reported() {
+    let t = open(&Look { size: (1180, 1000), ..Default::default() });
+    t.v.event(&json!(["state", { "site": { "state": "off", "code": "", "url": "", "account": "", "control": false, "spend": false, "note": "" } }]).to_string());
+    t.settle();
+    t.ctrl("5");
+    act(&t, "report", "");
+    assert_eq!(app(&t).get_dialog(), "report");
+    assert_eq!(app(&t).get_report_shots().row_count(), 3);
+    assert!(app(&t).get_report_shots().iter().all(|s| !s.on), "no picture goes along by itself");
+    // the first field has the keys
+    t.write("No net");
+    t.key(slint::platform::Key::Tab);
+    t.write("It stops after a while.");
+    t.key(slint::platform::Key::Return);
+    t.write("Then nothing.");
+    act(&t, "close", "");
+    act(&t, "report", "");
+    assert_eq!((app(&t).get_report_title().as_str(), app(&t).get_report_text().as_str()), ("No net", "It stops after a while.\nThen nothing."));
+    act(&t, "report-shot", "2");
+    act(&t, "report-add", "");
+    let on: Vec<String> = app(&t).get_report_shots().iter().filter(|s| s.on).map(|s| s.id.to_string()).collect();
+    assert_eq!(on, ["2", "9"], "an added picture is ticked");
+    act(&t, "yes", "");
+    assert!(app(&t).get_report_note().contains("could not be sent") && app(&t).get_dialog() == "report" && !app(&t).get_report_busy());
+    app(&t).invoke_typed("report-title".into(), "It stops".into());
+    app(&t).invoke_toggle("report:log".into(), false);
+    act(&t, "yes", "");
+    let b = asked(&t, "report");
+    assert_eq!((b["do"].as_str(), b["title"].as_str(), b["kind"].as_str(), b["log"].as_bool()), (Some("send"), Some("It stops"), Some("bug"), Some(false)));
+    assert_eq!(b["pictures"], json!(["2", "9"]));
+    assert!(app(&t).get_dialog() == "" && app(&t).get_toast().contains("12"), "{}", app(&t).get_toast());
+    act(&t, "report", "");
+    assert_eq!(app(&t).get_report_title(), "", "the next one begins empty");
+    act(&t, "yes", "");
+    assert!(app(&t).get_report_note().contains("Write a title"));
+    act(&t, "report-kind", "idea");
+    assert!(!app(&t).get_report_log());
+}
+
+/// Every part of the report is used with the mouse.
+#[test]
+fn the_report_with_the_mouse() {
+    let t = open(&Look { size: (1180, 1400), ..Default::default() });
+    act(&t, "report", "");
+    let (mut kinds, mut logs, mut ticks, mut asks) = (std::collections::BTreeSet::new(), std::collections::BTreeSet::new(), std::collections::BTreeSet::new(), std::collections::BTreeSet::new());
+    for x in [300.0, 380.0, 480.0, 590.0, 780.0, 870.0] {
+        for y in (20..1390).step_by(14) {
+            t.click(x, y as f32);
+            if app(&t).get_dialog() != "report" {
+                act(&t, "report", "");
+            }
+            kinds.insert(app(&t).get_report_kind().to_string());
+            logs.insert(app(&t).get_report_log());
+            ticks.extend(app(&t).get_report_shots().iter().filter(|s| s.on).map(|s| s.id.to_string()));
+            asks.extend(t.p.log.borrow().iter().filter_map(|(w, b)| (w == "report" || w == "files").then(|| format!("{w}{}", b["do"].as_str().unwrap_or_default()))));
+        }
+    }
+    assert_eq!(kinds.len(), 3, "{kinds:?}");
+    assert_eq!(logs.len(), 2);
+    assert!(["1", "2", "3"].iter().all(|i| ticks.contains(*i)), "{ticks:?}");
+    assert!(["files", "reportlog", "reportlook"].iter().all(|i| asks.contains(*i)), "{asks:?}");
+}

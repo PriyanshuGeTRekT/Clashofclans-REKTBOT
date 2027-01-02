@@ -204,6 +204,7 @@ export component Tab {
     in property <bool> dot;
     in property <color> ink: Ui.ink;
     in property <length> side: 1.05rem;
+    in property <int> layer;
     callback clicked();
     accessible-role: tab;
     accessible-label: text;
@@ -215,7 +216,7 @@ export component Tab {
     t := Txt { visible: root.icon == ""; width: 100%; height: 100%; text: root.text; font-size: 1.0625rem; font-weight: 600; horizontal-alignment: center; color: root.ink; opacity: root.here || p.hover ? 1 : 0.76; }
     if root.icon != "": Icon { name: root.icon; tint: root.ink; opacity: root.here || p.hover ? 1 : 0.76; }
     if root.dot: Rectangle { x: Ui.rtl ? root.side - 0.7rem : parent.width - root.side + 0.15rem; y: parent.height / 2 - 0.75rem; width: 0.5rem; height: 0.5rem; border-radius: 0.25rem; background: Ui.lamp; }
-    p := Press { x: 3px; y: 6px; width: parent.width - 6px; height: parent.height - 12px; stay: true; clicked => { root.clicked(); } }
+    p := Press { x: 3px; y: 6px; width: parent.width - 6px; height: parent.height - 12px; layer: root.layer; stay: true; clicked => { root.clicked(); } }
 }
 
 /// A number between two ends, to drag.
@@ -291,6 +292,7 @@ export component Field {
     accessible-value: secret ? "" : t.text;
     min-height: 2.35rem;
     min-width: 4rem;
+    vertical-stretch: 0;
     property <bool> dirty;
     function finish() {
         if (dirty) {
@@ -337,6 +339,59 @@ export component Field {
     }
 }
 
+/// A field for several lines. It keeps its height and scrolls inside.
+export component Area {
+    in property <string> value;
+    in property <string> label;
+    in property <string> hint;
+    in property <int> layer;
+    callback typed(string);
+    public function take-focus() { t.focus(); }
+    forward-focus: t;
+    accessible-role: text-input;
+    accessible-label: label;
+    accessible-value: t.text;
+    min-height: 8.5rem;
+    vertical-stretch: 0;
+    Rectangle {
+        border-radius: 6px;
+        background: Ui.sunk;
+        border-width: t.has-focus ? 2.5px : 1.5px;
+        border-color: t.has-focus ? Ui.focus : Ui.edge;
+        clip: true;
+        TouchArea { mouse-cursor: text; clicked => { t.focus(); } }
+        f := Flickable {
+            x: 0.75rem; y: 0.55rem;
+            width: parent.width - 1.5rem;
+            height: parent.height - 1.1rem;
+            interactive: false;
+            content-width: self.width;
+            content-height: max(self.height, t.preferred-height);
+            t := TextInput {
+                accessible-role: none;
+                width: f.width;
+                height: max(f.height, self.preferred-height);
+                init => { self.text = root.value; }
+                enabled: root.layer == Ui.layer;
+                color: Ui.ink;
+                selection-background-color: Ui.focus;
+                selection-foreground-color: Ui.dark ? #12251b : #fff;
+                font-size: 1rem;
+                single-line: false;
+                wrap: word-wrap;
+                horizontal-alignment: Ui.start;
+                edited => { root.typed(self.text); }
+                // the line that is written stays in sight
+                cursor-position-changed(at) => {
+                    if (at.y + f.content-y < 0px) { f.content-y = -at.y; }
+                    if (at.y + 1.5rem + f.content-y > f.height) { f.content-y = f.height - at.y - 1.5rem; }
+                }
+            }
+        }
+        if t.text == "" && root.hint != "": Txt { x: f.x; y: f.y; width: f.width; text: root.hint; color: Ui.faint; wrap: word-wrap; }
+    }
+}
+
 /// − number +
 export component Stepper {
     in property <string> value;
@@ -377,6 +432,7 @@ export component Stepper {
 }
 
 /// A list that opens. The entries are asked for when it opens.
+/// Closing it takes its entries away at once: what was chosen is told before that, or nobody hears it.
 export component Select {
     in property <string> text;
     in property <string> label;
@@ -427,7 +483,7 @@ export component Select {
                 init => { self.focus(); view.content-y = -max(0px, min(self.at * 2.3rem - 6rem, root.options.length * 2.3rem + 0.7rem - parent.height)); }
                 key-pressed(e) => {
                     if (e.text == Key.Escape) { list.close(); return accept; }
-                    if (e.text == Key.Return || e.text == " ") { list.close(); root.chosen(self.at); return accept; }
+                    if (e.text == Key.Return || e.text == " ") { root.chosen(self.at); list.close(); return accept; }
                     if (e.text == Key.DownArrow) { self.at = min(root.options.length - 1, self.at + 1); }
                     else if (e.text == Key.UpArrow) { self.at = max(0, self.at - 1); }
                     else if (e.text == Key.Home) { self.at = 0; }
@@ -446,7 +502,7 @@ export component Select {
                         background: i == keys.at ? Ui.key : transparent;
                         border-width: Ui.contrast && i == keys.at ? 2px : 0px; border-color: Ui.lamp;
                         Txt { x: 0.7rem; width: parent.width - 1.4rem; height: 100%; text: o; overflow: elide; font-weight: i == root.index ? 600 : 400; }
-                        a := TouchArea { mouse-cursor: pointer; clicked => { list.close(); root.chosen(i); } moved => { } changed has-hover => { if (self.has-hover) { keys.at = i; } } }
+                        a := TouchArea { mouse-cursor: pointer; clicked => { root.chosen(i); list.close(); } moved => { } changed has-hover => { if (self.has-hover) { keys.at = i; } } }
                     }
                 }
             }

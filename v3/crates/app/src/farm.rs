@@ -31,6 +31,8 @@ enum Army {
 
 const LITTLE_GOLD: i64 = 1700;
 const LITTLE_GOLD_REST: f64 = 180.0;
+/// the game blocks attacks for some minutes, never for so long
+const NO_ATTACK_LIMIT: f64 = 1800.0;
 const NO_ARMIES_REST: f64 = 3600.0;
 const HOME_WAIT: f64 = 45.0;
 const SEARCH_LOOKS: u32 = 11;
@@ -292,7 +294,8 @@ impl<'a> Farm<'a> {
                 return Ok(None);
             }
             b.doing("Fighting on the Builder Base", &[]);
-            let blocked = home_full && builder::run(b, Some(turns))? != Visit::Played;
+            let visit = builder::run(b, Some(turns))?;
+            let blocked = home_full && visit != Visit::Played;
             if several {
                 self.accounts.left_full(b, blocked);
                 if !self.accounts.all_full() {
@@ -381,7 +384,11 @@ impl<'a> Farm<'a> {
         } else if ranked.is_some() {
             b.wait(1.0)?;
         }
+        let asked = b.now();
         while b.find("attack_timeout", 0.85, p::HOME_ATTACK_TIMEOUT_REGION)?.is_some() {
+            if b.now() - asked > NO_ATTACK_LIMIT {
+                return lost("The game did not allow an attack for a long time");
+            }
             b.doing("The game does not allow an attack yet", &[]);
             b.wait(5.0)?;
             b.pause_point()?;
@@ -686,5 +693,28 @@ impl Table {
 
     fn all_full(&self) -> bool {
         self.names.iter().all(|n| self.full.contains(n))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use core3::testing::{bot, Fake};
+    use core3::Img;
+    use serde_json::json;
+
+    /// The turn at home is over: off to the Builder Base, whether the storages are full or not.
+    #[test]
+    fn the_villages_take_turns_by_time() {
+        let fake = Fake::new(Img::new(1600, 900, 3), |_, _| {});
+        let b = bot(fake, &[("BB_ROTATE", json!(true)), ("BB_ATTACKS_ENABLED", json!(true)), ("BB_HOME_MINUTES", json!(1))]);
+        let mut table = Table::default();
+        let mut farm = Farm::new(&b, &mut table);
+        assert!(farm.elsewhere(None).unwrap().is_none(), "the time at home has just begun");
+        let before = builder::next_visit(&b);
+        b.wait(61.0).unwrap();
+        assert!(matches!(farm.elsewhere(None).unwrap(), Some(Next::Again)));
+        assert!(builder::next_visit(&b) != before, "nobody went to look for the boat");
+        assert!(farm.elsewhere(None).unwrap().is_none(), "a new turn at home begins");
     }
 }

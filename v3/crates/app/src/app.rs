@@ -73,6 +73,11 @@ pub struct App {
     website: OnceLock<Arc<smart::cloud::Cloud>>,
     /// somebody looks at the picture of the game on the website
     website_live: AtomicBool,
+    /// pictures that can go along with a report
+    pub report: Mutex<Vec<crate::report::Shot>>,
+    /// the next screen in full size, for a report
+    whole_wanted: AtomicBool,
+    whole: Mutex<Option<Img>>,
 }
 
 /// Pictures of the screen for the window: at most one in this time.
@@ -81,7 +86,7 @@ const LIVE_EVERY: Duration = Duration::from_millis(1500);
 const LIVE_OLD: Duration = Duration::from_secs(20);
 const BATTLES: usize = 500;
 
-fn lock<T>(m: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
+pub fn lock<T>(m: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
     m.lock().unwrap_or_else(|e| e.into_inner())
 }
 
@@ -113,6 +118,9 @@ impl App {
             community: OnceLock::new(),
             website: OnceLock::new(),
             website_live: AtomicBool::new(false),
+            report: Default::default(),
+            whole_wanted: AtomicBool::new(false),
+            whole: Default::default(),
         });
         let teller = app.clone();
         std::thread::Builder::new().name("teller".into()).spawn(move || teller.tell_changes(woken)).expect("thread");
@@ -339,6 +347,9 @@ impl App {
 
     /// Called with every screenshot of the bot.
     pub fn saw(&self, f: &Frame) {
+        if self.whole_wanted.swap(false, SeqCst) {
+            *lock(&self.whole) = Some(f.img.clone());
+        }
         if !self.live_wanted.load(SeqCst) {
             return;
         }
@@ -350,6 +361,22 @@ impl App {
         let n = live.0;
         drop(live);
         self.tell("frame", &n.into());
+    }
+
+    /// The screen of the game as the bot sees it in the next seconds. None while it does not play.
+    pub fn picture_now(&self) -> Option<Img> {
+        if !self.active() {
+            return None;
+        }
+        self.whole_wanted.store(true, SeqCst);
+        for _ in 0..40 {
+            std::thread::sleep(Duration::from_millis(100));
+            if let Some(i) = lock(&self.whole).take() {
+                return Some(i);
+            }
+        }
+        self.whole_wanted.store(false, SeqCst);
+        None
     }
 
     pub fn live_image(&self) -> Option<Img> {

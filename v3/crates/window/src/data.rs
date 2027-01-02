@@ -224,6 +224,7 @@ impl Data {
         let plain = |all: &[(&str, &str)]| all.iter().map(|(a, b)| (json!(a), self.t(b))).collect::<Vec<_>>();
         match k {
             "account" => std::iter::once((json!(""), self.t("All accounts"))).chain(list(&self.s["accounts"]).map(|a| (a["name"].clone(), text(&a["name"])))).collect(),
+            "focus" => list(&self.j["focus"]).map(|f| (f[0].clone(), self.t(&text(&f[1])))).collect(),
             "filter" => plain(&[("all", "Everything"), ("important", "Important only"), ("attacks", "Attacks"), ("problems", "Problems only")]),
             "p:language" => list(&self.s["languages"]).map(|l| (l[0].clone(), text(&l[1]))).collect(),
             "p:theme" => plain(&[("auto", "Like the system"), ("light", "Light"), ("dark", "Dark"), ("contrast", "High contrast")]),
@@ -239,6 +240,7 @@ impl Data {
     pub fn chosen(&self, k: &str, filter: &str) -> Value {
         match k {
             "account" => json!(self.account.clone().unwrap_or_default()),
+            "focus" => json!(self.focus()),
             "filter" => json!(filter),
             _ => match k.strip_prefix("p:") {
                 Some(p) => self.s["prefs"][p].clone(),

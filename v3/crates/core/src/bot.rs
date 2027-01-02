@@ -294,7 +294,7 @@ impl Bot {
         Ok(self.vision.is_home(&self.grab()?))
     }
 
-    /// Keep a picture in the logs folder. It may show names, so it never leaves this computer.
+    /// Keep a picture in the logs folder. It may show names, so it leaves this computer only when the person ticks it in a report.
     pub fn save_picture(&self, f: &Frame, name: &str) {
         let path = crate::paths::log_picture(name);
         match std::fs::create_dir_all(path.parent().unwrap()).and_then(|_| f.save(&path)) {

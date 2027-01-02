@@ -87,6 +87,28 @@ impl Pick {
     }
 }
 
+/// A report that is being written.
+pub struct Report {
+    pub kind: String,
+    pub title: String,
+    pub text: String,
+    pub contact: String,
+    pub log: bool,
+    /// (number, name, ticked): the pictures the program offers
+    pub shots: Vec<(String, String, bool)>,
+    pub looking: bool,
+    pub busy: bool,
+    pub note: String,
+}
+
+impl Default for Report {
+    fn default() -> Report {
+        Report { kind: "bug".into(), title: String::new(), text: String::new(), contact: String::new(), log: true, shots: vec![], looking: false, busy: false, note: String::new() }
+    }
+}
+
+const MOST_SHOTS: usize = 4;
+
 /// Where the slider of a number begins and ends, and its steps. No end above the beginning: there is no slider.
 /// A higher number can always be typed.
 pub(crate) fn ends(key: &str, set: &Value) -> (f64, f64, f64) {
@@ -201,6 +223,34 @@ impl View {
                 self.ui.invoke_rest();
             }
             "yes" => return self.yes(),
+            "report" => return self.report(),
+            "report-kind" => {
+                let r = &mut self.h.borrow_mut().report;
+                r.kind = arg.into();
+                // an idea needs no log
+                r.log = arg == "bug";
+            }
+            "report-shot" => {
+                let mut h = self.h.borrow_mut();
+                let room = h.report.shots.iter().filter(|s| s.2).count() < MOST_SHOTS;
+                if let Some(s) = h.report.shots.iter_mut().find(|s| s.0 == arg) {
+                    s.2 = !s.2 && room;
+                }
+            }
+            "report-read" => self.ask("report", json!({ "do": "log" }), |v, r| if let Err(e) = r { v.fail(e) }),
+            "report-add" => self.ask("files", json!({}), |v, r| {
+                match r {
+                    Ok(l) => {
+                        let mut h = v.h.borrow_mut();
+                        for p in list(&l) {
+                            let room = h.report.shots.iter().filter(|s| s.2).count() < MOST_SHOTS;
+                            h.report.shots.push((p["id"].as_str().unwrap_or_default().into(), p["name"].as_str().unwrap_or_default().into(), room));
+                        }
+                    }
+                    Err(e) => v.fail(e),
+                }
+                v.show();
+            }),
             "rename" => self.h.borrow_mut().dialog = Some(Dialog::Rename { from: arg.into(), to: arg.into() }),
             "forget" => self.h.borrow_mut().dialog = Some(Dialog::Sure("forget")),
             "undo" => self.h.borrow_mut().dialog = Some(Dialog::Sure("undo")),
@@ -345,8 +395,78 @@ impl View {
         });
     }
 
+    /// Open the window of the report; the program looks for pictures in the meantime.
+    fn report(&self) {
+        {
+            let mut h = self.h.borrow_mut();
+            h.dialog = Some(Dialog::Report);
+            h.report.note.clear();
+            if h.report.looking {
+                drop(h);
+                return self.show();
+            }
+            h.report.looking = true;
+        }
+        self.show();
+        self.ask("report", json!({ "do": "look" }), |v, r| {
+            {
+                let mut h = v.h.borrow_mut();
+                h.report.looking = false;
+                if let Ok(r) = r {
+                    h.report.shots = list(&r["pictures"]).map(|p| (p["id"].as_str().unwrap_or_default().into(), p["name"].as_str().unwrap_or_default().into(), false)).collect();
+                }
+            }
+            v.show();
+        });
+    }
+
+    fn send_report(&self) {
+        let body = {
+            let mut h = self.h.borrow_mut();
+            let r = &mut h.report;
+            if r.busy {
+                return;
+            }
+            if r.title.trim().chars().count() < 4 || r.text.trim().chars().count() < 10 {
+                r.note = "Write a title and a sentence or two about what happened.".into();
+                drop(h);
+                return self.show();
+            }
+            r.busy = true;
+            r.note.clear();
+            json!({ "do": "send", "kind": r.kind, "title": r.title.trim(), "text": r.text.trim(), "contact": r.contact.trim(), "log": r.log, "pictures": r.shots.iter().filter(|s| s.2).map(|s| &s.0).collect::<Vec<_>>() })
+        };
+        self.show();
+        self.ask("report", body, |v, r| {
+            match r {
+                Ok(r) => {
+                    let contact = std::mem::take(&mut v.h.borrow_mut().report).contact;
+                    {
+                        let mut h = v.h.borrow_mut();
+                        h.report.contact = contact;
+                        if matches!(h.dialog, Some(Dialog::Report)) {
+                            h.dialog = None;
+                        }
+                    }
+                    v.ui.invoke_rest();
+                    let text = v.d.borrow().t("Thank you. Your report has the number {0}.").replace("{0}", &r["number"].to_string());
+                    v.toast_now(text);
+                }
+                Err(e) => {
+                    let mut h = v.h.borrow_mut();
+                    h.report.busy = false;
+                    h.report.note = e;
+                }
+            }
+            v.show();
+        });
+    }
+
     /// The main button of the open dialog.
     fn yes(&self) {
+        if matches!(self.h.borrow().dialog, Some(Dialog::Report)) {
+            return self.send_report();
+        }
         let dialog = self.h.borrow_mut().dialog.take();
         self.ui.invoke_rest();
         let accounts = |v: &std::rc::Rc<View>, r: Result<Value, String>| {
@@ -396,6 +516,10 @@ impl View {
                 a["enabled"] = on.into();
             }
             return self.order();
+        }
+        if key == "report:log" {
+            self.h.borrow_mut().report.log = on;
+            return self.show();
         }
         if let Some(what) = key.strip_prefix("site:") {
             return self.ask_site(json!({ "do": what, "on": on }));
@@ -529,6 +653,9 @@ impl View {
             ("dialog", Some(Dialog::Rename { to, .. })) => return *to = text.into(),
             ("tiles", Some(Dialog::Pick(p))) => p.search = text.into(),
             ("other", Some(Dialog::Pick(p))) => return p.other = text.into(),
+            ("report-title", _) => return h.report.title = text.into(),
+            ("report-text", _) => return h.report.text = text.into(),
+            ("report-contact", _) => return h.report.contact = text.into(),
             ("find", _) => h.find = text.into(),
             ("look", _) => {
                 h.look = text.into();

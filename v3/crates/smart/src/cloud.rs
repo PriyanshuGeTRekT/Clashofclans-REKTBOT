@@ -260,6 +260,21 @@ impl Cloud {
         false
     }
 
+    /// A report to the team, with the account when this bot is connected. Gives the number it has there.
+    pub fn report(&self, body: &Value) -> Result<u64, String> {
+        self.report_to(&site::address().ok_or("There is no website yet.")?, body)
+    }
+
+    #[doc(hidden)]
+    pub fn report_to(&self, site: &str, body: &Value) -> Result<u64, String> {
+        let key = self.lock().key.clone().filter(|k| k.site == site);
+        match ask(&web::agent(90), site, "report", key.as_ref(), body) {
+            Ok((200, v)) => Ok(v["number"].as_u64().unwrap_or(0)),
+            Ok((400 | 429, v)) if v["error"].is_string() => Err(v["error"].as_str().unwrap_or_default().chars().take(200).collect()),
+            _ => Err("The report could not be sent. Try again later, or write to us on Discord.".into()),
+        }
+    }
+
     /// Cancel the code, or cut the connection.
     pub fn leave(&self) {
         let key = {

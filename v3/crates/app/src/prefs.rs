@@ -22,7 +22,11 @@ impl Prefs {
                     all[&k] = v;
                 }
             }
-        } else if paths::data("profiles/config.json").is_file() {
+        } else {
+            // the first start: in the language of the computer
+            all["language"] = crate::words::fitting(&sys_locale::get_locale().unwrap_or_default()).into();
+        }
+        if !paths::data("window.json").is_file() && paths::data("profiles/config.json").is_file() {
             all["welcomed"] = true.into(); // used before: no introduction
         }
         let Value::Object(m) = all else { unreachable!() };

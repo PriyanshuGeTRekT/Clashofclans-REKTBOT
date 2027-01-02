@@ -33,7 +33,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-22.04, macos-latest]
+        os: [ubuntu-22.04, macos-latest, windows-latest]
         part: [-p attack, --workspace --exclude attack]
     runs-on: ${{ matrix.os }}
     defaults:
@@ -41,6 +41,9 @@ jobs:
         shell: bash
         working-directory: v3
     steps:
+      # the texts the tests compare with have to come as they are
+      - run: git config --global core.autocrlf false
+        working-directory: .
       - uses: actions/checkout@v4
         with:
           ref: ${{ inputs.tag || github.ref }}
@@ -48,6 +51,11 @@ jobs:
         run: |
           if [ "$RUNNER_OS" = Linux ]; then
             sudo apt-get update && sudo apt-get install -y libfontconfig-dev libxkbcommon-dev tesseract-ocr
+          elif [ "$RUNNER_OS" = Windows ]; then
+            choco install tesseract --no-progress -y
+            # the same kind of program that is given out
+            rustup target add x86_64-pc-windows-gnu
+            echo "CARGO_BUILD_TARGET=x86_64-pc-windows-gnu" >> "$GITHUB_ENV"
           else
             brew install tesseract
           fi
@@ -106,6 +114,17 @@ jobs:
           for i in $(seq 30); do curl -fs http://127.0.0.1:8791/ -o page.html && break; sleep 1; done
           grep -q "Clash Rekt Bot" page.html
           kill %1
+      - name: Its window opens and changes its pages
+        if: runner.os != 'macOS'
+        run: |
+          [ "$RUNNER_OS" = Linux ] && sudo apt-get install -y xvfb openbox xdotool imagemagick x11-utils
+          tools/window_try.sh "$RUNNER_TEMP/try" "${{ matrix.system }}" "$RUNNER_TEMP/window"
+      - uses: actions/upload-artifact@v4
+        if: always() && runner.os != 'macOS'
+        with:
+          name: window-${{ matrix.system }}
+          path: ${{ runner.temp }}/window
+          if-no-files-found: ignore
       - uses: actions/upload-artifact@v4
         with:
           name: program-${{ matrix.system }}

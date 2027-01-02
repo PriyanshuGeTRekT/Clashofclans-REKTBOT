@@ -64,3 +64,15 @@ fn guide() {
     pages(&l, "guide");
     pages(&Look { theme: "light", ..l }, "guide-light");
 }
+
+#[test]
+fn report() {
+    for (name, l) in [("dark", Look::default()), ("light", Look { theme: "light", size: (1180, 1300), ..Default::default() }), ("contrast", Look { theme: "contrast", size: (1180, 1300), ..Default::default() }),
+        ("narrow", Look { size: (620, 1300), ..Default::default() }), ("least", Look { size: (560, 480), ..Default::default() }), ("large", Look { scale: 1.5, size: (1180, 900), ..Default::default() }), ("ar", Look { lang: "ar", size: (1180, 1300), ..Default::default() })] {
+        let t = open(&l);
+        t.act("report", "");
+        t.act("report-shot", "2");
+        t.write("It stops");
+        t.save(&format!("report-{name}"));
+    }
+}

@@ -9,9 +9,23 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ## [Unreleased]
 
 ### Fixed
+- **The lists of the window did nothing.** "Only attacks" and the like opened empty, so nobody could get back to "Everything", and upgrades, donations or attacks stayed faded. In every other list (army, attack script, language, colours, text size, account) a click was lost. All of them work again, and the hint about faded jobs has a button that switches everything on again (#76).
+- **The search field under Jobs** grew when little was found (#76).
 - **Builder Base: the hero stayed in the bar.** When the first drop is refused, in the second stage too, he is dropped again within seconds (#72).
 - **Clan War: "Target popup has no Attack! button".** The button is now looked for wherever the window opens, and if it is not there, the screen is saved to the logs (#73).
 - **A village without walls to upgrade** no longer spends two minutes on the list every ten minutes, only once an hour (#75).
+- **The page for the phone: long lists could not be saved.** The window for choosing troops, donations or upgrades was higher than the screen, and its Save button lay below it.
+- **Builder Base battles although the job was off.** With "Only Builder Base" chosen the switch of the job had no effect. Switching a job off now also ends "Only" this job; the same for donations and Clan Games (#76).
+- **Taking turns between the home village and the Builder Base by minutes** never went to the Builder Base unless the storages at home were full.
+- **Port numbers** are shown as they are typed, 1025 and not 1,025.
+- Long words no longer push a page of the phone sideways (German, Traditional Chinese).
+
+### Added
+- **Report a problem** (Settings, under About, and History, under Log; also on the page for the phone): write what happened, and send the log and up to four pictures along if you like. Account names, keys and folders with your name are taken out of the log, and you can read it before. Nothing is sent before you press Send.
+
+### Improved
+- **More bots at once** is on the Accounts page now, without Advanced (#76).
+- **The first start is in the language of the computer** when the bot knows it, for example Brazilian Portuguese (#80).
 
 ## [3.0.0] - 2027-01-01
 

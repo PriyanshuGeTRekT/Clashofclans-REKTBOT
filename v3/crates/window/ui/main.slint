@@ -1,7 +1,7 @@
 // The window: the pages at the top, one of them open, dialogs over it, and the icon near the clock.
 import { Palette } from "std-widgets.slint";
 import { Ui } from "theme.slint";
-import { Txt, Para, Title, Big, Icon, Btn, Tab, Field, Line, Press, Scroll } from "controls.slint";
+import { Txt, Para, Title, Big, Icon, Btn, Link, Switch, Tab, Field, Area, Beside, Line, Press, Scroll } from "controls.slint";
 import { App } from "data.slint";
 import { FactLine } from "rows.slint";
 import { Home, Jobs, Accounts, Activity, Settings, Welcome } from "pages.slint";
@@ -79,8 +79,65 @@ component Tiles {
     }
 }
 
+/// "Report a problem": what happened, and what may go along.
+component Report {
+    property <length> cell: (self.width - 2 * 0.6rem) / 3;
+    VerticalLayout {
+        spacing: 0.9rem;
+        FlexboxLayout {
+            flex-direction: Ui.row;
+            spacing-horizontal: 1.8rem;
+            Tab { layer: 1; side: 0px; min-height: 2.6rem; text: Ui.tr("A problem"); here: App.report-kind == "bug"; clicked => { App.act("report-kind", "bug"); } }
+            Tab { layer: 1; side: 0px; min-height: 2.6rem; text: Ui.tr("An idea"); here: App.report-kind == "idea"; clicked => { App.act("report-kind", "idea"); } }
+            Tab { layer: 1; side: 0px; min-height: 2.6rem; text: Ui.tr("A question"); here: App.report-kind == "question"; clicked => { App.act("report-kind", "question"); } }
+        }
+        VerticalLayout { spacing: 0.3rem; Title { text: Ui.tr("In a few words"); } Field { layer: 1; value: App.report-title; label: Ui.tr("In a few words"); typed(t) => { App.typed("report-title", t); } init => { self.take-focus(); } } }
+        VerticalLayout { spacing: 0.3rem; Title { text: Ui.tr("What happened?"); } Area { layer: 1; value: App.report-text; label: Ui.tr("What happened?"); hint: Ui.tr("What did you do, what did you expect, and what came instead?"); typed(t) => { App.typed("report-text", t); } } }
+        VerticalLayout { spacing: 0.3rem; Title { text: Ui.tr("How can we reach you? You can leave this empty."); } Field { layer: 1; value: App.report-contact; label: Ui.tr("How can we reach you? You can leave this empty."); hint: Ui.tr("Your name on Discord or GitHub"); typed(t) => { App.typed("report-contact", t); } } }
+        VerticalLayout {
+            Line { }
+            Beside {
+                side: 0px;
+                title: Ui.tr("Send the log");
+                text: Ui.tr("It shows what the bot did. Account names, keys and folders with your name are taken out.");
+                VerticalLayout { alignment: center; Switch { layer: 1; on: App.report-log; label: Ui.tr("Send the log"); toggled(on) => { App.toggle("report:log", on); } } }
+            }
+            HorizontalLayout { alignment: Ui.rtl ? end : start; padding-bottom: 0.9rem; Link { layer: 1; text: Ui.tr("Read it first"); clicked => { App.act("report-read", ""); } } }
+            Line { }
+        }
+        Beside {
+            side: 0px; pad: 0px;
+            title: Ui.tr("Pictures");
+            text: Ui.tr("Only the ticked ones are sent, four at most. They can show your village and clan name.");
+            Btn { layer: 1; text: Ui.tr("Add a picture"); clicked => { App.act("report-add", ""); } }
+        }
+        if App.report-looking: Para { text: Ui.tr("Looking…"); }
+        if App.report-shots.length > 0: Rectangle {
+            property <length> line: root.cell * 9 / 16 + 2.3rem;
+            height: ceil(App.report-shots.length / 3) * (self.line + 0.6rem) - 0.6rem;
+            for s[i] in App.report-shots: Rectangle {
+                property <int> place: mod(i, 3);
+                x: (Ui.rtl ? 2 - self.place : self.place) * (root.cell + 0.6rem);
+                y: floor(i / 3) * (parent.line + 0.6rem);
+                width: root.cell; height: parent.line;
+                border-radius: 6px; clip: false;
+                background: p.hover ? Ui.key : Ui.sunk;
+                border-width: s.on ? 3px : Ui.contrast ? 1px : 0px; border-color: s.on ? Ui.lamp : #fff;
+                accessible-role: checkbox; accessible-label: s.title; accessible-checkable: true; accessible-checked: s.on;
+                accessible-action-default => { App.act("report-shot", s.id); }
+                Image { x: 3px; y: 3px; width: parent.width - 6px; height: root.cell * 9 / 16 - 3px; source: s.picture; image-fit: contain; }
+                Txt { x: Ui.rtl ? 1.6rem : 0.5rem; y: root.cell * 9 / 16; width: parent.width - 2.1rem; height: 2.3rem; text: s.title; font-size: 0.875rem; overflow: elide; }
+                if s.on: Icon { x: Ui.rtl ? 0.4rem : parent.width - self.width - 0.4rem; y: root.cell * 9 / 16 + 0.6rem; size: 1.1rem; name: "check"; tint: Ui.lamp-ink; }
+                p := Press { width: 100%; height: 100%; layer: 1; clicked => { App.act("report-shot", s.id); } }
+            }
+        }
+        Para { text: Ui.tr("The team of the bot reads it. Log and pictures are deleted two weeks after it is solved."); font-size: 0.875rem; }
+    }
+}
+
 component Dialog {
-    property <bool> tall: App.dialog == "pick";
+    property <bool> pick: App.dialog == "pick";
+    property <bool> tall: root.pick || App.dialog == "report";
     Rectangle { background: #04101ab8; TouchArea { clicked => { App.act("close", ""); } scroll-event(e) => { return accept; } } }
     keys := FocusScope {
         focus-on-click: false; focus-on-tab-navigation: false;
@@ -97,21 +154,23 @@ component Dialog {
                     Big { text: App.dialog-title; size: 2.2rem; }
                     if App.dialog-text != "": Para { text: App.dialog-text; font-size: 1rem; }
                     if App.dialog == "rename": name := Field { layer: 1; value: App.dialog-value; label: Ui.tr("Name"); typed(t) => { App.typed("dialog", t); } enter => { App.act("yes", ""); } init => { self.take-focus(); } }
-                    if root.tall && App.tiles-search: Field { layer: 1; icon: "search"; hint: Ui.tr("Search"); label: Ui.tr("Search"); typed(t) => { App.typed("tiles", t); } init => { self.take-focus(); } }
+                    if root.pick && App.tiles-search: Field { layer: 1; icon: "search"; hint: Ui.tr("Search"); label: Ui.tr("Search"); typed(t) => { App.typed("tiles", t); } init => { self.take-focus(); } }
                 }
                 if App.dialog == "goal": VerticalLayout { padding-left: 0.6rem; padding-right: 0.6rem; padding-bottom: 0.6rem; for f[i] in App.dialog-facts: HorizontalLayout { padding-left: 0.8rem; padding-right: 0.8rem; FactLine { title: f.title; value: f.value; first: i == 0; } } }
-                if root.tall: Scroll { vertical-stretch: 1; min-height: 0; VerticalLayout { padding-left: 1.4rem; padding-right: 1.4rem; padding-bottom: 1rem; Tiles { } } }
-                if root.tall && App.tiles-free: VerticalLayout { padding-left: 1.4rem; padding-right: 1.4rem; padding-bottom: 0.9rem; Field { layer: 1; value: App.tiles-other; hint: Ui.tr("Other names, separated by commas"); label: Ui.tr("Other names, separated by commas"); typed(t) => { App.typed("other", t); } } }
+                if App.dialog == "report": Scroll { vertical-stretch: 1; min-height: 0; VerticalLayout { padding-left: 1.4rem; padding-right: 1.4rem; padding-bottom: 1rem; Report { } } }
+                if App.report-note != "" && App.dialog == "report": VerticalLayout { padding-left: 1.4rem; padding-right: 1.4rem; padding-top: 0.7rem; padding-bottom: 0.7rem; Txt { text: App.report-note; color: Ui.bad; wrap: word-wrap; accessible-role: AccessibleRole.text; } }
+                if root.pick: Scroll { vertical-stretch: 1; min-height: 0; VerticalLayout { padding-left: 1.4rem; padding-right: 1.4rem; padding-bottom: 1rem; Tiles { } } }
+                if root.pick && App.tiles-free: VerticalLayout { padding-left: 1.4rem; padding-right: 1.4rem; padding-bottom: 0.9rem; Field { layer: 1; value: App.tiles-other; hint: Ui.tr("Other names, separated by commas"); label: Ui.tr("Other names, separated by commas"); typed(t) => { App.typed("other", t); } } }
                 Line { }
                 HorizontalLayout {
                     padding: 0.9rem; padding-left: 1.4rem; padding-right: 1.4rem; spacing: 0.6rem;
-                    if Ui.rtl: Btn { layer: 1; kind: "main"; text: App.dialog-yes; clicked => { App.act("yes", ""); } init => { if (App.dialog == "goal") { self.focus(); } } }
+                    if Ui.rtl: Btn { layer: 1; kind: "main"; enabled: !(App.dialog == "report" && App.report-busy); text: App.dialog-yes; clicked => { App.act("yes", ""); } init => { if (App.dialog == "goal") { self.focus(); } } }
                     if Ui.rtl: Btn { layer: 1; text: Ui.tr("Cancel"); clicked => { App.act("close", ""); } init => { if (App.dialog == "sure") { self.focus(); } } }
-                    if root.tall && !Ui.rtl: Btn { layer: 1; kind: "quiet"; text: Ui.tr("Clear"); clicked => { App.act("clear", ""); } }
+                    if root.pick && !Ui.rtl: Btn { layer: 1; kind: "quiet"; text: Ui.tr("Clear"); clicked => { App.act("clear", ""); } }
                     Rectangle { horizontal-stretch: 1; }
-                    if root.tall && Ui.rtl: Btn { layer: 1; kind: "quiet"; text: Ui.tr("Clear"); clicked => { App.act("clear", ""); } }
+                    if root.pick && Ui.rtl: Btn { layer: 1; kind: "quiet"; text: Ui.tr("Clear"); clicked => { App.act("clear", ""); } }
                     if !Ui.rtl: Btn { layer: 1; text: Ui.tr("Cancel"); clicked => { App.act("close", ""); } init => { if (App.dialog == "sure") { self.focus(); } } }
-                    if !Ui.rtl: Btn { layer: 1; kind: "main"; text: App.dialog-yes; clicked => { App.act("yes", ""); } init => { if (App.dialog == "goal") { self.focus(); } } }
+                    if !Ui.rtl: Btn { layer: 1; kind: "main"; enabled: !(App.dialog == "report" && App.report-busy); text: App.dialog-yes; clicked => { App.act("yes", ""); } init => { if (App.dialog == "goal") { self.focus(); } } }
                 }
             }
         }

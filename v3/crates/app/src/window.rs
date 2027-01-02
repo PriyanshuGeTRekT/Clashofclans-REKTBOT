@@ -80,8 +80,36 @@ impl Behind {
     }
 }
 
+/// The window of the system for choosing pictures. It has to be asked for on the thread of the window; the files are read beside it.
+fn choose(app: Arc<App>, id: u64) {
+    let mut asking = rfd::AsyncFileDialog::new();
+    // it belongs to our window; without one macOS hangs it on any window, which can be the one of the icon near the clock
+    with_view(|v| asking = std::mem::take(&mut asking).set_parent(&v.ui.window().window_handle()));
+    let asked = slint::spawn_local(async move {
+        let files = asking.add_filter("Pictures", &["png", "jpg", "jpeg", "PNG", "JPG", "JPEG"]).pick_files().await.unwrap_or_default();
+        let _ = std::thread::Builder::new().name("question".into()).spawn(move || {
+            let mut all = vec![];
+            let mut bad = None;
+            for f in files.iter().take(8) {
+                match std::fs::read(f.path()).map_err(|e| e.to_string()).and_then(|b| crate::report::add(&app, &b, false)) {
+                    Ok(v) => all.push(v),
+                    Err(e) => bad = Some(e),
+                }
+            }
+            let a = bad.filter(|_| all.is_empty()).map_or(Ok(Value::Array(all)), Err);
+            let _ = slint::invoke_from_event_loop(move || with_view(|v| v.answer(id, a)));
+        });
+    });
+    if asked.is_err() {
+        with_view(|v| v.answer(id, Err("The window for files could not be opened.".into())));
+    }
+}
+
 impl Program for Behind {
     fn ask(&self, id: u64, what: &str, mut body: Value) {
+        if what == "files" {
+            return choose(self.app.clone(), id);
+        }
         if what == "visible" {
             body["id"] = self.listener.into();
         }
@@ -96,6 +124,9 @@ impl Program for Behind {
     }
 
     fn picture(&self, path: &str) -> Option<Picture> {
+        if let Some(id) = path.strip_prefix("report/") {
+            return Some(rgba(&crate::report::picture(&self.app, id)?));
+        }
         Some(rgba(&Img::decode_with_alpha(&files::get(&format!("pic/{path}"))?.data)?))
     }
 

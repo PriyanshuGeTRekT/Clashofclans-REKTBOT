@@ -175,7 +175,7 @@ select{font-weight:600;padding-inline-end:2rem;background:var(--key);border-colo
 
 /* windows */
 #layer:empty{display:none}
-#layer{position:fixed;inset:0;background:#04101ab8;display:grid;place-items:center;padding:1.2rem;z-index:5}
+#layer{position:fixed;inset:0;background:#04101ab8;display:grid;grid-template:minmax(0,1fr)/minmax(0,1fr);place-items:center;padding:1.2rem;z-index:5}
 .dialog{background:var(--bg);border-radius:10px;max-width:46rem;width:100%;max-height:100%;display:flex;flex-direction:column}
 [data-theme=dark] .dialog{background:var(--up)}[data-theme=contrast] .dialog{border:2px solid #fff}
 .dialog h2{font:800 2.2rem/1 Headline,Rubik,Inter,system-ui,sans-serif;color:var(--ink)}
@@ -229,3 +229,11 @@ select{font-weight:600;padding-inline-end:2rem;background:var(--key);border-colo
 .small .opt .ctl{justify-content:flex-start;max-width:none}
 .small .acc{grid-template-columns:auto minmax(0,1fr)}.small .acc .row1{grid-column:2}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
+.report{display:grid;gap:1rem;align-content:start;grid-auto-rows:max-content}.report .ask{display:grid;gap:.35rem}.report .btn{justify-self:start}.report .btn.quiet{padding-inline:0;text-decoration:underline;text-underline-offset:.2em}
+textarea.field{display:block;resize:vertical;min-height:8rem;font:inherit;color:inherit}
+.report .shots{grid-template-columns:repeat(auto-fill,minmax(10rem,1fr))}.report .shots:empty{display:none}
+.report .shots .pick{display:grid;gap:.35rem;overflow-wrap:anywhere}.report .shots img{width:100%;height:auto;aspect-ratio:16/9}
+.report pre{margin:0;max-height:16rem;overflow:auto;background:var(--sunk);border-radius:6px;padding:.7rem;font-size:.8125rem;white-space:pre-wrap;overflow-wrap:anywhere}
+.report input.away{position:absolute;width:1px;height:1px;opacity:0}.report label.btn{position:relative}.report label.btn:focus-within{outline:3px solid var(--focus)}
+.dialog>.note{margin:0 1.4rem .9rem}
+h1,h2,h3,p,label,b,li{overflow-wrap:anywhere;hyphens:auto}.opt>div:first-child,.grow,.job>div{min-width:0}
