@@ -23,7 +23,7 @@ if [ "$RUNNER_OS" = Windows ]; then
   powershell -NoProfile -ExecutionPolicy Bypass -File "$(dirname "$0")/window_try.ps1" -Out "$(cygpath -w "$OUT")"
 else
   W="$(xdotool search --onlyvisible --name 'Clash Rekt Bot' | head -1)"
-  [ -n "$W" ] || { echo "::error::no window"; cat "$OUT/said.txt"; exit 1; }
+  [ -n "$W" ] || { echo "::error::no window"; cp "$DIR"/logs/log-*.txt "$OUT"/ || true; cat "$OUT"/*.txt; exit 1; }
   xdotool windowactivate --sync "$W" || xdotool windowfocus "$W"
   for n in 1 2 3 4 5; do xdotool key --clearmodifiers ctrl+$n; sleep 1.5; import -window root "$OUT/page$n.png"; done
 fi

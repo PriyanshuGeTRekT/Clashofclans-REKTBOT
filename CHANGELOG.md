@@ -17,6 +17,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - **The page for the phone: long lists could not be saved.** The window for choosing troops, donations or upgrades was higher than the screen, and its Save button lay below it.
 - **Builder Base battles although the job was off.** With "Only Builder Base" chosen the switch of the job had no effect. Switching a job off now also ends "Only" this job; the same for donations and Clan Games (#76).
 - **Taking turns between the home village and the Builder Base by minutes** never went to the Builder Base unless the storages at home were full.
+- **Clan Capital: "Airship not found"** on raid weekends. While raid attacks are left, the game hangs a red sign over the airship, and the bot did not know it with that sign. It also knows the window now that covers the Capital when the clan has finished a raid; before, it thought the Capital had not opened and restarted the game.
+- **The window opens inside the screen** on small screens, for example laptops with 1366 x 768, instead of reaching over the edge.
 - **Port numbers** are shown as they are typed, 1025 and not 1,025.
 - Long words no longer push a page of the phone sideways (German, Traditional Chinese).
 

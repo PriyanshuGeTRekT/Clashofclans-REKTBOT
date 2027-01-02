@@ -11,6 +11,7 @@ const DISTRICT: Pt = (905, 840);
 const ATTACK: Pt = (900, 760);
 const YES: Pt = (1240, 500);
 const END: Pt = (800, 650);
+const NEXT: Pt = (800, 805);
 const LINE: Pt = (800, 500);
 const TREASURY: Pt = (900, 780);
 const GIVE: Pt = (1190, 790);
@@ -22,6 +23,8 @@ const STRIP: Area = (380, 500, 1300, 640);
 enum Place {
     Home,
     Capital,
+    /// the clan finished a raid: a window covers the Capital, its title too
+    Finished,
     Upgrades,
     Peak,
     Treasury,
@@ -52,12 +55,14 @@ struct Game {
     gold: usize,
     /// the airship brings nobody anywhere
     broken: bool,
+    /// that window waits behind the flight
+    finished: bool,
 }
 
 impl Default for Game {
     fn default() -> Game {
         Game { place: Place::Home, raid: true, attacks: 2, made: 0, red: true, yes: true, cards: vec![], chosen: None, bare: false,
-            spells: vec![], wasted: 0, line: true, gold: 900, broken: false }
+            spells: vec![], wasted: 0, line: true, gold: 900, broken: false, finished: false }
     }
 }
 
@@ -87,7 +92,12 @@ impl Game {
             Place::Home => {
                 s = home();
                 put(&mut s, "capital_airship", AIRSHIP);
+                if self.attacks > 0 {
+                    // the red sign with the number of attacks
+                    fill(&mut s, (AIRSHIP.0 - 20, AIRSHIP.1 - 48, AIRSHIP.0 + 20, AIRSHIP.1 - 14), [40, 40, 230]);
+                }
             }
+            Place::Finished => put(&mut s, "capital_next_raid", NEXT),
             Place::Capital => put(&mut s, "capital_title", (800, 62)),
             Place::Upgrades => {
                 put(&mut s, "capital_title", (800, 62));
@@ -140,7 +150,15 @@ impl Game {
     fn tap(&mut self, at: Pt) {
         let hit = |p: Pt, by| near(at, p, by);
         self.place = match self.place {
-            Place::Home if hit(AIRSHIP, 40) && !self.broken => Place::Capital,
+            Place::Home if hit(AIRSHIP, 40) && !self.broken => if self.finished { Place::Finished } else { Place::Capital },
+            Place::Finished if hit(NEXT, 60) => {
+                self.finished = false;
+                Place::Raid
+            }
+            Place::Finished if hit((1354, 102), 20) => {
+                self.finished = false;
+                Place::Capital
+            }
             Place::Capital if hit(HOME, 20) => Place::Home,
             Place::Capital if hit((1495, 815), 20) && self.raid => Place::Raid,
             Place::Capital if hit((680, 33), 10) => Place::Upgrades,
@@ -334,4 +352,16 @@ fn a_grey_contribute_button_is_not_pressed() {
     capital::contribute(&b).unwrap();
     assert_eq!(g.lock().unwrap().place, Place::Home);
     assert!(!fake.taps().iter().any(|t| near(*t, (GIVE.0, GIVE.1 + 15), 30)));
+}
+
+#[test]
+fn the_window_after_a_finished_raid() {
+    let (b, _, g) = play(Game { finished: true, ..Default::default() }, &[raids()]);
+    capital::run(&b).unwrap();
+    let end = g.lock().unwrap().clone();
+    assert_eq!((end.made, end.attacks, end.place), (2, 0, Place::Home), "it leads to the next raid");
+    let (b, _, g) = play(Game { finished: true, ..Default::default() }, &[give()]);
+    capital::contribute(&b).unwrap();
+    let end = g.lock().unwrap().clone();
+    assert_eq!((end.gold, end.attacks, end.place), (0, 2, Place::Home), "it is closed and no raid begins");
 }

@@ -11,8 +11,6 @@ const RETRY: f64 = 600.0;
 const MOST_FAILS: u32 = 3;
 
 const RAID_MAP_BUTTON: Pt = (1495, 815);
-const NEXT_RAID: Area = (600, 740, 1000, 860);
-const NEXT_RAID_CLOSE: Pt = (1354, 102);
 const ATTACKS_LEFT: Area = (1250, 700, 1600, 900);
 /// The "i" beside the title: a list of the upgrades that are open.
 const INFO: Pt = (680, 33);
@@ -62,7 +60,7 @@ fn must_be_home(home: bool) -> Res<()> {
 
 /// The clan finished a raid: a window with "Next Raid" covers the map.
 fn next_raid(b: &Bot) -> Res<()> {
-    if let Some(at) = b.find("capital_next_raid", 0.8, NEXT_RAID)? {
+    if let Some(at) = shore::next_raid(b, &b.grab()?) {
         say!("[CAPITAL] Raid finished by the clan, moving on to the next raid");
         b.tap(at)?;
         b.wait(3.0)?;
@@ -85,9 +83,13 @@ pub fn run(b: &Bot) -> Res<()> {
         failed(b, RAIDS, |o| &mut o.raid_fails);
         return must_be_home(b.is_home()?);
     }
-    b.tap(RAID_MAP_BUTTON)?;
-    b.wait(2.0)?;
+    // its window covers the button of the raid map, and leads there too
     next_raid(b)?;
+    if !shore::on_raid_map(b, &b.grab()?) {
+        b.tap(RAID_MAP_BUTTON)?;
+        b.wait(2.0)?;
+        next_raid(b)?;
+    }
     if !shore::wait_screen(b, 10.0, shore::on_raid_map)? {
         say!("[CAPITAL] No raid weekend running (Raid Map did not open)");
         b.later(RAIDS, LOOK_AGAIN);
@@ -134,10 +136,7 @@ pub fn contribute(b: &Bot) -> Res<()> {
         return must_be_home(b.is_home()?);
     }
     b.wait(1.5)?;
-    if b.find("capital_next_raid", 0.8, NEXT_RAID)?.is_some() {
-        b.tap(NEXT_RAID_CLOSE)?;
-        b.wait(1.5)?;
-    }
+    shore::close_next_raid(b)?;
     let result = give(b)?;
     say!("[CAPITAL] Treasury: {result}");
     b.kept_own(|o: &mut Own| o.give_fails = 0);

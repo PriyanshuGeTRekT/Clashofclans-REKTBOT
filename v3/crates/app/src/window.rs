@@ -180,6 +180,7 @@ fn open_window(app: &Arc<App>) -> Result<Open, String> {
             EventResult::Propagate
         });
         view.ui.show().map_err(|e| e.to_string())?;
+        slint::Timer::single_shot(std::time::Duration::ZERO, || with_view(|v| stay_on_screen(v.ui.window())));
         Ok(view)
     });
     match made {
@@ -192,6 +193,41 @@ fn open_window(app: &Arc<App>) -> Result<Open, String> {
             Err(e)
         }
     }
+}
+
+/// What the system keeps of a screen for itself: the title of the window and a bar at the top or the bottom.
+const BARS: (f64, f64) = (16.0, 96.0);
+
+/// Size and place of a window of this size so that all of it can be seen. None when that is so already. Sizes without the
+/// title bar; the screen with its place among the others.
+fn fitting(at: (f64, f64), size: (f64, f64), screen: ((f64, f64), (f64, f64)), scale: f64) -> Option<((f64, f64), (f64, f64))> {
+    let fit = |at: f64, size: f64, from: f64, room: f64, bars: f64| {
+        let most = (room - bars * scale).max(1.0);
+        let new = size.min(most);
+        let end = from + room - (bars - if bars > 50.0 { 40.0 } else { 8.0 }) * scale;
+        (at.min(end - new).max(from), new)
+    };
+    let (x, w) = fit(at.0, size.0, screen.0.0, screen.1.0, BARS.0);
+    let (y, h) = fit(at.1, size.1, screen.0.1, screen.1.1, BARS.1);
+    ((x - at.0).abs() > 1.0 || (y - at.1).abs() > 1.0 || (w - size.0).abs() > 1.0 || (h - size.1).abs() > 1.0).then_some(((x, y), (w, h)))
+}
+
+/// A window larger than the screen, or opened over its edge, comes back onto it.
+fn stay_on_screen(w: &slint::Window) {
+    use slint::winit_030::winit::dpi::{PhysicalPosition, PhysicalSize};
+    if w.is_maximized() || w.is_fullscreen() {
+        return;
+    }
+    w.with_winit_window(|w| {
+        let (Some(m), Ok(at)) = (w.current_monitor(), w.outer_position()) else { return };
+        let (size, room, from) = (w.inner_size(), m.size(), m.position());
+        let fit = fitting((at.x.into(), at.y.into()), (size.width.into(), size.height.into()),
+            ((from.x.into(), from.y.into()), (room.width.into(), room.height.into())), w.scale_factor());
+        if let Some(((x, y), (width, height))) = fit {
+            let _ = w.request_inner_size(PhysicalSize::new(width, height));
+            w.set_outer_position(PhysicalPosition::new(x, y));
+        }
+    });
 }
 
 /// What was typed or clicked last is saved when this returns.
@@ -311,4 +347,23 @@ pub fn run(app: &Arc<App>, quiet: bool, ready: impl FnOnce(Door)) -> Result<(), 
     let left = GUI.with(|g| g.borrow_mut().take());
     drop(left);
     end
+}
+
+#[cfg(test)]
+mod tests {
+    use super::fitting;
+
+    #[test]
+    fn the_window_stays_on_the_screen() {
+        let small = ((0.0, 0.0), (1024.0, 768.0));
+        let ((x, y), (w, h)) = fitting((112.0, 104.0), (1280.0, 860.0), small, 1.0).unwrap();
+        assert!(x >= 0.0 && y >= 0.0 && x + w <= 1024.0 && y + 40.0 + h <= 768.0, "{x} {y} {w} {h}");
+        let wide = ((0.0, 0.0), (2560.0, 1440.0));
+        assert_eq!(fitting((300.0, 200.0), (1280.0, 860.0), wide, 1.0), None, "it has room, so it stays where it is");
+        let ((x, _), (w, _)) = fitting((1500.0, 200.0), (1280.0, 860.0), wide, 1.0).unwrap();
+        assert!(w == 1280.0 && x + w <= 2560.0);
+        let second = ((-1920.0, 0.0), (1920.0, 1080.0));
+        let ((x, _), _) = fitting((-400.0, 10.0), (1280.0, 860.0), second, 1.0).unwrap();
+        assert!((-1920.0..=-1280.0).contains(&x), "it stays on its own screen");
+    }
 }

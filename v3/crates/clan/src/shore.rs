@@ -11,7 +11,10 @@ pub const DRAGS: [(i32, i32, i32, i32); 7] = [(400, 600, 1100, 300), (800, 650, 
 /// Sceneries have their own airship and workshop; the dark ones are small and grey.
 pub const AIRSHIP: [&str; 2] = ["capital_airship", "capital_airship_dark"];
 pub const WORKSHOP: [&str; 2] = ["forge_building", "forge_building_dark"];
-const NEEDED: f32 = 0.7;
+/// Places without one reach 0.57, the airship below the sign of a raid weekend 0.73.
+const NEEDED: f32 = 0.66;
+/// While raid attacks are left, a red sign with their number covers this part of the airship.
+const SIGN: f64 = 0.32;
 const SCALES: [f64; 12] = [1.0, 1.05, 1.1, 0.95, 0.9, 1.15, 1.2, 0.85, 0.8, 0.7, 0.6, 0.5];
 /// Buttons of the village: the small grey airship looks like the "<" of the bottom bar.
 const BUTTONS: [Area; 6] = [(0, 0, 400, 320), (1230, 0, 1600, 330), (0, 380, 160, 660), (0, 700, 340, 900),
@@ -19,6 +22,8 @@ const BUTTONS: [Area; 6] = [(0, 0, 400, 320), (1230, 0, 1600, 330), (0, 380, 160
 
 const TITLE: Area = (640, 25, 960, 100);
 const HOME_BUTTON: Pt = (105, 800);
+const NEXT_RAID: Area = (600, 740, 1000, 860);
+const NEXT_RAID_CLOSE: Pt = (1354, 102);
 
 fn on_button(p: Pt) -> bool {
     BUTTONS.iter().any(|a| (a.0..a.2).contains(&p.0) && (a.1..a.3).contains(&p.1))
@@ -29,8 +34,13 @@ fn on_button(p: Pt) -> bool {
 pub fn best(b: &Bot, f: &Frame, pictures: &[&str]) -> Option<(f32, Pt)> {
     let grey = f.grey();
     let half = Field::new(&resize(grey, grey.w / 2, grey.h / 2, Interp::Area));
-    let jobs: Vec<Img> = pictures.iter().filter_map(|k| b.vision.get(k)).flat_map(|t| {
-        SCALES.map(|s| if s == 1.0 { t.img.clone() } else { scale(&t.img, s, s, if s < 1.0 { Interp::Area } else { Interp::Linear }) })
+    let mut whole: Vec<Img> = pictures.iter().filter_map(|k| b.vision.get(k)).map(|t| t.img.clone()).collect();
+    if pictures == AIRSHIP {
+        let below = |i: &Img| i.crop((0, (i.h as f64 * SIGN) as i32, i.w as i32, i.h as i32));
+        whole.extend(whole.iter().map(below).collect::<Vec<_>>());
+    }
+    let jobs: Vec<Img> = whole.iter().flat_map(|t| {
+        SCALES.map(|s| if s == 1.0 { t.clone() } else { scale(t, s, s, if s < 1.0 { Interp::Area } else { Interp::Linear }) })
     }).collect();
     jobs.par_iter().filter_map(|t| {
         let (w, h) = (t.w as i32, t.h as i32);
@@ -101,12 +111,27 @@ pub fn on_raid_map(b: &Bot, f: &Frame) -> bool {
     b.vision.find(f, "capital_attacking_raid", 0.8, TITLE).is_some()
 }
 
+/// The button of the window that covers the Clan Capital, its title too, after the clan has finished a raid.
+pub fn next_raid(b: &Bot, f: &Frame) -> Option<Pt> {
+    b.vision.find(f, "capital_next_raid", 0.8, NEXT_RAID)
+}
+
+/// Close that window when it is there.
+pub fn close_next_raid(b: &Bot) -> Res<()> {
+    if next_raid(b, &b.grab()?).is_some() {
+        b.tap(NEXT_RAID_CLOSE)?;
+        b.wait(1.5)?;
+    }
+    Ok(())
+}
+
 /// Wait until a screen is there.
 pub fn wait_screen(b: &Bot, seconds: f64, is: impl Fn(&Bot, &Frame) -> bool) -> Res<bool> {
     Ok(b.wait_until(seconds, 1.0, |b, f| Ok(is(b, f).then_some(())))?.is_some())
 }
 
-/// From the home village to the Clan Capital. False when that did not work.
+/// From the home village to the Clan Capital, where the window about a finished raid can be open. False when that did not
+/// work.
 pub fn fly(b: &Bot) -> Res<bool> {
     zoom::out(b)?;
     b.wait(0.5)?;
@@ -120,7 +145,7 @@ pub fn fly(b: &Bot) -> Res<bool> {
         let Some(at) = at else { continue };
         say!("[CAPITAL] Airship found at {at:?} (score {score:.2}), flying to the Clan Capital");
         b.tap(at)?;
-        if wait_screen(b, 15.0, on_capital)? {
+        if wait_screen(b, 15.0, |b, f| on_capital(b, f) || next_raid(b, f).is_some())? {
             return Ok(true);
         }
         say!("[CAPITAL] The Clan Capital did not open");
@@ -136,6 +161,7 @@ pub fn fly(b: &Bot) -> Res<bool> {
 /// From the raid map or the Clan Capital back to the village. False when the village did not show.
 pub fn go_home(b: &Bot) -> Res<bool> {
     for _ in 0..3 {
+        close_next_raid(b)?;
         let mut f = b.grab()?;
         if on_raid_map(b, &f) {
             // the Map button is where Return Home is on the next screen
