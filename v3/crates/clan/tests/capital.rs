@@ -57,12 +57,14 @@ struct Game {
     broken: bool,
     /// that window waits behind the flight
     finished: bool,
+    /// so many taps on the map until the zero shows
+    late: usize,
 }
 
 impl Default for Game {
     fn default() -> Game {
         Game { place: Place::Home, raid: true, attacks: 2, made: 0, red: true, yes: true, cards: vec![], chosen: None, bare: false,
-            spells: vec![], wasted: 0, line: true, gold: 900, broken: false, finished: false }
+            spells: vec![], wasted: 0, line: true, gold: 900, broken: false, finished: false, late: 0 }
     }
 }
 
@@ -114,8 +116,8 @@ impl Game {
             }
             Place::Raid | Place::District | Place::Question => {
                 put(&mut s, "capital_attacking_raid", (800, 62));
-                if self.attacks == 0 {
-                    put(&mut s, "capital_attacks_zero", (1420, 800));
+                if self.attacks == 0 && self.late == 0 {
+                    put(&mut s, "capital_attacks_zero", (1477, 693));
                 }
                 if self.place == Place::District {
                     tinted(&mut s, "capital_attack_grey", ATTACK, if self.red { [0.2, 0.35, 1.0] } else { [0.9; 3] });
@@ -149,6 +151,7 @@ impl Game {
 
     fn tap(&mut self, at: Pt) {
         let hit = |p: Pt, by| near(at, p, by);
+        self.late -= (self.place == Place::Raid && self.late > 0) as usize;
         self.place = match self.place {
             Place::Home if hit(AIRSHIP, 40) && !self.broken => if self.finished { Place::Finished } else { Place::Capital },
             Place::Finished if hit(NEXT, 60) => {
@@ -261,6 +264,31 @@ fn every_attack_that_is_left_is_used() {
     assert!(!capital::due(&b));
     b.wait(4.0 * 3600.0).unwrap();
     assert!(capital::due(&b));
+}
+
+/// Cut out of the real map: the sword beside the number moves and sparkles, and over a window the map is darker.
+#[test]
+fn only_a_zero_means_that_none_is_left() {
+    let b = bot(Fake::new(home(), |_, _| {}), &[]);
+    for (name, none) in [("0", true), ("0_sparkle", true), ("5", false)] {
+        let cut = Img::load(&std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join(format!("tests/data/attacks_left_{name}.png"))).unwrap();
+        let mut s = plain([70, 110, 170]);
+        paint(&mut s, &cut, (1420, 660));
+        assert_eq!(capital::none_left(&b, &core3::Frame::new(s)), none, "{name}");
+    }
+}
+
+#[test]
+fn without_attacks_it_does_not_come_back_every_ten_minutes() {
+    // the number is there at once, or only after the districts were tried
+    for late in [0, 3] {
+        let (b, _, g) = play(Game { attacks: 0, red: false, late, ..Default::default() }, &[raids()]);
+        capital::run(&b).unwrap();
+        let end = g.lock().unwrap().clone();
+        assert_eq!((end.made, end.late, end.place), (0, 0, Place::Home));
+        b.wait(900.0).unwrap();
+        assert!(!capital::due(&b), "{late}");
+    }
 }
 
 #[test]

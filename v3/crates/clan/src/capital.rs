@@ -1,7 +1,7 @@
 //! The Clan Capital: raid attacks on raid weekends, and Capital Gold for the Capital Treasury. Both are off unless
 //! their setting is on.
 use crate::{keep_picture, no_extras, raid, share, shore};
-use core3::{lost, say, Area, Bot, Pt, Res};
+use core3::{lost, say, Area, Bot, Frame, Pt, Res};
 
 const RAIDS: &str = "capital_raids";
 const GIVE: &str = "capital_give";
@@ -11,7 +11,8 @@ const RETRY: f64 = 600.0;
 const MOST_FAILS: u32 = 3;
 
 const RAID_MAP_BUTTON: Pt = (1495, 815);
-const ATTACKS_LEFT: Area = (1250, 700, 1600, 900);
+/// The number on the red tag above "Raid Info", without the sword beside it: that one moves and sparkles.
+const ATTACKS_LEFT: Area = (1430, 655, 1540, 730);
 /// The "i" beside the title: a list of the upgrades that are open.
 const INFO: Pt = (680, 33);
 const INFO_LIST: Area = (590, 110, 1010, 600);
@@ -56,6 +57,11 @@ fn failed(b: &Bot, timer: &str, count: fn(&mut Own) -> &mut u32) {
 
 fn must_be_home(home: bool) -> Res<()> {
     if home { Ok(()) } else { lost("the way back from the Clan Capital was not found") }
+}
+
+/// A zero on the map is proof that no raid attack is left. Other numbers reach 0.67 at most.
+pub fn none_left(b: &Bot, f: &Frame) -> bool {
+    b.vision.find(f, "capital_attacks_zero", 0.9, ATTACKS_LEFT).is_some()
 }
 
 /// The clan finished a raid: a window with "Next Raid" covers the map.
@@ -103,12 +109,14 @@ pub fn run(b: &Bot) -> Res<()> {
     while attacks < most {
         b.pause_point()?;
         next_raid(b)?;
-        // a zero on the map is proof that none is left; a button that is not found is not
-        if b.find("capital_attacks_zero", 0.92, ATTACKS_LEFT)?.is_some() {
+        // a button that is not found proves nothing, so the number is read again then: after a battle it can come late
+        let mut none = none_left(b, &b.grab()?);
+        let chosen = !none && raid::choose_district(b)?;
+        none = none || !chosen && none_left(b, &b.grab()?);
+        if none {
             say!("[CAPITAL] No raid attacks left (zero counter recognised)");
             break;
         }
-        let chosen = raid::choose_district(b)?;
         if !chosen {
             say!("[CAPITAL] No enabled district Attack button recognised; availability is unknown");
             keep_picture(b, "capital_district_not_recognised")?;

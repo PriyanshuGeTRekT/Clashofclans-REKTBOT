@@ -6,6 +6,11 @@ Under *Fixed*, an entry usually names the problem that was fixed. The newest ver
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [Unreleased]
+
+### Fixed
+- **Clan Capital: the bot came back although no raid attacks were left.** It did not recognise the 0 beside the sword and tried again, up to three times, ten minutes apart. It now reads the number before it chooses a district and leaves the Capital alone for hours when it is 0.
+
 ## [3.0.2] - 2027-01-02
 
 ### Fixed
