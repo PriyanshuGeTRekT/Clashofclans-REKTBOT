@@ -6,7 +6,7 @@ Under *Fixed*, an entry usually names the problem that was fixed. The newest ver
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
-## [Unreleased]
+## [3.0.2] - 2027-01-02
 
 ### Fixed
 - **Connecting to the website: no code came, and nothing said why** (#82). The bot now says when the website does not answer, keeps that in the window until the next try, and writes the exact reason to the log. It also tries the older kind of network address (IPv4) first: where IPv6 is switched on but leads nowhere, the time was over before the working address had its turn.
@@ -542,6 +542,7 @@ Choosing upgrades and wall levels, waves, Town Hall counts and the narrow menu s
 - Installers for Windows, macOS and Linux.
 - More reliable: reconnects when the emulator drops, restarts a frozen emulator, Stop is instant and safe.
 
+[3.0.2]: https://github.com/PriyanshuGeTRekT/Clashofclans-REKTBOT/releases/tag/v3.0.2
 [3.0.1]: https://github.com/PriyanshuGeTRekT/Clashofclans-REKTBOT/releases/tag/v3.0.1
 [3.0.0]: https://github.com/PriyanshuGeTRekT/Clashofclans-REKTBOT/releases/tag/v3.0.0
 [2.1.37]: https://github.com/PriyanshuGeTRekT/Clashofclans-REKTBOT/releases/tag/v2.1.37
