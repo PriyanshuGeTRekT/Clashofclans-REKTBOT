@@ -6,7 +6,7 @@ Under *Fixed*, an entry usually names the problem that was fixed. The newest ver
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
-## [Unreleased]
+## [3.0.1] - 2027-01-02
 
 ### Fixed
 - **The lists of the window did nothing.** "Only attacks" and the like opened empty, so nobody could get back to "Everything", and upgrades, donations or attacks stayed faded. In every other list (army, attack script, language, colours, text size, account) a click was lost. All of them work again, and the hint about faded jobs has a button that switches everything on again (#76).
@@ -532,6 +532,7 @@ Choosing upgrades and wall levels, waves, Town Hall counts and the narrow menu s
 - Installers for Windows, macOS and Linux.
 - More reliable: reconnects when the emulator drops, restarts a frozen emulator, Stop is instant and safe.
 
+[3.0.1]: https://github.com/PriyanshuGeTRekT/Clashofclans-REKTBOT/releases/tag/v3.0.1
 [3.0.0]: https://github.com/PriyanshuGeTRekT/Clashofclans-REKTBOT/releases/tag/v3.0.0
 [2.1.37]: https://github.com/PriyanshuGeTRekT/Clashofclans-REKTBOT/releases/tag/v2.1.37
 [2.1.36]: https://github.com/PriyanshuGeTRekT/Clashofclans-REKTBOT/releases/tag/v2.1.36
