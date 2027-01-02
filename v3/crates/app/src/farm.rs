@@ -117,7 +117,8 @@ impl<'a> Farm<'a> {
         let b = self.b;
         let start = b.now();
         let (mut said, mut act, mut back) = (0.0, start + 1.5, false);
-        let patience = if b.next_time("fresh start") > start { HOME_WAIT * 2.0 } else { HOME_WAIT };
+        // right after its start the game may still be loading
+        let (patience, press_back) = if b.next_time("fresh start") > start { (HOME_WAIT * 2.0, 30.0) } else { (HOME_WAIT, 14.0) };
         loop {
             b.pause_point()?;
             let f = b.grab()?;
@@ -139,8 +140,9 @@ impl<'a> Farm<'a> {
                     act = b.now() + 0.5;
                 } else if waited > 6.0 {
                     if chores::login::check(b, &f)?.is_some() || actions::close_popups(b, 2)?.is_some() {
-                    } else if waited > 30.0 && !back {
+                    } else if waited > press_back && !back {
                         say!("[HOME] Still not home, pressing Back");
+                        b.save_picture(&f, "not_home");
                         b.back()?;
                         back = true;
                     } else {
@@ -716,5 +718,20 @@ mod tests {
         assert!(matches!(farm.elsewhere(None).unwrap(), Some(Next::Again)));
         assert!(builder::next_visit(&b) != before, "nobody went to look for the boat");
         assert!(farm.elsewhere(None).unwrap().is_none(), "a new turn at home begins");
+    }
+
+    /// A window nobody knows lies over the village and goes away on Back.
+    #[test]
+    fn an_unknown_window_is_closed_soon() {
+        let fake = Fake::new(core3::testing::plain([70, 60, 50]), |s, what| {
+            if what.contains("keyevent 4") {
+                s.screen = core3::testing::home();
+            }
+        });
+        let b = bot(fake, &[]);
+        let mut table = Table::default();
+        let start = b.now();
+        Farm::new(&b, &mut table).arrive().unwrap();
+        assert!((14.0..24.0).contains(&(b.now() - start)), "{}", b.now() - start);
     }
 }

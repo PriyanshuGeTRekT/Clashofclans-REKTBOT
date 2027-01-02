@@ -354,7 +354,7 @@ impl Loot<'_, '_> {
                 if self.throw_on_troops(&c, AHEAD, "ahead of the troops")? {
                     continue;
                 }
-                let turn = if self.loose { uniform(0.0, 6.28, true) } else { 0.0 };
+                let turn = if self.loose { uniform(0.0, std::f64::consts::TAU, true) } else { 0.0 };
                 let at: Vec<P> = (0..self.copies(&c)?).map(|i| {
                     let a = turn + i as f64 * 2.1;
                     (self.core.0 + 55.0 * a.cos(), self.core.1 + 40.0 * a.sin())

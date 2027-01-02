@@ -34,15 +34,16 @@ fn on_button(p: Pt) -> bool {
 pub fn best(b: &Bot, f: &Frame, pictures: &[&str]) -> Option<(f32, Pt)> {
     let grey = f.grey();
     let half = Field::new(&resize(grey, grey.w / 2, grey.h / 2, Interp::Area));
-    let mut whole: Vec<Img> = pictures.iter().filter_map(|k| b.vision.get(k)).map(|t| t.img.clone()).collect();
+    // each with the place of its middle, as a share of its height
+    let mut whole: Vec<(Img, f64)> = pictures.iter().filter_map(|k| b.vision.get(k)).map(|t| (t.img.clone(), 0.5)).collect();
     if pictures == AIRSHIP {
-        let below = |i: &Img| i.crop((0, (i.h as f64 * SIGN) as i32, i.w as i32, i.h as i32));
+        let below = |(i, _): &(Img, f64)| (i.crop((0, (i.h as f64 * SIGN) as i32, i.w as i32, i.h as i32)), (0.5 - SIGN) / (1.0 - SIGN));
         whole.extend(whole.iter().map(below).collect::<Vec<_>>());
     }
-    let jobs: Vec<Img> = whole.iter().flat_map(|t| {
-        SCALES.map(|s| if s == 1.0 { t.clone() } else { scale(t, s, s, if s < 1.0 { Interp::Area } else { Interp::Linear }) })
+    let jobs: Vec<(Img, f64)> = whole.iter().flat_map(|(t, middle)| {
+        SCALES.map(|s| (if s == 1.0 { t.clone() } else { scale(t, s, s, if s < 1.0 { Interp::Area } else { Interp::Linear }) }, *middle))
     }).collect();
-    jobs.par_iter().filter_map(|t| {
+    jobs.par_iter().filter_map(|(t, middle)| {
         let (w, h) = (t.w as i32, t.h as i32);
         let mut m = half.scores(&resize(t, t.w / 2, t.h / 2, Interp::Area));
         let mut found: Option<(f32, Pt)> = None;
@@ -62,7 +63,7 @@ pub fn best(b: &Bot, f: &Frame, pictures: &[&str]) -> Option<(f32, Pt)> {
             let (x, y) = ((x - 4).max(0), (y - 4).max(0));
             let exact = Field::new(&grey.crop((x, y, x + w + 8, y + h + 8))).scores(t);
             for (dx, dy, score) in exact.places(found.map_or(0.0, |f| f.0)) {
-                let at = (x + dx + w / 2, y + dy + h / 2);
+                let at = (x + dx + w / 2, y + dy + (h as f64 * middle) as i32);
                 if !on_button(at) && found.is_none_or(|f| score > f.0) {
                     found = Some((score, at));
                 }

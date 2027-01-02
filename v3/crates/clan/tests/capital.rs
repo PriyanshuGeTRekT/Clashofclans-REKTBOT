@@ -365,3 +365,16 @@ fn the_window_after_a_finished_raid() {
     let end = g.lock().unwrap().clone();
     assert_eq!((end.gold, end.attacks, end.place), (0, 2, Place::Home), "it is closed and no raid begins");
 }
+
+#[test]
+fn the_sign_does_not_move_the_airship() {
+    let b = bot(Fake::new(home(), |_, _| {}), &[]);
+    let (mut free, mut signed) = (home(), home());
+    put(&mut free, "capital_airship", AIRSHIP);
+    put(&mut signed, "capital_airship", AIRSHIP);
+    fill(&mut signed, (AIRSHIP.0 - 20, AIRSHIP.1 - 48, AIRSHIP.0 + 20, AIRSHIP.1 - 14), [40, 40, 230]);
+    for screen in [free, signed] {
+        let (_, at) = clan::shore::best(&b, &core3::Frame::new(screen), &clan::shore::AIRSHIP).unwrap();
+        assert!(near(at, AIRSHIP, 6), "the Forge is found from here: {at:?}");
+    }
+}
