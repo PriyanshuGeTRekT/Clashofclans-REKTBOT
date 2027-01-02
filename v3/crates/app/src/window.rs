@@ -180,7 +180,15 @@ fn open_window(app: &Arc<App>) -> Result<Open, String> {
             EventResult::Propagate
         });
         view.ui.show().map_err(|e| e.to_string())?;
-        slint::Timer::single_shot(std::time::Duration::ZERO, || with_view(|v| stay_on_screen(v.ui.window())));
+        // the system makes the window a moment later
+        let ui = view.ui.as_weak();
+        let _ = slint::spawn_local(async move {
+            if let Some(ui) = ui.upgrade() {
+                if let Ok(w) = ui.window().winit_window().await {
+                    stay_on_screen(&w);
+                }
+            }
+        });
         Ok(view)
     });
     match made {
@@ -213,21 +221,19 @@ fn fitting(at: (f64, f64), size: (f64, f64), screen: ((f64, f64), (f64, f64)), s
 }
 
 /// A window larger than the screen, or opened over its edge, comes back onto it.
-fn stay_on_screen(w: &slint::Window) {
+fn stay_on_screen(w: &slint::winit_030::winit::window::Window) {
     use slint::winit_030::winit::dpi::{PhysicalPosition, PhysicalSize};
-    if w.is_maximized() || w.is_fullscreen() {
+    if w.is_maximized() || w.fullscreen().is_some() {
         return;
     }
-    w.with_winit_window(|w| {
-        let (Some(m), Ok(at)) = (w.current_monitor(), w.outer_position()) else { return };
-        let (size, room, from) = (w.inner_size(), m.size(), m.position());
-        let fit = fitting((at.x.into(), at.y.into()), (size.width.into(), size.height.into()),
-            ((from.x.into(), from.y.into()), (room.width.into(), room.height.into())), w.scale_factor());
-        if let Some(((x, y), (width, height))) = fit {
-            let _ = w.request_inner_size(PhysicalSize::new(width, height));
-            w.set_outer_position(PhysicalPosition::new(x, y));
-        }
-    });
+    let (Some(m), Ok(at)) = (w.current_monitor(), w.outer_position()) else { return };
+    let (size, room, from) = (w.inner_size(), m.size(), m.position());
+    let fit = fitting((at.x.into(), at.y.into()), (size.width.into(), size.height.into()),
+        ((from.x.into(), from.y.into()), (room.width.into(), room.height.into())), w.scale_factor());
+    if let Some(((x, y), (width, height))) = fit {
+        let _ = w.request_inner_size(PhysicalSize::new(width, height));
+        w.set_outer_position(PhysicalPosition::new(x, y));
+    }
 }
 
 /// What was typed or clicked last is saved when this returns.
