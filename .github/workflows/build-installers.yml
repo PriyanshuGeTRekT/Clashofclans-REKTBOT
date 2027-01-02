@@ -118,7 +118,7 @@ jobs:
         if: runner.os != 'macOS'
         run: |
           [ "$RUNNER_OS" = Linux ] && sudo apt-get install -y xvfb openbox xdotool imagemagick x11-utils
-          tools/window_try.sh "$RUNNER_TEMP/try" "${{ matrix.system }}" "$RUNNER_TEMP/window"
+          bash tools/window_try.sh "$RUNNER_TEMP/try" "${{ matrix.system }}" "$RUNNER_TEMP/window"
       - uses: actions/upload-artifact@v4
         if: always() && runner.os != 'macOS'
         with:

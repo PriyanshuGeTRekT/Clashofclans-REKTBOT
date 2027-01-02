@@ -7,6 +7,7 @@ DIR="$1"; OUT="$3"; mkdir -p "$OUT"
 export CRB_APP_DIR="$DIR" CRB_SITE=
 mkdir -p "$DIR/profiles"
 echo '{"welcomed": true, "language": "en"}' > "$DIR/window.json"
+echo '{"SMART_WEB_ENABLED": true}' > "$DIR/profiles/config.json"
 if [ "$RUNNER_OS" = Linux ] && [ -z "$DISPLAY" ]; then
   export DISPLAY=:77
   Xvfb :77 -screen 0 1400x900x24 > /dev/null 2>&1 &
