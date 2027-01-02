@@ -47,6 +47,8 @@ struct Game {
     yes: bool,
     /// (is a spell, how many are left)
     cards: Vec<(bool, usize)>,
+    /// the army of every attack
+    army: Vec<(bool, usize)>,
     chosen: Option<usize>,
     bare: bool,
     spells: Vec<Pt>,
@@ -63,7 +65,7 @@ struct Game {
 
 impl Default for Game {
     fn default() -> Game {
-        Game { place: Place::Home, raid: true, attacks: 2, made: 0, red: true, yes: true, cards: vec![], chosen: None, bare: false,
+        Game { place: Place::Home, raid: true, attacks: 2, made: 0, red: true, yes: true, cards: vec![], army: army(), chosen: None, bare: false,
             spells: vec![], wasted: 0, line: true, gold: 900, broken: false, finished: false, late: 0 }
     }
 }
@@ -179,7 +181,7 @@ impl Game {
             Place::District if hit(ATTACK, 60) && self.red => Place::Question,
             Place::District if hit((1590, 400), 8) => Place::Raid,
             Place::Question if hit(YES, 60) && self.yes => {
-                (self.cards, self.attacks, self.chosen) = (army(), self.attacks - 1, None);
+                (self.cards, self.attacks, self.chosen) = (self.army.clone(), self.attacks - 1, None);
                 Place::Battle
             }
             Place::Battle => self.fight(at),
@@ -405,4 +407,14 @@ fn the_sign_does_not_move_the_airship() {
         let (_, at) = clan::shore::best(&b, &core3::Frame::new(screen), &clan::shore::AIRSHIP).unwrap();
         assert!(near(at, AIRSHIP, 6), "the Forge is found from here: {at:?}");
     }
+}
+
+/// Two spell cards once shared the buildings: the first took them all, and the second was spread over the grass.
+#[test]
+fn every_spell_card_has_all_buildings_for_itself() {
+    let army = vec![(true, 5), (false, 5), (true, 8), (false, 2)];
+    let (b, _, g) = play(Game { attacks: 1, army, ..Default::default() }, &[raids()]);
+    capital::run(&b).unwrap();
+    let g = g.lock().unwrap();
+    assert!(g.spells.len() >= 11 && g.spells.iter().all(|s| on_building(*s)), "{} {:?}", g.spells.len(), g.spells);
 }

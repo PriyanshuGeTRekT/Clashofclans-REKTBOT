@@ -62,8 +62,8 @@ impl Config {
         } else if self.on("CLAN_GAMES") && self.on("CG_ONLY") {
             off(&mut self, ONLY_SKIPS);
         }
-        // Loot Maxxing can have a saved army of its own
-        if self.on("LOOTMAX_ENABLED") && self.int("LOOTMAX_ARMY_SLOT") != CURRENT_ARMY {
+        // Loot Maxxing has an army setting of its own, the one the window shows: "the trained army" counts there too
+        if self.on("LOOTMAX_ENABLED") {
             self.set("SELECTED_ARMY_SLOT", self.int("LOOTMAX_ARMY_SLOT"));
         }
         self

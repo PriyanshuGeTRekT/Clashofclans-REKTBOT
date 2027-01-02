@@ -32,10 +32,9 @@ pub(crate) fn strategy(c: &Config) -> String {
     c.text("SELECTED_ATTACK_STRATEGY").trim().to_lowercase()
 }
 
-/// The army the farm uses: Loot Maxxing can have one of its own.
+/// The army the farm uses: Loot Maxxing has one of its own.
 fn slot(c: &Config) -> i64 {
-    let own = c.int("LOOTMAX_ARMY_SLOT");
-    if c.on("LOOTMAX_ENABLED") && own != CURRENT { own } else { c.int("SELECTED_ARMY_SLOT") }
+    c.int(if c.on("LOOTMAX_ENABLED") { "LOOTMAX_ARMY_SLOT" } else { "SELECTED_ARMY_SLOT" })
 }
 
 fn is_current(b: &Bot) -> bool {

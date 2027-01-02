@@ -290,11 +290,16 @@ fn pick_card(b: &Bot, i: usize) -> Res<Frame> {
 }
 
 /// Try a card on buildings. The game takes a spell there and refuses troops, so the card tells which of the two it is:
-/// its count goes down or not. Returns how often it was used.
+/// its count goes down or not. Every card has the whole district for itself, and starts again when each group of
+/// buildings had one. Returns how often it was used.
 fn aim(b: &Bot, i: usize, all: &[(Pt, f32)], used: &mut Vec<Pt>) -> Res<usize> {
     let picture = |f: &Frame| imgproc::gray(&f.crop((card_x(i) - 58, 735, card_x(i) + 58, 895)));
     for hits in 0..MOST_AIMED {
-        let Some(at) = target(all, if hits == 0 { Spell::Frost } else { Spell::Graveyard }, used) else { return Ok(hits) };
+        let kind = if used.is_empty() { Spell::Frost } else { Spell::Graveyard };
+        let Some(at) = target(all, kind, used).or_else(|| {
+            used.clear();
+            target(all, Spell::Frost, used)
+        }) else { return Ok(hits) };
         let before = pick_card(b, i)?;
         if !live_cards(&before).contains(&i) {
             return Ok(hits);
@@ -315,12 +320,13 @@ fn aim(b: &Bot, i: usize, all: &[(Pt, f32)], used: &mut Vec<Pt>) -> Res<usize> {
 }
 
 /// Play every card. Spells go on buildings, first those the player named, before troops cover the view; a spell that is
-/// known never goes down the grid. Troops only land in the area the game lights up, often a narrow strip, so every spot
-/// of a grid is tapped twice; the game ignores the others. Returns how many cards still have something left.
+/// known, by the player or because buildings took it, does not go down the grid before the last round. Troops only land
+/// in the area the game lights up, often a narrow strip, so every spot of a grid is tapped twice; the game ignores the
+/// others. Returns how many cards still have something left.
 pub fn deploy(b: &Bot) -> Res<usize> {
     let known = known_spells(&b.cfg());
     let mut used_by: Vec<Vec<Pt>> = vec![vec![]; known.len()];
-    let (mut used, mut tried) = (vec![], [false; CARDS]);
+    let (mut used, mut tried, mut spell) = (vec![vec![]; CARDS], [false; CARDS], [false; CARDS]);
     for round in 0..ROUNDS {
         let f = b.grab()?;
         let live = live_cards(&f);
@@ -328,8 +334,13 @@ pub fn deploy(b: &Bot) -> Res<usize> {
             return Ok(0);
         }
         let is_known = |i: &usize| known.iter().any(|k| k.0 == *i);
-        let look = live.iter().any(|i| is_known(i) || !tried[*i]);
-        let all = if look { buildings(&f) } else { vec![] };
+        let look = live.iter().any(|i| is_known(i) || spell[*i] || !tried[*i]);
+        let mut all = if look { buildings(&f) } else { vec![] };
+        if look && all.is_empty() && round == 0 {
+            // the district may still be fading in
+            b.wait(1.0)?;
+            all = buildings(&b.grab()?);
+        }
         for (n, (i, spell)) in known.iter().enumerate().filter(|(_, k)| live.contains(&k.0)) {
             let Some(at) = target(&all, *spell, &used_by[n]) else { continue };
             if live_cards(&pick_card(b, *i)?).contains(i) {
@@ -340,14 +351,18 @@ pub fn deploy(b: &Bot) -> Res<usize> {
         }
         let grid: Vec<Pt> = spots(round % 2 == 1).into_iter().flat_map(|p| [p, p]).collect();
         for i in live.into_iter().filter(|i| !is_known(i)) {
-            if !all.is_empty() && !std::mem::replace(&mut tried[i], true) {
-                let hits = aim(b, i, &all, &mut used)?;
+            if !all.is_empty() && (spell[i] || !std::mem::replace(&mut tried[i], true)) {
+                let hits = aim(b, i, &all, &mut used[i])?;
                 if hits > 0 {
+                    spell[i] = true;
                     say!("[CAPITAL] Card {}: used on {hits} building(s)", i + 1);
                     if !live_cards(&b.grab()?).contains(&i) {
                         continue;
                     }
                 }
+            }
+            if spell[i] && round + 1 < ROUNDS {
+                continue;
             }
             b.tap((card_x(i), CARD_Y))?;
             b.wait(0.25)?;

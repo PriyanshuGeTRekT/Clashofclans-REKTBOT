@@ -85,3 +85,28 @@ fn zooming_out_uses_two_fingers() {
     assert!(zoom::out(&b).unwrap());
     assert_eq!(fake.done(), ["pinch"]);
 }
+
+/// "Items Delivered": a white window of the store, which has no red X and no green button.
+#[test]
+fn the_store_window_is_closed_by_its_cross() {
+    let window = |button: bool| {
+        let mut s = home();
+        paint(&mut s, &core3::Img { w: 924, h: 596, c: 3, d: vec![255; 924 * 596 * 3] }, (338, 152));
+        if button {
+            let okay = core3::Img::load(&std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/data/store_okay.png")).unwrap();
+            paint(&mut s, &okay, (700, 615));
+        }
+        s
+    };
+    let fake = Fake::new(window(true), |s, what| {
+        if tapped(what).is_some() {
+            s.screen = home();
+        }
+    });
+    let b = bot(fake.clone(), &[]);
+    assert_eq!(actions::close_popups(&b, 2).unwrap(), Some(actions::Closed::Cross));
+    assert!(fake.taps().len() == 1 && near(fake.taps()[0], (1217, 199), 12), "{:?}", fake.taps());
+    for s in [home(), plain([255; 3]), window(false)] {
+        assert_eq!(b.vision.store_window(&Frame::new(s)), None);
+    }
+}

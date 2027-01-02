@@ -68,6 +68,11 @@ pub fn close_popups(b: &Bot, rounds: usize) -> Res<Option<Closed>> {
         let f = b.grab()?;
         if close_welcome_back(b, &f)? {
             done = Some(Closed::Okay);
+        } else if let Some(at) = b.vision.store_window(&f) {
+            say!("[HOME] Message of the Supercell Store over the village, closing it");
+            b.tap(at)?;
+            done = Some(Closed::Cross);
+            b.wait(1.0)?;
         } else if let Some(at) = b.vision.find(&f, "upgrade_window_close", 0.6, (900, 0, 1600, 320)) {
             say!("[HOME] Window over the village, tapping its close X");
             b.tap(at)?;

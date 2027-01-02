@@ -36,6 +36,11 @@ const NO_ATTACK_LIMIT: f64 = 1800.0;
 const NO_ARMIES_REST: f64 = 3600.0;
 const HOME_WAIT: f64 = 45.0;
 const SEARCH_LOOKS: u32 = 11;
+/// Without the button to go home the search is only slow, for example with several emulators on one computer.
+const SLOW_SEARCH_LOOKS: u32 = 30;
+const AT_HOME_LOOKS: u32 = 6;
+const CLOUD_HOME: core3::Area = (0, 700, 300, 900);
+const ARMY_LIST: core3::Area = (400, 0, 1200, 450);
 /// new looks at the loot of one base until its numbers stand still
 const LOOT_LOOKS: u32 = 8;
 
@@ -46,6 +51,8 @@ pub struct Farm<'a> {
     army: Option<Army>,
     /// clouds that never ended, one after the other
     clouds: u32,
+    /// searches that never left the village, one after the other
+    stayed: u32,
     ignore_loot: bool,
 }
 
@@ -55,7 +62,7 @@ impl<'a> Farm<'a> {
         if let Some(r) = &mut rotation {
             r.leave_when(smart::schedule::leave);
         }
-        Farm { b, accounts, rotation, army: None, clouds: 0, ignore_loot: false }
+        Farm { b, accounts, rotation, army: None, clouds: 0, stayed: 0, ignore_loot: false }
     }
 
     /// Play until there is a reason to leave this account.
@@ -477,8 +484,16 @@ impl<'a> Farm<'a> {
         if button.is_none() {
             say!("[SEARCH] Attack button not found. Is the game set to English?");
         }
-        b.tap(button.unwrap_or(p::HOME_ATTACK_BUTTON))?;
-        b.wait(0.6)?;
+        for again in [true, false] {
+            b.tap(button.unwrap_or(p::HOME_ATTACK_BUTTON))?;
+            b.wait(0.6)?;
+            // a slow game misses the tap, and every tap after it would land in the village
+            let open = |b: &Bot, f: &Frame| b.vision.find(f, "army_button", 0.85, p::HOME_BUTTONS_LEFT_REGION).is_some() || !b.vision.is_home(f);
+            if !again || b.wait_until(2.5, 0.3, |b, f| Ok(open(b, f).then_some(())))?.is_some() {
+                break;
+            }
+            say!("[SEARCH] The battle menu did not open, tapping again");
+        }
         if b.find("league_overview", 0.85, None)?.is_some() {
             b.tap(p::LEAGUE_OVERVIEW_CLOSE)?;
             b.wait(0.4)?;
@@ -513,7 +528,7 @@ impl<'a> Farm<'a> {
         let Some(open) = open else { return lost("The army button was not found") };
         b.tap(open)?;
         b.wait(0.5)?;
-        let Some(list) = b.wait_for("army_dropdown", 0.9, (400, 0, 1200, 450), 6.0, 0.4)? else { return self.no_saved_armies("The list of saved armies was not found") };
+        let Some(list) = b.wait_for("army_dropdown", 0.9, ARMY_LIST, 6.0, 0.4)? else { return self.no_saved_armies("The list of saved armies was not found") };
         b.tap(list)?;
         b.wait(0.3)?;
         let bars = b.wait_until(3.5, 0.4, |b, f| Ok(Some(b.vision.army_bars(f)).filter(|l| !l.is_empty())))?;
@@ -532,8 +547,26 @@ impl<'a> Farm<'a> {
                 b.tap(okay)?;
             }
         }
-        b.tap(p::HOME_ARMY_TAB_CLOSE)?;
-        b.wait(0.5)
+        self.close_army_window()
+    }
+
+    /// The arrow of the list of saved armies: it is there as long as the army window is open.
+    fn army_window(&self, f: &Frame) -> Option<core3::Pt> {
+        self.b.vision.find(f, "army_dropdown", 0.85, ARMY_LIST)
+    }
+
+    /// The first tap may only close the list, or come while the game still changes the army.
+    fn close_army_window(&self) -> Res<()> {
+        let b = self.b;
+        for _ in 0..5 {
+            b.tap(p::HOME_ARMY_TAB_CLOSE)?;
+            b.wait(0.6)?;
+            if self.army_window(&b.grab()?).is_none() {
+                return Ok(());
+            }
+        }
+        say!("[ARMY] The army window does not close");
+        Ok(())
     }
 
     fn no_saved_armies(&self, what: &str) -> Res<()> {
@@ -573,7 +606,14 @@ impl<'a> Farm<'a> {
                     b.wait(60.0)?;
                     return Ok(None);
                 }
-                if looks >= SEARCH_LOOKS {
+                // a slow game misses a tap: the village is still there, and nothing has to be restarted for that
+                if looks >= AT_HOME_LOOKS && self.stayed < 3 && (b.vision.is_home(&f) || self.army_window(&f).is_some() || b.vision.store_window(&f).is_some()) {
+                    self.stayed += 1;
+                    say!("[SEARCH] The game is still in the village, trying again ({}/3)", self.stayed);
+                    return Ok(None);
+                }
+                let hanging = b.vision.find(&f, "search_cloud_return_home", 0.85, CLOUD_HOME).is_some();
+                if looks >= if hanging || self.ignore_loot { SEARCH_LOOKS } else { SLOW_SEARCH_LOOKS } {
                     return self.stuck_search(&f);
                 }
                 continue;
@@ -595,7 +635,7 @@ impl<'a> Farm<'a> {
                 continue;
             }
             empty = 0;
-            self.clouds = 0;
+            (self.clouds, self.stayed) = (0, 0);
             let c = b.cfg();
             let strategy = if c.on("LOOTMAX_ENABLED") { "lootmax".to_string() } else { c.text("SELECTED_ATTACK_STRATEGY") };
             let enough = gold >= c.int("ATTACK_MIN_GOLD") && elixir >= c.int("ATTACK_MIN_ELIXIR") && dark >= c.int("ATTACK_MIN_DARK");
@@ -641,14 +681,14 @@ impl<'a> Farm<'a> {
     /// Clouds that do not end: go home and try again twice before the game is restarted.
     fn stuck_search(&mut self, f: &Frame) -> Res<Option<[i64; 3]>> {
         let b = self.b;
-        if let Some(home) = b.vision.find(f, "search_cloud_return_home", 0.85, (0, 700, 300, 900)).filter(|_| self.clouds < 2) {
+        if let Some(home) = b.vision.find(f, "search_cloud_return_home", 0.85, CLOUD_HOME).filter(|_| self.clouds < 2) {
             self.clouds += 1;
             say!("[SEARCH] The search is hanging, returning home and searching again ({}/2)", self.clouds);
             b.tap(home)?;
             b.wait(5.0)?;
             return Ok(None);
         }
-        self.clouds = 0;
+        (self.clouds, self.stayed) = (0, 0);
         if self.ignore_loot {
             say!("[SEARCH] No battle was found and there is little gold. Waiting 3 minutes for the collectors");
             b.doing("Waiting for the collectors", &[]);
@@ -735,3 +775,7 @@ mod tests {
         assert!((14.0..24.0).contains(&(b.now() - start)), "{}", b.now() - start);
     }
 }
+
+#[cfg(test)]
+#[path = "farm_tests.rs"]
+mod screens;

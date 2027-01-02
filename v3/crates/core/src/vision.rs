@@ -386,6 +386,18 @@ impl Vision {
         self.find(f, "okay_button", 0.9, None)
     }
 
+    /// The X of the white window of the Supercell Store ("Items Delivered"): white on both sides of its title and of its
+    /// blue button. Only the X is given, a button in there could belong to an offer.
+    pub fn store_window(&self, f: &Frame) -> Option<Pt> {
+        if (f.w, f.h) != (1600, 900) {
+            return None;
+        }
+        let share = |a: Area, low: &[i32], high: &[i32]| in_range(&hsv(&f.crop(a)), low, high).fill_ratio();
+        let white = |a: Area| share(a, &[0, 0, 245], &[180, 8, 255]) > 0.95;
+        let blue = || share((715, 630, 885, 690), &[100, 130, 200], &[118, 255, 255]) > 0.7;
+        (white((360, 170, 640, 230)) && white((360, 620, 690, 720)) && white((910, 620, 1240, 720)) && blue()).then_some((1217, 199))
+    }
+
     /// (name, its button, must the game load again) of an error window. On the whole screen a window without a known
     /// button counts too, with its own middle.
     pub fn error_window(&self, f: &Frame, threshold: f32, area: Area) -> Option<(&'static str, Pt, bool)> {
