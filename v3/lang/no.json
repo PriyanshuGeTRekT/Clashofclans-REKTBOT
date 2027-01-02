@@ -638,7 +638,7 @@
  "The trained army": "Den trente hæren",
  "The troops go in as several waves with a pause in between, instead of all at once.": "Troppene går inn i flere bølger med en pause imellom, i stedet for alle på én gang.",
  "The update was not installed. Your version stays as it is.": "Oppdateringen ble ikke installert. Versjonen din blir som den er.",
- "The website cannot be reached.": "Nettstedet kan ikke nås.",
+ "The website cannot be reached. The log says why.": "Nettstedet kan ikke nås. Årsaken står i loggen.",
  "The website does not answer": "Nettstedet svarer ikke",
  "The window for files could not be opened.": "Vinduet for filer kunne ikke åpnes.",
  "The window is then released completely, which saves memory and power. Click the icon near the clock to bring it back.": "Vinduet frigjøres da helt, noe som sparer minne og strøm. Klikk på ikonet ved klokken for å hente det tilbake.",

@@ -63,6 +63,13 @@ fn one_connection_from_the_code_to_the_end() {
     let c = Cloud::new(bot.clone(), "3.0.0", None);
     assert!(c.show().is_null() && c.connect().is_err() && c.page().is_none());
 
+    // a website that does not answer: the reason stays in the window, and the next try starts anew
+    std::env::set_var("CRB_SITE", "http://127.0.0.1:1");
+    let c = Cloud::new(bot.clone(), "3.0.0", None);
+    assert!(c.connect().is_err());
+    assert_eq!((c.show()["state"].as_str(), c.show()["note"].as_str()), (Some("off"), Some("The website cannot be reached. The log says why.")));
+    assert!(core3::log::since(0).0.iter().any(|l| l.contains("No code from http://127.0.0.1:1 (connection problem")));
+
     let site = Arc::new(Mutex::new(Site::default()));
     let (at, own) = (site.clone(), Arc::new(Mutex::new(String::new())));
     let address = own.clone();

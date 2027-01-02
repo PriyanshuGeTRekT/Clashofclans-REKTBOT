@@ -638,7 +638,7 @@
  "The trained army": "ทัพที่ฝึกไว้",
  "The troops go in as several waves with a pause in between, instead of all at once.": "กองกำลังเข้าไปหลายระลอกโดยเว้นช่วงระหว่างกัน แทนที่จะปล่อยพร้อมกันทั้งหมด",
  "The update was not installed. Your version stays as it is.": "ไม่ได้ติดตั้งอัปเดต เวอร์ชันของคุณยังเหมือนเดิม",
- "The website cannot be reached.": "เข้าถึงเว็บไซต์ไม่ได้",
+ "The website cannot be reached. The log says why.": "เข้าถึงเว็บไซต์ไม่ได้ เหตุผลอยู่ในบันทึก",
  "The website does not answer": "เว็บไซต์ไม่ตอบสนอง",
  "The window for files could not be opened.": "เปิดหน้าต่างเลือกไฟล์ไม่ได้",
  "The window is then released completely, which saves memory and power. Click the icon near the clock to bring it back.": "หน้าต่างจะถูกปิดอย่างสมบูรณ์ ช่วยประหยัดหน่วยความจำและไฟ คลิกไอคอนใกล้นาฬิกาเพื่อเปิดกลับมา",

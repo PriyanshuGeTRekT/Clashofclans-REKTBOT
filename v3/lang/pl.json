@@ -638,7 +638,7 @@
  "The trained army": "Wytrenowana armia",
  "The troops go in as several waves with a pause in between, instead of all at once.": "Jednostki wchodzą w kilku falach z przerwą między nimi, a nie wszystkie naraz.",
  "The update was not installed. Your version stays as it is.": "Aktualizacja nie została zainstalowana. Twoja wersja zostaje bez zmian.",
- "The website cannot be reached.": "Nie można połączyć się ze stroną.",
+ "The website cannot be reached. The log says why.": "Nie można połączyć się ze stroną. Powód jest w dzienniku.",
  "The website does not answer": "Strona nie odpowiada",
  "The window for files could not be opened.": "Nie udało się otworzyć okna plików.",
  "The window is then released completely, which saves memory and power. Click the icon near the clock to bring it back.": "Okno jest wtedy całkiem zwalniane, co oszczędza pamięć i prąd. Kliknij ikonę przy zegarze, aby je przywrócić.",

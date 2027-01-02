@@ -638,7 +638,7 @@
  "The trained army": "الجيش المدرَّب",
  "The troops go in as several waves with a pause in between, instead of all at once.": "تدخل القوات على عدة موجات بينها فاصل، بدل أن تدخل كلها دفعة واحدة.",
  "The update was not installed. Your version stays as it is.": "لم يُثبَّت التحديث. يبقى إصدارك كما هو.",
- "The website cannot be reached.": "تعذر الوصول إلى الموقع.",
+ "The website cannot be reached. The log says why.": "تعذر الوصول إلى الموقع. السبب موجود في السجل.",
  "The website does not answer": "الموقع لا يستجيب",
  "The window for files could not be opened.": "تعذر فتح نافذة الملفات.",
  "The window is then released completely, which saves memory and power. Click the icon near the clock to bring it back.": "تُغلق النافذة تمامًا، فيوفر ذلك الذاكرة والطاقة. اضغط الأيقونة قرب الساعة لإعادتها.",

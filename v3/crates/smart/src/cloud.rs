@@ -90,6 +90,8 @@ pub struct Cloud {
     wake: Condvar,
 }
 
+const NO_ANSWER: &str = "The website cannot be reached. The log says why.";
+
 fn file() -> std::path::PathBuf {
     paths::data("website.json")
 }
@@ -180,11 +182,16 @@ impl Cloud {
         let os = if cfg!(windows) { "windows" } else if cfg!(target_os = "macos") { "macos" } else { "linux" };
         let v = match ask(&web::agent(15), &site, "pair", None, &json!({ "name": self.name, "os": os, "version": self.version })) {
             Ok((200, v)) => v,
-            Ok((429, _)) => return Err("Too many tries. Wait a moment.".into()),
-            _ => return Err("The website cannot be reached.".into()),
+            Ok((429, _)) => return self.refused(turn, "Too many tries. Wait a moment."),
+            other => {
+                // the reason is what helps: a firewall, a VPN and no internet look the same in the window
+                say!("[WEBSITE] No code from {site} ({})", other.map_or_else(|e| e, |(s, _)| format!("HTTP {s}")));
+                return self.refused(turn, NO_ANSWER);
+            }
         };
         let (Some(code), Some(secret), Some(url)) = (v["code"].as_str(), v["secret"].as_str(), v["url"].as_str().filter(|u| u.starts_with(&format!("{site}/")))) else {
-            return Err("The website cannot be reached.".into());
+            say!("[WEBSITE] No code from {site} (not the answer of our website)");
+            return self.refused(turn, NO_ANSWER);
         };
         let end = Instant::now() + Duration::from_secs(v["minutes"].as_u64().unwrap_or(15).clamp(1, 60) * 60);
         let every = Duration::from_secs(v["every"].as_u64().unwrap_or(3).clamp(1, 30));
@@ -199,6 +206,18 @@ impl Cloud {
         let (me, secret) = (self.clone(), secret.to_string());
         let _ = std::thread::Builder::new().name("website".into()).spawn(move || me.wait_for_yes(turn, site, secret, every, end));
         Ok(())
+    }
+
+    /// No code: the reason stays in the window until the next try.
+    fn refused(&self, turn: u64, why: &'static str) -> Result<(), String> {
+        {
+            let mut i = self.lock();
+            if i.turn == turn {
+                i.note = why;
+            }
+        }
+        self.desk.changed();
+        Err(why.into())
     }
 
     fn wait_for_yes(self: Arc<Self>, turn: u64, site: String, secret: String, every: Duration, end: Instant) {

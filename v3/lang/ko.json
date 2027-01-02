@@ -638,7 +638,7 @@
  "The trained army": "훈련된 군대",
  "The troops go in as several waves with a pause in between, instead of all at once.": "유닛을 한꺼번에 배치하지 않고 간격을 두고 여러 웨이브로 배치합니다.",
  "The update was not installed. Your version stays as it is.": "업데이트가 설치되지 않았습니다. 지금 버전이 그대로 유지됩니다.",
- "The website cannot be reached.": "웹사이트에 연결할 수 없습니다.",
+ "The website cannot be reached. The log says why.": "웹사이트에 연결할 수 없습니다. 이유는 로그에 있습니다.",
  "The website does not answer": "웹사이트가 응답하지 않음",
  "The window for files could not be opened.": "파일 창을 열 수 없었습니다.",
  "The window is then released completely, which saves memory and power. Click the icon near the clock to bring it back.": "창이 완전히 해제되어 메모리와 전력을 아낍니다. 시계 옆 아이콘을 클릭하면 다시 나타납니다.",

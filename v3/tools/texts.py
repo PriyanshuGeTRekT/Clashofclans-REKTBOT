@@ -67,7 +67,7 @@ for f, text in rust.items():
         continue
     if f.endswith('cloud.rs'):
         text = text.split('fn obey(&self, turn')[0]
-        for m in re.finditer(r'(?:\.end\(turn, |Err\(|ok_or\()' + STR2, text):
+        for m in re.finditer(r'(?:\.end\(turn, |\.refused\(turn, |NO_ANSWER: &str = |Err\(|ok_or\()' + STR2, text):
             add(plain(m.group(1)), 'website')
     for m in re.finditer(r'(?:Halt::Failed|\bErr|ok_or|ok_or_else|\bsay_ask|\bproblem|\bask|\bline)\s*\(\s*(?:\|\| )?(?:Halt::Failed\()?' + STR2, text):
         if 'crates' in f and re.search(r'crates.(app|host.src.(accounts|emulators|devices))', f):

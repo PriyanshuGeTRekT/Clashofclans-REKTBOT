@@ -638,7 +638,7 @@
  "The trained army": "訓練済みの軍隊",
  "The troops go in as several waves with a pause in between, instead of all at once.": "ユニットを一度に全部ではなく、間隔をあけて数回に分けて投下します。",
  "The update was not installed. Your version stays as it is.": "更新はインストールされませんでした。今のバージョンのままです。",
- "The website cannot be reached.": "ウェブサイトに接続できません。",
+ "The website cannot be reached. The log says why.": "ウェブサイトに接続できません。理由はログにあります。",
  "The website does not answer": "ウェブサイトが応答しません",
  "The window for files could not be opened.": "ファイルを選ぶウィンドウを開けませんでした。",
  "The window is then released completely, which saves memory and power. Click the icon near the clock to bring it back.": "ウィンドウは完全に解放され、メモリと電力を節約します。時計の近くのアイコンをクリックすると戻ります。",

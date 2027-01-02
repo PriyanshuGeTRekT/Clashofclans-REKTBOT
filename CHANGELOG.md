@@ -9,7 +9,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ## [Unreleased]
 
 ### Fixed
-- **Windows: links that did not open**, for example "Open the website" when connecting the bot. They were started through PowerShell, and when that failed, nothing was said. Windows opens them directly now, and when no browser opens, the bot says so and writes the address to the log.
+- **Connecting to the website: no code came, and nothing said why** (#82). The bot now says when the website does not answer, keeps that in the window until the next try, and writes the exact reason to the log. It also tries the older kind of network address (IPv4) first: where IPv6 is switched on but leads nowhere, the time was over before the working address had its turn.
+- **Windows: links that did not open**, for example "Open the website". They were started through PowerShell, and when that failed, nothing was said. Windows opens them directly now, and when no browser opens, the bot says so and writes the address to the log.
 
 ### Improved
 - **Connecting to the website** shows the address of the page below the code, to copy it into any browser.

@@ -638,7 +638,7 @@
  "The trained army": "Натренована армія",
  "The troops go in as several waves with a pause in between, instead of all at once.": "Війська йдуть кількома хвилями з паузою між ними, а не всі одразу.",
  "The update was not installed. Your version stays as it is.": "Оновлення не встановлено. Твоя версія залишається як є.",
- "The website cannot be reached.": "Сайт недоступний.",
+ "The website cannot be reached. The log says why.": "Сайт недоступний. Причина вказана в журналі.",
  "The website does not answer": "Сайт не відповідає",
  "The window for files could not be opened.": "Не вдалося відкрити вікно файлів.",
  "The window is then released completely, which saves memory and power. Click the icon near the clock to bring it back.": "Тоді вікно повністю звільняється, що заощаджує пам'ять і енергію. Натисни значок біля годинника, щоб повернути його.",

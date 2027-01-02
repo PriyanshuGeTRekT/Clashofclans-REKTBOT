@@ -638,7 +638,7 @@
  "The trained army": "Koulutettu armeija",
  "The troops go in as several waves with a pause in between, instead of all at once.": "Joukot lähtevät useassa aallossa, joiden välissä on tauko, eivätkä kaikki kerralla.",
  "The update was not installed. Your version stays as it is.": "Päivitystä ei asennettu. Versiosi pysyy ennallaan.",
- "The website cannot be reached.": "Verkkosivustoon ei saada yhteyttä.",
+ "The website cannot be reached. The log says why.": "Verkkosivustoon ei saada yhteyttä. Syy on lokissa.",
  "The website does not answer": "Verkkosivusto ei vastaa",
  "The window for files could not be opened.": "Tiedostoikkunaa ei voitu avata.",
  "The window is then released completely, which saves memory and power. Click the icon near the clock to bring it back.": "Ikkuna vapautetaan silloin kokonaan, mikä säästää muistia ja virtaa. Tuo se takaisin napsauttamalla kuvaketta kellon vieressä.",

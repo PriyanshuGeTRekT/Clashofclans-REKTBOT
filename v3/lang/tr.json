@@ -638,7 +638,7 @@
  "The trained army": "Eğitilmiş ordu",
  "The troops go in as several waves with a pause in between, instead of all at once.": "Birlikler hepsi birden değil, aralarında bir bekleme olan birkaç dalga halinde girer.",
  "The update was not installed. Your version stays as it is.": "Güncelleme kurulmadı. Sürümünüz olduğu gibi kalıyor.",
- "The website cannot be reached.": "Web sitesine ulaşılamıyor.",
+ "The website cannot be reached. The log says why.": "Web sitesine ulaşılamıyor. Nedeni günlükte yazıyor.",
  "The website does not answer": "Web sitesi yanıt vermiyor",
  "The window for files could not be opened.": "Dosya penceresi açılamadı.",
  "The window is then released completely, which saves memory and power. Click the icon near the clock to bring it back.": "Pencere tamamen kapatılır, bellek ve güç tasarrufu sağlar. Geri getirmek için saatin yanındaki simgeye tıklayın.",

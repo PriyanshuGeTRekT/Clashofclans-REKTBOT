@@ -268,7 +268,12 @@ impl View {
                 self.ui.invoke_copy(text.into());
                 self.say("Copied");
             }
-            "site" => self.ask_site(json!({ "do": arg })),
+            "site" => {
+                if arg == "connect" {
+                    self.say("Looking…"); // the website may take seconds to answer
+                }
+                self.ask_site(json!({ "do": arg }))
+            }
             "copycode" => {
                 let code = self.d.borrow().s["site"]["code"].as_str().unwrap_or_default().to_string();
                 self.ui.invoke_copy(code.into());

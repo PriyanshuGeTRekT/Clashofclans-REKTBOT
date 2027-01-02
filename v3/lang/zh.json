@@ -638,7 +638,7 @@
  "The trained army": "已训练的军队",
  "The troops go in as several waves with a pause in between, instead of all at once.": "部队分几批下，中间有停顿，而不是一次全下。",
  "The update was not installed. Your version stays as it is.": "更新未安装。仍保持当前版本。",
- "The website cannot be reached.": "无法连接到网站。",
+ "The website cannot be reached. The log says why.": "无法连接到网站。原因在日志中。",
  "The website does not answer": "网站没有响应",
  "The window for files could not be opened.": "无法打开选择文件的窗口。",
  "The window is then released completely, which saves memory and power. Click the icon near the clock to bring it back.": "窗口会被完全释放，节省内存和电量。点击时钟旁的图标即可恢复。",

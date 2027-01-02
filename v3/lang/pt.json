@@ -638,7 +638,7 @@
  "The trained army": "O exército treinado",
  "The troops go in as several waves with a pause in between, instead of all at once.": "As tropas entram em várias ondas com uma pausa entre elas, em vez de todas de uma vez.",
  "The update was not installed. Your version stays as it is.": "A atualização não foi instalada. Sua versão continua como está.",
- "The website cannot be reached.": "Não foi possível acessar o site.",
+ "The website cannot be reached. The log says why.": "Não foi possível acessar o site. O motivo está no registro.",
  "The website does not answer": "O site não responde",
  "The window for files could not be opened.": "Não foi possível abrir a janela de arquivos.",
  "The window is then released completely, which saves memory and power. Click the icon near the clock to bring it back.": "A janela é liberada por completo, o que poupa memória e energia. Clique no ícone perto do relógio para trazê-la de volta.",
